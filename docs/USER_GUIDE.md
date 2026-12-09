@@ -866,7 +866,7 @@ b9s reads the file once at startup. See [ADR 0035](adr/0035-take-hotkeys-from-a-
 
 `b9s web` serves the project in the current folder to a responsive browser app. It opens the project the same way `b9s` does and never falls back to another one: a server started in the wrong folder exits rather than show other data.
 
-The app chooses a size class from the browser width. Phones use bottom navigation and sheets. Tablets use a left rail with the list and detail side by side. Desktop and wide monitors use a sidebar, hover states, context menus, drag on board cards and a detail pane beside the tree or board.
+The app chooses a size class from the browser width. Phones use bottom navigation and sheets. Tablets use a left rail with the list and detail side by side. Turning a tablet keeps the selection, the scroll position and the open detail, and if the new size would hide the selected row, the list scrolls just enough to show it. Desktop and wide monitors use a sidebar, hover states, context menus, drag on board cards and a detail pane beside the tree or board.
 
 ```bash
 b9s web                        # 127.0.0.1:7979, pairing on

@@ -72,6 +72,8 @@ not a stretched phone or a squeezed desktop.
   together.
 - Touch works everywhere, and a hardware keyboard works when one is attached.
 - Rotating the tablet keeps the selection, scroll position and open detail.
+  If the new size would hide the selected row, the list scrolls just enough
+  to show it.
 
 ### 3. Laptop and desktop user
 
@@ -129,8 +131,9 @@ As any user, b9s web responds at once.
   path allows it.
 - First load, project switch and write round trip meet the budgets set in
   story 6.
-- Playwright perf tests enforce the budgets on every run, and today's budgets
-  in `web/tests/perf.spec.ts` do not regress.
+- Playwright perf tests enforce the budgets each night (ADR 0059), not on each
+  pull request. In CI, WebKit timings are recorded and not enforced (decision
+  of 2026-10-12). Today's budgets in `web/tests/perf.spec.ts` do not regress.
 
 ### 8. Approve the design first
 

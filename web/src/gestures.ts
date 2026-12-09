@@ -10,9 +10,9 @@ import {
 import { adoptCursor, onKey } from "./keys";
 import { memoryBack } from "./memory";
 import { canGoBack } from "./nav";
-import { appW, colOf, ensureVisible, fullH, halfH, markCellEdges, openCols, railShown, render, renderBoard, renderSearch, revealBoardCursor, siblings } from "./render";
+import { appW, colOf, ensureVisible, fullH, halfH, keepRowShown, markCellEdges, openCols, railShown, render, renderBoard, renderSearch, revealBoardCursor, siblings, treeList } from "./render";
 import { S, chipRowVisible, setQueryPinned, stepLanes } from "./state";
-import { $, desktop, haptic, observeSize, split, store } from "./util";
+import { $, desktop, haptic, observeSize, sizeClassOf, split, store } from "./util";
 
 export const SHORT = 0.2, LONG = 0.55, LP_MS = 450, EDGE = 24;
 
@@ -695,8 +695,31 @@ function onSizeChange(): void {
   requestAnimationFrame(() => requestAnimationFrame(show));
 }
 
+/**
+ * bindTreeResize keeps the cursor's row in the tree's view through a resize of the app that stays in
+ * one size class. observeSize does not call back for one, so nothing redraws and the list keeps its
+ * scroll to the px, as a rotation should (requirements.md, story 2). But a tablet turned on its side
+ * has a list about 256 px shorter, and a row low in the upright list would end up below it with its
+ * detail still open beside it: then the list scrolls just enough to show the row (keepRowShown).
+ */
+function bindTreeResize(): void {
+  const app = $("#app"), tl = treeList();
+  let was = { w: app.clientWidth, h: app.clientHeight, list: tl.clientHeight };
+  new ResizeObserver(() => {
+    const now = { w: app.clientWidth, h: app.clientHeight, list: tl.clientHeight }, before = was;
+    was = now;
+    // The list also changes size when a banner or the stale bar comes or goes, or its view hides,
+    // with the app's size unchanged: none of that is a resize. A change of class redraws, and
+    // onSizeChange brings the row back itself.
+    if (now.w === before.w && now.h === before.h) return;
+    if (sizeClassOf(now.w) !== sizeClassOf(before.w)) return;
+    if (S.cursor && now.list < before.list) keepRowShown(S.cursor, before.list);
+  }).observe(tl);
+}
+
 export function bindAll(): void {
   observeSize(onSizeChange);
+  bindTreeResize();
   bindRows($("#treeRows"));
   bindRows($("#sList"));
   bindRows($("#vGraph"));

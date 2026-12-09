@@ -996,12 +996,35 @@ export function renderDetail(was = detailPlace()): void {
 
 export function revealInTree(id: string): void { ancestors(id).forEach(a => S.folded.delete(a)); }
 
+/** treeShows is how much of a tree list listH px tall shows rows: a phone's sheet covers the bottom of it. */
+const treeShows = (listH: number) => listH - (S.detail ? detailHeightPx() : 0);
+
 export function ensureVisible(id: string): void {
   if (S.view !== "tree") return;
   const tl = treeList();
   const row = visibleTreeRow(id);
   if (!row) return;
-  const avail = tl.clientHeight - (S.detail ? detailHeightPx() : 0);
+  const avail = treeShows(tl.clientHeight);
   const top = row.offsetTop - tl.offsetTop;
   if (top < tl.scrollTop || top + row.offsetHeight > tl.scrollTop + avail) tl.scrollTo({ top: Math.max(0, top - Math.max(44, avail / 3)) });
+}
+
+/**
+ * keepRowShown scrolls the tree just enough to show the row of id whole again when the list, wasH px
+ * tall before a resize, has grown shorter and the resize hid the row, in part or whole: the row's
+ * bottom comes to the bottom edge of what shows. A resize that hid nothing more of the row keeps the
+ * scroll to the px. ensureVisible would put the row a third of the way down instead.
+ */
+export function keepRowShown(id: string, wasH: number): void {
+  if (S.view !== "tree") return;
+  const tl = treeList();
+  const row = visibleTreeRow(id);
+  if (!row) return;
+  const top = row.offsetTop - tl.offsetTop, h = row.offsetHeight, from = tl.scrollTop, avail = treeShows(tl.clientHeight);
+  // How many px of the row show with the list at listH and its scroll where it is: a shorter list keeps
+  // its scroll and loses rows at its bottom edge.
+  const shown = (listH: number) => Math.max(0, Math.min(top + h, from + treeShows(listH)) - Math.max(top, from));
+  const now = shown(tl.clientHeight);
+  if (avail <= 0 || now >= h || now >= shown(wasH)) return;
+  tl.scrollTo({ top: Math.min(top, top + h - avail) });
 }

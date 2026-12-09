@@ -6,7 +6,7 @@
 
 import type { Page } from "@playwright/test";
 import { sizeClassOf } from "../src/util";
-import { expect, open, row, SAMPLE, settled, test, type FixtureIssue } from "./harness";
+import { expect, open, row, SAMPLE, settled, test, type FixtureIssue, type Project } from "./harness";
 
 const box = async (page: Page, sel: string) => (await page.locator(sel).boundingBox())!;
 
@@ -169,6 +169,87 @@ test.describe("a long tree and a long detail", () => {
     await place({ width: start.height, height: start.width });
     expect(await place({ width: 390, height: 844 })).toBe("phone");
     expect(await place(start)).toBe(sizeClassOf(start.width));
+  });
+
+  // A rotation that stays in one size class redraws nothing, so the list keeps its scroll. On its side
+  // the list is shorter, and a selected row low in the upright list would end up below it with its
+  // detail still open beside it: then the list scrolls just enough to show the row (b9m-2o82).
+  test.describe("a rotation inside one size class", () => {
+    const sides = (vp: { width: number; height: number }) => {
+      const upright = { width: Math.min(vp.width, vp.height), height: Math.max(vp.width, vp.height) };
+      return { upright, side: { width: upright.height, height: upright.width } };
+    };
+    /** inList is where the row of id sits in the tree list's box: its top and bottom less the list's top and bottom. */
+    const inList = (page: Page, id: string) => row(page, id).evaluate(el => {
+      const r = el.getBoundingClientRect(), l = document.getElementById("treeList")!.getBoundingClientRect();
+      return { top: r.top - l.top, bottom: r.bottom - l.bottom };
+    });
+    /**
+     * openUpright opens the app upright with the detail of m-30 beside the list, scrolls the list to
+     * put the row's top at top(list height, row height) px below the list's top, and waits until the
+     * row holds still: rows the scroll brings on screen trade their placeholder height for their own
+     * (content-visibility: auto, app.css), which moves the rows below them.
+     */
+    const openUpright = async (page: Page, project: Project, upright: { width: number; height: number }, top: (listH: number, rowH: number) => number) => {
+      await page.setViewportSize(upright);
+      await open(page, project);
+      const r = row(page, "m-30");
+      await r.click();
+      await expect(page.locator(".detail")).toHaveAttribute("data-id", "m-30");
+      const { listH, rowH } = await r.evaluate(el => ({ listH: document.getElementById("treeList")!.clientHeight, rowH: el.getBoundingClientRect().height }));
+      await r.evaluate((el, want) => {
+        const list = document.getElementById("treeList")!;
+        list.scrollTop += el.getBoundingClientRect().top - list.getBoundingClientRect().top - want;
+      }, top(listH, rowH));
+      const still = () => r.evaluate(el => new Promise<boolean>(done => {
+        const was = JSON.stringify(el.getBoundingClientRect());
+        requestAnimationFrame(() => requestAnimationFrame(() => done(JSON.stringify(el.getBoundingClientRect()) === was)));
+      }));
+      await expect.poll(still).toBe(true);
+    };
+    /** rotate turns the page, waits for the list to take its new height, and lets two frames pass so a resize observer has run. */
+    const rotate = async (page: Page, to: { width: number; height: number }) => {
+      const list = page.locator("#treeList"), was = await list.evaluate(el => el.clientHeight);
+      await page.setViewportSize(to);
+      await expect.poll(() => list.evaluate(el => el.clientHeight)).not.toBe(was);
+      await list.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+    };
+
+    test("scrolls just enough to show a selected row the shorter list would hide", async ({ page, project }) => {
+      const { upright, side } = sides(page.viewportSize()!);
+      test.skip(sizeClassOf(upright.width) !== sizeClassOf(side.width), "this rotation changes the class, which redraws and brings the row back (the test above)");
+      // The whole row shows near the bottom of the upright list, in the part the list on its side lacks.
+      await openUpright(page, project, upright, (listH, rowH) => listH - rowH - 12);
+      const before = await inList(page, "m-30");
+      expect(before.top).toBeGreaterThanOrEqual(0);
+      expect(before.bottom).toBeLessThanOrEqual(0);
+      expect(before.bottom).toBeGreaterThan(-60);
+      await rotate(page, side);
+      expect(await classOn(page)).toBe(sizeClassOf(upright.width));
+      await expect(page.locator(".detail")).toHaveAttribute("data-id", "m-30");
+      await expect(page.locator("#treeRows .row.sel")).toHaveAttribute("data-id", "m-30");
+      // Just enough: the whole row shows, its bottom on the list's bottom edge.
+      await expect.poll(async () => Math.abs((await inList(page, "m-30")).bottom)).toBeLessThanOrEqual(1);
+      expect((await inList(page, "m-30")).top).toBeGreaterThanOrEqual(0);
+    });
+
+    test("keeps the list's scroll to the px while the selected row stays in view", async ({ page, project }) => {
+      const { upright, side } = sides(page.viewportSize()!);
+      test.skip(sizeClassOf(upright.width) !== sizeClassOf(side.width), "this rotation changes the class, which redraws and brings the row back (the test above)");
+      // The row sits 80 px below the top of the list, where the shorter list still shows it.
+      await openUpright(page, project, upright, () => 80);
+      const list = page.locator("#treeList"), scrolled = await list.evaluate(el => el.scrollTop);
+      expect(scrolled).toBeGreaterThan(0);
+      for (const to of [side, upright]) {
+        await rotate(page, to);
+        expect(await classOn(page)).toBe(sizeClassOf(upright.width));
+        await expect(page.locator(".detail")).toHaveAttribute("data-id", "m-30");
+        expect(await list.evaluate(el => el.scrollTop)).toBe(scrolled);
+        const at = await inList(page, "m-30");
+        expect(at.top).toBeGreaterThanOrEqual(0);
+        expect(at.bottom).toBeLessThanOrEqual(0);
+      }
+    });
   });
 
   // S1.1: a phone works in landscape without horizontal scroll. The page, body and #app hide
