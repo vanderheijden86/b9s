@@ -9,6 +9,39 @@ import { sizeClassOf } from "../src/util";
 import { expect, open, row, SAMPLE, settled, test, type FixtureIssue } from "./harness";
 
 const box = async (page: Page, sel: string) => (await page.locator(sel).boundingBox())!;
+
+/**
+ * finger presses the middle of the element at sel with one finger, holds it for holdMs, moves
+ * it to the point to, if given, and lifts it. Playwright's touchscreen only taps, so this sends
+ * the pointer events a finger sends (pointerType "touch") from inside the page. A finger's
+ * events go to the element it pressed, and to the element under it once a render replaces
+ * that one.
+ */
+async function finger(page: Page, sel: string, holdMs: number, to?: { x: number; y: number }): Promise<void> {
+  await page.locator(sel).evaluate(async (pressed, [holdMs, to]) => {
+    const r = pressed.getBoundingClientRect();
+    let at = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    const send = (type: string) => {
+      const target = pressed.isConnected ? pressed : document.elementFromPoint(at.x, at.y) ?? document.body;
+      target.dispatchEvent(new PointerEvent(type, {
+        pointerType: "touch", pointerId: 7, isPrimary: true, button: type === "pointermove" ? -1 : 0, buttons: type === "pointerup" ? 0 : 1,
+        clientX: at.x, clientY: at.y, bubbles: true, cancelable: true, composed: true,
+      }));
+    };
+    send("pointerdown");
+    await new Promise(done => setTimeout(done, holdMs));
+    if (to) {
+      const from = at;
+      for (let step = 1; step <= 8; step++) {
+        at = { x: from.x + ((to.x - from.x) * step) / 8, y: from.y + ((to.y - from.y) * step) / 8 };
+        send("pointermove");
+        await new Promise(done => requestAnimationFrame(done));
+      }
+    }
+    send("pointerup");
+  }, [holdMs, to ?? null] as const);
+}
+
 type FakeVisualViewport = { offsetLeft: number; offsetTop: number; width: number; height: number; scale: number };
 
 async function fakeVisualViewport(page: Page, vv: FakeVisualViewport): Promise<void> {
@@ -136,6 +169,34 @@ test.describe("a long tree and a long detail", () => {
     await place({ width: start.height, height: start.width });
     expect(await place({ width: 390, height: 844 })).toBe("phone");
     expect(await place(start)).toBe(sizeClassOf(start.width));
+  });
+
+  // S1.1: a phone works in landscape without horizontal scroll. The page, body and #app hide
+  // their overflow (app.css), so no scroll bar would show content cut off at the side: a box
+  // whose content is wider than the box does. The chip row, the board's tab row and the wide
+  // board's grid of 240 px columns (render.ts) scroll sideways inside their pane by design, so
+  // the check stops at the pane that holds each of them.
+  test("a phone on its side fits its width: the page and every pane of each view", async ({ page, project }) => {
+    const start = page.viewportSize()!;
+    test.skip(sizeClassOf(start.width) !== "phone", "phone only");
+    const wider = () => page.evaluate(() => ["html", "body", "#app", "#hd", "#body", "#main", "#bar", ".view", "#treeList", "#bbody", ".detail", "#dbody", "#sList", "#moreList"]
+      .flatMap(sel => [...document.querySelectorAll<HTMLElement>(sel)])
+      .filter(el => el.getClientRects().length > 0 && el.scrollWidth > el.clientWidth + 1)
+      .map(el => `${el.id ? `#${el.id}` : `${el.localName}.${el.className}`}: ${el.scrollWidth} px of content in ${el.clientWidth} px`));
+    await open(page, project);
+    await page.setViewportSize({ width: start.height, height: start.width });
+    await classOn(page);
+    await expect.poll(wider).toEqual([]);
+    // The detail opens beside the list, and its long text wraps inside the pane.
+    await row(page, "m-1").click();
+    await expect(page.locator(".detail")).toHaveAttribute("data-id", "m-1");
+    await expect.poll(() => page.locator("#dbody .md p").count()).toBeGreaterThan(10);
+    await expect.poll(wider).toEqual([]);
+    for (const view of ["board", "memory", "search", "more"]) {
+      await page.locator(`#bar [data-view="${view}"]`).click();
+      await expect(page.locator(`#bar [data-view="${view}"]`)).toHaveAttribute("aria-current", "page");
+      await expect.poll(wider, { message: `the ${view} view` }).toEqual([]);
+    }
   });
 });
 
@@ -414,5 +475,48 @@ test.describe("tablet split view", () => {
     await page.keyboard.press("Escape");
     await expect(d).toHaveCount(0);
     expect((await box(page, "#treeList")).width).toBeGreaterThanOrEqual(app.width - railEdge - 1);
+  });
+
+  // S2.2: touch works everywhere on a tablet, where the list and the board's columns sit side by side.
+  test("a finger's tap on a row opens its issue beside the list", async ({ page, project }) => {
+    test.skip(sizeClassOf(page.viewportSize()!.width) !== "tablet", "tablet only");
+    await open(page, project);
+    const r = await box(page, '#treeRows .row[data-id="t-2"] .rc');
+    await page.touchscreen.tap(r.x + r.width / 2, r.y + r.height / 2);
+    await expect(page.locator(".detail")).toHaveAttribute("data-id", "t-2");
+    await expect.poll(async () => {
+      const list = await box(page, "#treeList"), p = await box(page, ".detail");
+      return Math.abs(p.x - (list.x + list.width)) <= 1;
+    }).toBe(true);
+    await expect(row(page, "t-2")).toBeInViewport();
+  });
+
+  test("a finger's long press marks a row and opens nothing", async ({ page, project }) => {
+    test.skip(sizeClassOf(page.viewportSize()!.width) !== "tablet", "tablet only");
+    await open(page, project);
+    await finger(page, '#treeRows .row[data-id="t-2"]', 600);
+    await expect(row(page, "t-2")).toHaveClass(/(^| )marked( |$)/);
+    await expect(page.locator('#bar [data-act="markall"]')).toContainText("1 marked");
+    await expect(page.locator(".detail")).toHaveCount(0);
+  });
+
+  test("a finger's long press lifts a card on the board, and the finger drags it into the next column", async ({ page, project }) => {
+    test.skip(sizeClassOf(page.viewportSize()!.width) !== "tablet", "tablet only");
+    await open(page, project);
+    await page.locator('#bar [data-view="board"]').click();
+    await expect(page.locator('#wboard [data-card="t-2"]')).toBeVisible();
+    // The drop point is the middle of what shows of the In progress cell in the card's lane. It
+    // keeps 40 px from the board's edges, where a drag scrolls the board (gestures.ts dragMove).
+    const to = await page.locator('#wboard [data-card="t-1"]').evaluate(card => {
+      const b = document.getElementById("wboard")!.getBoundingClientRect(), c = card.closest(".wcell")!.getBoundingClientRect();
+      const left = Math.max(c.left, b.left + 41), right = Math.min(c.right, b.right - 41);
+      const top = Math.max(c.top, b.top + 41), bottom = Math.min(c.bottom, b.bottom - 41);
+      return left < right && top < bottom ? { x: (left + right) / 2, y: (top + bottom) / 2 } : null;
+    });
+    expect(to, "part of the In progress cell shows clear of the board's edges").not.toBeNull();
+    await finger(page, '#wboard [data-card="t-2"]', 600, to!);
+    await expect.poll(() => project.issues().find(i => i.id === "t-2")?.status).toBe("in_progress");
+    await expect(page.locator('#wboard .wcell[data-dcol="in_progress"] [data-card="t-2"]')).toBeVisible();
+    await expect(page.locator('#wboard .wcell[data-dcol="open"] [data-card="t-2"]')).toHaveCount(0);
   });
 });

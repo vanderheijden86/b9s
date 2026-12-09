@@ -60,7 +60,8 @@ export default defineConfig({
     // The gate (make web-gate) runs tokens, pixel, iphone, desktop and ipad. accessibility.spec.ts
     // scans the class it runs in, so it joins each of them, but of the desktop browsers only
     // Chrome: Firefox runs its sheet scans past the test timeout. shell.spec.ts joins pixel, the
-    // phone-412 screen, where it holds the phone to as many full rows as before the redesign (S5.4).
+    // phone-412 screen, where it holds the phone to as many full rows as before the redesign (S5.4),
+    // and ipad, where a finger taps, marks and drags in the tablet's split view and board (S2.2).
     { name: "pixel", use: { ...devices["Pixel 7"] }, testIgnore: /(wide|keys|perf|measure|tokens|desktop)\.spec/ },
     { name: "iphone", use: { ...devices["iPhone 14"] }, testIgnore: /(wide|keys|perf|measure|tokens|shell|desktop)\.spec/ },
     ...(["Desktop Chrome", "Desktop Safari", "Desktop Firefox"] as const).map((device) => ({
@@ -68,7 +69,7 @@ export default defineConfig({
       use: { ...devices[device], viewport: { width: 1440, height: 900 } },
       testMatch: device === "Desktop Chrome" ? /(wide|keys|read|write|memory|desktop|accessibility)\.spec/ : /(wide|keys|read|write|memory|desktop)\.spec/,
     })),
-    { name: "ipad", use: { ...devices["iPad Pro 11"] }, testMatch: /(wide|keys|accessibility)\.spec/ },
+    { name: "ipad", use: { ...devices["iPad Pro 11"] }, testMatch: /(wide|keys|accessibility|shell)\.spec/ },
     // desktop.spec.ts covers the desktop and wide classes; at 1440 px the three desktop browsers run it already.
     ...sizes.map(size => ({ ...size, testMatch: size.name === "desktop-1920" || size.name === "wide-2560" ? /(shell|desktop|board-detail|accessibility)\.spec/ : /(shell|board-detail|accessibility)\.spec/ })),
     ...perfProjects.map(({ name, use, dependencies, timeout }) => ({
