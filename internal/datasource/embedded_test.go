@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/vanderheijden86/b9s/internal/bdrun"
 )
 
 // doltJournalName is the file name Dolt gives the chunk journal.
@@ -306,5 +308,24 @@ func TestLoadFromSource_MemoryLeverKeepsGraphWorkspaceIssues(t *testing.T) {
 	}
 	if MemoryWorkspaceFor(beadsDir) {
 		t.Error("MemoryWorkspaceFor = true with Memory turned off, want false")
+	}
+}
+
+// A graph workspace refuses bd export, so when bd does not answer the Memory
+// probe in time the load must say so. Taking the export instead loads nothing,
+// or fails for a reason that is not the cause.
+func TestLoadFromSource_GraphWorkspaceReportsAnUnansweredProbe(t *testing.T) {
+	_, beadsDir, storeDir := newEmbeddedProject(t)
+	writeFile(t, filepath.Join(beadsDir, "metadata.json"),
+		`{"backend":"dolt","dolt_mode":"embedded","dolt_database":"emb","graph_mode":"link","graph_ready":true}`)
+	log := onPath(t, slowHelpAnswer+graphFixtureScript)
+
+	issues, err := LoadFromSource(DataSource{Type: SourceTypeDoltEmbedded, Path: storeDir, Database: "emb"})
+
+	if !errors.Is(err, bdrun.ErrTimeout) {
+		t.Fatalf("LoadFromSource = %d issues, err %v; want an error wrapping bdrun.ErrTimeout", len(issues), err)
+	}
+	if calls, _ := os.ReadFile(log); strings.Contains(string(calls), "export") {
+		t.Errorf("bd calls = %q, want no bd export on a graph workspace", calls)
 	}
 }

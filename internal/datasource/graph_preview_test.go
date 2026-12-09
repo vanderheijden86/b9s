@@ -8,6 +8,8 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/vanderheijden86/b9s/internal/bdrun"
 )
 
 func TestParseGraphPreviewKeepsMemoriesAndOwnedLinks(t *testing.T) {
@@ -202,6 +204,11 @@ const probeHelpAnswer = `case "$*" in *--help) echo "--format string   Graph Mem
 const stockHelpAnswer = `case "$*" in versions*|links*) echo "Error: unknown command \"$1\" for \"bd\"" >&2; exit 1 ;; *--help) exit 0 ;; esac
 `
 
+// slowHelpAnswer answers the probe only after the probe has given up, as any
+// bd can on a loaded machine.
+const slowHelpAnswer = `case "$*" in *--help) sleep 30; exit 0 ;; esac
+`
+
 // onPath puts a bd script on PATH, with an isolated probe cache, and returns
 // the file that logs every call that is not a capability probe.
 func onPath(t *testing.T, script string) (logPath string) {
@@ -237,6 +244,18 @@ func TestDetectMemory_StockBdIsUnsupported(t *testing.T) {
 
 	if got.State != MemoryUnsupported || !errors.Is(got.Err, ErrBDNotGraphPreview) {
 		t.Fatalf("DetectMemory = %+v, want unsupported with ErrBDNotGraphPreview", got)
+	}
+}
+
+// A probe that got no answer says nothing about bd, so the reason must name
+// the timeout rather than claim that bd has no Memory support.
+func TestDetectMemory_UnansweredProbeReportsTheTimeout(t *testing.T) {
+	onPath(t, slowHelpAnswer)
+
+	got := DetectMemory(context.Background(), graphWorkspace(t))
+
+	if got.State != MemoryUnsupported || !errors.Is(got.Err, bdrun.ErrTimeout) || errors.Is(got.Err, ErrBDNotGraphPreview) {
+		t.Fatalf("DetectMemory = %+v, want unsupported with bdrun.ErrTimeout and without ErrBDNotGraphPreview", got)
 	}
 }
 

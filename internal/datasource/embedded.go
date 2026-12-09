@@ -82,8 +82,9 @@ func StoreMemoryGraph(beadsDir string, graph MemoryGraph) {
 // a graph workspace refuses export. The inventory carries every Issue and
 // the blocking Links the Issues own; the Memory Links wait for a view to
 // request the graph. Without graph support the export runs, so bd itself
-// names what it cannot read. Only stdout is parsed: bd writes hints and
-// warnings to stderr.
+// names what it cannot read. A probe that bd did not answer settles nothing,
+// so the load reports it rather than guess. Only stdout is parsed: bd writes
+// hints and warnings to stderr.
 func loadEmbeddedIssues(source DataSource) ([]model.Issue, error) {
 	bd, ok := bdrun.Resolve()
 	if !ok {
@@ -91,7 +92,11 @@ func loadEmbeddedIssues(source DataSource) ([]model.Issue, error) {
 	}
 	beadsDir := EmbeddedBeadsDir(source)
 	project := filepath.Dir(beadsDir)
-	if capability := detectGraphReadable(context.Background(), project); capability.State == MemoryReady {
+	capability := detectGraphReadable(context.Background(), project)
+	if errors.Is(capability.Err, errNoProbeAnswer) {
+		return nil, fmt.Errorf("read graph workspace %s: %w", beadsDir, capability.Err)
+	}
+	if capability.State == MemoryReady {
 		client, err := newGraphPreviewClient(project, capability.BD)
 		if err != nil {
 			return nil, err

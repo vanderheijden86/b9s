@@ -2,6 +2,7 @@ package bdrun
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -55,42 +56,44 @@ func installFakeBd(t *testing.T, script string) string {
 func TestProbeMemory_StockBdHasNoDialect(t *testing.T) {
 	bd := installFakeBd(t, stockBdScript)
 
-	got := ProbeMemory(context.Background(), bd)
+	got, err := ProbeMemory(context.Background(), bd)
 
-	if got != MemoryDialectNone {
-		t.Errorf("ProbeMemory = %q, want %q", got, MemoryDialectNone)
+	if got != MemoryDialectNone || err != nil {
+		t.Errorf("ProbeMemory = %q, %v, want %q, nil", got, err, MemoryDialectNone)
 	}
 }
 
 func TestProbeMemory_PreviewBdHasPreviewDialect(t *testing.T) {
 	bd := installFakeBd(t, previewBdScript)
 
-	got := ProbeMemory(context.Background(), bd)
+	got, err := ProbeMemory(context.Background(), bd)
 
-	if got != MemoryDialectPreviewV2 {
-		t.Errorf("ProbeMemory = %q, want %q", got, MemoryDialectPreviewV2)
+	if got != MemoryDialectPreviewV2 || err != nil {
+		t.Errorf("ProbeMemory = %q, %v, want %q, nil", got, err, MemoryDialectPreviewV2)
 	}
 }
 
 func TestProbeMemory_HistoryWithoutMemoryRecordsHasNoDialect(t *testing.T) {
 	bd := installFakeBd(t, historyOnlyBdScript)
 
-	got := ProbeMemory(context.Background(), bd)
+	got, err := ProbeMemory(context.Background(), bd)
 
-	if got != MemoryDialectNone {
-		t.Errorf("ProbeMemory = %q, want %q: versions and links alone are not Memory support", got, MemoryDialectNone)
+	if got != MemoryDialectNone || err != nil {
+		t.Errorf("ProbeMemory = %q, %v, want %q, nil: versions and links alone are not Memory support", got, err, MemoryDialectNone)
 	}
 }
 
-func TestProbeMemory_HungBdHasNoDialectWithinBound(t *testing.T) {
+// A hung bd gives no answer, which the probe must report rather than pass off
+// as a bd without Memory.
+func TestProbeMemory_HungBdReportsATimeoutWithinBound(t *testing.T) {
 	bd := installFakeBd(t, "#!/bin/sh\nsleep 30\n")
 
 	start := time.Now()
-	got := ProbeMemory(context.Background(), bd)
+	got, err := ProbeMemory(context.Background(), bd)
 	elapsed := time.Since(start)
 
-	if got != MemoryDialectNone {
-		t.Errorf("ProbeMemory = %q, want %q", got, MemoryDialectNone)
+	if got != MemoryDialectNone || !errors.Is(err, ErrTimeout) {
+		t.Errorf("ProbeMemory = %q, %v, want %q with an error wrapping ErrTimeout", got, err, MemoryDialectNone)
 	}
 	if elapsed > 3*probeTimeout+3*waitDelay {
 		t.Fatalf("ProbeMemory took %v, want it bounded by the per-call probe timeout", elapsed)
@@ -106,10 +109,10 @@ func TestProbeMemory_RunsOutsideAnyWorkspace(t *testing.T) {
 		"#!/bin/sh\n[ -n \"$BEADS_DIR$BEADS_DB\" ] && exit 1\n[ -n \"$(ls -A)\" ] && exit 1\n", 1)
 	bd := installFakeBd(t, guarded)
 
-	got := ProbeMemory(context.Background(), bd)
+	got, err := ProbeMemory(context.Background(), bd)
 
-	if got != MemoryDialectPreviewV2 {
-		t.Errorf("ProbeMemory = %q, want %q: the probe leaked workspace env or ran in a non-empty dir", got, MemoryDialectPreviewV2)
+	if got != MemoryDialectPreviewV2 || err != nil {
+		t.Errorf("ProbeMemory = %q, %v, want %q, nil: the probe leaked workspace env or ran in a non-empty dir", got, err, MemoryDialectPreviewV2)
 	}
 }
 
@@ -135,9 +138,9 @@ func TestProbeMemoryCached_SecondCallReusesResult(t *testing.T) {
 	bd := installFakeBd(t, countingScript(previewBdScript, counter))
 	cache := filepath.Join(t.TempDir(), "bd-capabilities.json")
 
-	first, hit1 := ProbeMemoryCached(context.Background(), bd, cache)
+	first, hit1, _ := ProbeMemoryCached(context.Background(), bd, cache)
 	callsAfterFirst := invocations(t, counter)
-	second, hit2 := ProbeMemoryCached(context.Background(), bd, cache)
+	second, hit2, _ := ProbeMemoryCached(context.Background(), bd, cache)
 
 	if first != MemoryDialectPreviewV2 || second != MemoryDialectPreviewV2 {
 		t.Fatalf("dialects = %q, %q, want both %q", first, second, MemoryDialectPreviewV2)
@@ -153,14 +156,14 @@ func TestProbeMemoryCached_SecondCallReusesResult(t *testing.T) {
 func TestProbeMemoryCached_ReplacedBinaryIsProbedAgain(t *testing.T) {
 	bd := installFakeBd(t, stockBdScript)
 	cache := filepath.Join(t.TempDir(), "bd-capabilities.json")
-	if got, _ := ProbeMemoryCached(context.Background(), bd, cache); got != MemoryDialectNone {
+	if got, _, _ := ProbeMemoryCached(context.Background(), bd, cache); got != MemoryDialectNone {
 		t.Fatalf("stock probe = %q, want none", got)
 	}
 
 	if err := os.WriteFile(bd, []byte(previewBdScript), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	got, hit := ProbeMemoryCached(context.Background(), bd, cache)
+	got, hit, _ := ProbeMemoryCached(context.Background(), bd, cache)
 
 	if hit {
 		t.Error("cache hit after the binary changed, want a fresh probe")
@@ -177,7 +180,7 @@ func TestProbeMemoryCached_CorruptCacheIsProbedAgain(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got, hit := ProbeMemoryCached(context.Background(), bd, cache)
+	got, hit, _ := ProbeMemoryCached(context.Background(), bd, cache)
 
 	if hit || got != MemoryDialectPreviewV2 {
 		t.Errorf("ProbeMemoryCached = %q (hit %v), want %q from a fresh probe", got, hit, MemoryDialectPreviewV2)
@@ -215,8 +218,8 @@ func TestProbeMemory_RealBinaries(t *testing.T) {
 			continue
 		}
 		ran = true
-		if got := ProbeMemory(context.Background(), bd); got != c.want {
-			t.Errorf("%s=%s: ProbeMemory = %q, want %q", c.env, bd, got, c.want)
+		if got, err := ProbeMemory(context.Background(), bd); got != c.want || err != nil {
+			t.Errorf("%s=%s: ProbeMemory = %q, %v, want %q, nil", c.env, bd, got, err, c.want)
 		}
 	}
 	if !ran {
@@ -232,7 +235,7 @@ func TestForgetProbe_NextCallProbesAgain(t *testing.T) {
 	if err := ForgetProbe(bd, cache); err != nil {
 		t.Fatalf("ForgetProbe: %v", err)
 	}
-	got, hit := ProbeMemoryCached(context.Background(), bd, cache)
+	got, hit, _ := ProbeMemoryCached(context.Background(), bd, cache)
 
 	if hit || got != MemoryDialectPreviewV2 {
 		t.Errorf("after ForgetProbe = %q (hit %v), want a fresh %q", got, hit, MemoryDialectPreviewV2)

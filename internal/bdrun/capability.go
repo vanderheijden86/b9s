@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -26,49 +27,46 @@ const (
 	MemoryDialectPreviewV2 MemoryDialect = "preview-v2"
 )
 
-// probeTimeout bounds each help call. A preview bd answers in about 0.5s;
-// one that takes longer than this is treated as not offering Memory.
+// probeTimeout bounds each help call. A preview bd answers in about 0.5s; a
+// call that takes longer ends the probe with ErrTimeout instead of a dialect.
 const probeTimeout = 2 * time.Second
 
 // ProbeMemory reports which Memory dialect bdPath speaks, judged only from
-// its help output so no database is ever opened.
-func ProbeMemory(ctx context.Context, bdPath string) MemoryDialect {
-	dialect, _ := probeMemory(ctx, bdPath)
-	return dialect
-}
-
-// probeMemory also reports whether the answer is conclusive: a timed-out or
-// cancelled call says nothing about the binary and must not be cached.
+// its help output so no database is ever opened. An error means bd gave no
+// answer: a timed-out or cancelled call says nothing about the binary, so the
+// MemoryDialectNone returned with it must not be cached or taken for a bd
+// without Memory.
 //
 // The preview needs all three signals. versions and links alone are what
 // upstream Beads History will ship, which has no Memory records; only the
 // records-json Memory summaries mark the preview read format b9s parses.
-func probeMemory(ctx context.Context, bdPath string) (MemoryDialect, bool) {
+func ProbeMemory(ctx context.Context, bdPath string) (MemoryDialect, error) {
 	dir, err := os.MkdirTemp("", "b9s-bd-probe-")
 	if err != nil {
-		debug.Log("bdrun: probe temp dir: %v", err)
-		return MemoryDialectNone, false
+		return MemoryDialectNone, fmt.Errorf("probe directory: %w", err)
 	}
 	defer os.RemoveAll(dir)
 
 	for _, args := range [][]string{{"versions", "--help"}, {"links", "--help"}} {
-		if _, ok, conclusive := probeHelp(ctx, bdPath, dir, args); !ok {
-			return MemoryDialectNone, conclusive
+		if _, ok, err := probeHelp(ctx, bdPath, dir, args); !ok {
+			return MemoryDialectNone, err
 		}
 	}
-	out, ok, conclusive := probeHelp(ctx, bdPath, dir, []string{"memories", "--help"})
+	out, ok, err := probeHelp(ctx, bdPath, dir, []string{"memories", "--help"})
 	if !ok {
-		return MemoryDialectNone, conclusive
+		return MemoryDialectNone, err
 	}
 	if !strings.Contains(out, "records-json") {
-		return MemoryDialectNone, true
+		return MemoryDialectNone, nil
 	}
-	return MemoryDialectPreviewV2, true
+	return MemoryDialectPreviewV2, nil
 }
 
 // probeHelp runs one help call in the empty dir with the workspace selectors
-// stripped from the environment, so bd cannot find a database to open.
-func probeHelp(ctx context.Context, bdPath, dir string, args []string) (stdout string, ok, conclusive bool) {
+// stripped from the environment, so bd cannot find a database to open. ok
+// reports whether bd answered with success; err is set only when bd gave no
+// answer at all, and then ok is false.
+func probeHelp(ctx context.Context, bdPath, dir string, args []string) (stdout string, ok bool, err error) {
 	ctx, cancel := context.WithTimeout(ctx, probeTimeout)
 	defer cancel()
 	cmd := command(ctx, bdPath, dir, nil, args)
@@ -76,12 +74,12 @@ func probeHelp(ctx context.Context, bdPath, dir string, args []string) (stdout s
 	var outBuf bytes.Buffer
 	cmd.Stdout = &outBuf
 	start := time.Now()
-	err := classify(ctx, cmd, cmd.Run(), time.Since(start), dir, args)
-	if errors.Is(err, ErrTimeout) || errors.Is(err, ErrCancelled) {
-		debug.Log("bdrun: Memory probe %v inconclusive: %v", args, err)
-		return "", false, false
+	runErr := classify(ctx, cmd, cmd.Run(), time.Since(start), dir, args)
+	if errors.Is(runErr, ErrTimeout) || errors.Is(runErr, ErrCancelled) {
+		debug.Log("bdrun: Memory probe %v inconclusive: %v", args, runErr)
+		return "", false, fmt.Errorf("bd %s: %w", strings.Join(args, " "), runErr)
 	}
-	return outBuf.String(), err == nil, true
+	return outBuf.String(), runErr == nil, nil
 }
 
 func withoutWorkspaceEnv(env []string) []string {
@@ -125,29 +123,32 @@ func DefaultProbeCacheFile() string {
 // ProbeMemoryCached is ProbeMemory with the answer kept in cacheFile, so a
 // normal start costs one stat of bdPath. hit reports whether the cache
 // answered. A cache that cannot be read or written only costs a fresh probe.
-func ProbeMemoryCached(ctx context.Context, bdPath, cacheFile string) (dialect MemoryDialect, hit bool) {
-	info, err := os.Stat(bdPath)
-	if err != nil || cacheFile == "" {
-		return ProbeMemory(ctx, bdPath), false
+// A probe that got no answer returns ProbeMemory's error and is not kept.
+func ProbeMemoryCached(ctx context.Context, bdPath, cacheFile string) (dialect MemoryDialect, hit bool, err error) {
+	info, statErr := os.Stat(bdPath)
+	if statErr != nil || cacheFile == "" {
+		dialect, err = ProbeMemory(ctx, bdPath)
+		return dialect, false, err
 	}
-	key, err := filepath.Abs(bdPath)
-	if err != nil {
+	key, absErr := filepath.Abs(bdPath)
+	if absErr != nil {
 		key = bdPath
 	}
 
 	cache := readProbeCache(cacheFile)
 	if e, ok := cache.Binaries[key]; ok && e.Size == info.Size() && e.ModTime == info.ModTime().UnixNano() {
-		return e.Memory, true
+		return e.Memory, true, nil
 	}
 
-	dialect, conclusive := probeMemory(ctx, bdPath)
-	if conclusive {
-		cache.Binaries[key] = probeEntry{Size: info.Size(), ModTime: info.ModTime().UnixNano(), Memory: dialect}
-		if err := writeProbeCache(cacheFile, cache); err != nil {
-			debug.Log("bdrun: writing probe cache %s: %v", cacheFile, err)
-		}
+	dialect, err = ProbeMemory(ctx, bdPath)
+	if err != nil {
+		return dialect, false, err
 	}
-	return dialect, false
+	cache.Binaries[key] = probeEntry{Size: info.Size(), ModTime: info.ModTime().UnixNano(), Memory: dialect}
+	if err := writeProbeCache(cacheFile, cache); err != nil {
+		debug.Log("bdrun: writing probe cache %s: %v", cacheFile, err)
+	}
+	return dialect, false, nil
 }
 
 // ForgetProbe drops the cached answer for bdPath, so the next

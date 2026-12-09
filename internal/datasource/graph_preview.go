@@ -21,6 +21,10 @@ var ErrBDNotGraphPreview = errors.New("this bd has no compatible Memory Beads gr
 
 var ErrMemoryNotEnabled = errors.New("not a ready Memory Beads graph workspace")
 
+// errNoProbeAnswer marks a capability that a probe without an answer left
+// undecided, so whether bd reads Memory is unknown.
+var errNoProbeAnswer = errors.New("gave no answer to the Memory probe")
+
 // ExplainMemoryFailure uses explicit causes first, then recognizable CLI diagnostics.
 // The original diagnostic remains available when the evidence is inconclusive.
 func ExplainMemoryFailure(err error) string {
@@ -267,7 +271,11 @@ func detectGraphReadable(ctx context.Context, projectDir string) MemoryCapabilit
 	if !ok {
 		return MemoryCapability{State: MemoryUnsupported, Err: unavailable("bd is not on PATH", ErrBDNotFound)}
 	}
-	dialect, _ := bdrun.ProbeMemoryCached(ctx, bd, bdrun.DefaultProbeCacheFile())
+	dialect, _, err := bdrun.ProbeMemoryCached(ctx, bd, bdrun.DefaultProbeCacheFile())
+	if err != nil {
+		return MemoryCapability{State: MemoryUnsupported, Dialect: dialect, BD: bd,
+			Err: unavailable("bd at "+bd+" gave no answer to the Memory probe", fmt.Errorf("%s %w: %w", bd, errNoProbeAnswer, err))}
+	}
 	if dialect != bdrun.MemoryDialectPreviewV2 {
 		return MemoryCapability{State: MemoryUnsupported, Dialect: dialect, BD: bd,
 			Err: unavailable("bd at "+bd+" has no Memory Beads support", fmt.Errorf("%s: %w", bd, ErrBDNotGraphPreview))}
