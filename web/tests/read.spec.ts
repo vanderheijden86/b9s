@@ -348,6 +348,27 @@ test.describe("reading", () => {
     await expect(page.locator(".detail")).toHaveCount(0);
   });
 
+  test("an epic's detail counts its closed children and fills its bar in proportion", async ({ page, project }) => {
+    project.writeIssues([
+      { id: "e-epic", title: "[epic] Release two", type: "epic", priority: 1 },
+      { id: "e-done", title: "[done] Ship the API", parent: "e-epic", status: "closed", priority: 1 },
+      { id: "e-wip", title: "[wip] Draw the board", parent: "e-epic", status: "in_progress", priority: 2 },
+      { id: "e-open", title: "[open] Write the guide", parent: "e-epic", priority: 2 },
+    ]);
+    await open(page, project);
+    await row(page, "e-epic").click();
+    const d = page.locator(".detail");
+    await expect(d).toHaveAttribute("data-id", "e-epic");
+    await expect(d.locator(".dsec > span", { hasText: /^Children 1\/3$/ })).toBeVisible();
+    // The closed child counts and is listed, though the tree hides it.
+    await expect(d.locator(".rel")).toHaveCount(3);
+    for (const id of ["e-done", "e-wip", "e-open"]) await expect(d.locator(`.rel[data-nav="${id}"]`)).toBeVisible();
+    const bar = d.locator(".bar2");
+    await expect(bar).toBeVisible();
+    const filled = await bar.evaluate(el => el.querySelector("i")!.getBoundingClientRect().width / el.getBoundingClientRect().width);
+    expect(filled).toBeCloseTo(1 / 3, 1);
+  });
+
   test("a failed detail read waits for Retry and recovers in the open panel", async ({ page, project }) => {
     const errors: string[] = [];
     page.on("pageerror", e => errors.push(e.message));

@@ -57,14 +57,18 @@ export default defineConfig({
   // them alone on one worker (docs/adr/0059).
   projects: [
     { name: "tokens", use: { ...devices["Desktop Chrome"] }, testMatch: /tokens\.spec/ },
-    { name: "pixel", use: { ...devices["Pixel 7"] }, testIgnore: /(wide|keys|perf|measure|tokens|shell|desktop|accessibility)\.spec/ },
-    { name: "iphone", use: { ...devices["iPhone 14"] }, testIgnore: /(wide|keys|perf|measure|tokens|shell|desktop|accessibility)\.spec/ },
+    // The gate (make web-gate) runs tokens, pixel, iphone, desktop and ipad. accessibility.spec.ts
+    // scans the class it runs in, so it joins each of them, but of the desktop browsers only
+    // Chrome: Firefox runs its sheet scans past the test timeout. shell.spec.ts joins pixel, the
+    // phone-412 screen, where it holds the phone to as many full rows as before the redesign (S5.4).
+    { name: "pixel", use: { ...devices["Pixel 7"] }, testIgnore: /(wide|keys|perf|measure|tokens|desktop)\.spec/ },
+    { name: "iphone", use: { ...devices["iPhone 14"] }, testIgnore: /(wide|keys|perf|measure|tokens|shell|desktop)\.spec/ },
     ...(["Desktop Chrome", "Desktop Safari", "Desktop Firefox"] as const).map((device) => ({
       name: device === "Desktop Chrome" ? "desktop" : device.toLowerCase().replace(" ", "-"),
       use: { ...devices[device], viewport: { width: 1440, height: 900 } },
-      testMatch: /(wide|keys|read|write|memory|desktop)\.spec/,
+      testMatch: device === "Desktop Chrome" ? /(wide|keys|read|write|memory|desktop|accessibility)\.spec/ : /(wide|keys|read|write|memory|desktop)\.spec/,
     })),
-    { name: "ipad", use: { ...devices["iPad Pro 11"] }, testMatch: /(wide|keys)\.spec/ },
+    { name: "ipad", use: { ...devices["iPad Pro 11"] }, testMatch: /(wide|keys|accessibility)\.spec/ },
     // desktop.spec.ts covers the desktop and wide classes; at 1440 px the three desktop browsers run it already.
     ...sizes.map(size => ({ ...size, testMatch: size.name === "desktop-1920" || size.name === "wide-2560" ? /(shell|desktop|board-detail|accessibility)\.spec/ : /(shell|board-detail|accessibility)\.spec/ })),
     ...perfProjects.map(({ name, use, dependencies, timeout }) => ({

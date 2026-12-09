@@ -82,6 +82,32 @@ test("a header click folds its column into a rail and a rail click unfolds it", 
   await expect(card(page, "t-3")).toBeVisible();
 });
 
+test.describe("grouped by type", () => {
+  // One issue of each type; the task is in progress, so a status grouping would put it elsewhere.
+  test.use({ fixture: { issues: [
+    { id: "g-epic", title: "[epic] Release three", type: "epic", priority: 1 },
+    { id: "g-feature", title: "[feature] Saved views", type: "feature", parent: "g-epic", priority: 2 },
+    { id: "g-task", title: "[task] Write the guide", parent: "g-epic", status: "in_progress", priority: 2 },
+    { id: "g-bug", title: "[bug] Crash on save", type: "bug", priority: 1 },
+    { id: "g-chore", title: "[chore] Bump the dependencies", type: "chore", priority: 3 },
+  ] } });
+
+  test("the board options group the columns by type, each card under its own type", async ({ page, project }) => {
+    await board(page, project);
+    await page.locator('#tabs [data-act="boardopts"]').click();
+    await page.locator('.msheet [data-sa="group"][data-val="type"]').click();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#sheetHost .msheet")).toHaveCount(0);
+    const heads = page.locator("#wboard .whead[data-tab]");
+    await expect.poll(() => heads.evaluateAll(els => els.map(el => (el as HTMLElement).dataset.tab))).toEqual(["epic", "feature", "task", "bug", "chore"]);
+    for (const [id, k, label] of [["g-epic", "epic", "Epic"], ["g-feature", "feature", "Feature"], ["g-task", "task", "Task"], ["g-bug", "bug", "Bug"], ["g-chore", "chore", "Chore"]]) {
+      await expect(page.locator(`#wboard .whead[data-tab="${k}"]`)).toHaveText(`${label}1`);
+      await expect(col(page, k).locator(`[data-card="${id}"]`)).toBeVisible();
+      await expect(card(page, id)).toHaveCount(1);
+    }
+  });
+});
+
 test("the options button in the board toolbar opens board options", async ({ page, project }) => {
   await board(page, project);
   await page.locator('#tabs [data-act="boardopts"]').click();

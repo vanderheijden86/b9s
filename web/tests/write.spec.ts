@@ -107,6 +107,47 @@ test.describe("writing through bd", () => {
     await expect.poll(() => [statusOf(project, "t-2"), statusOf(project, "t-5")]).toEqual(["closed", "closed"]);
   });
 
+  test("the bulk bar sets the status of the marked rows with one bd update", async ({ page, project }) => {
+    await open(page, project);
+    await longPress(page, '#treeRows .row[data-id="t-2"]');
+    await row(page, "t-5").click();
+    await expect(page.locator("#bar .cnt")).toContainText("2 marked");
+    await page.locator('#bar [data-act="bulkstatus"]').click();
+    const sheet = page.locator("#sheetHost .msheet");
+    await expect(sheet).toHaveAccessibleName("2 issues");
+    await sheet.locator('[data-sa="setstatus"][data-val="in_progress"]').click();
+    await expect.poll(() => [statusOf(project, "t-2"), statusOf(project, "t-5")]).toEqual(["in_progress", "in_progress"]);
+    expect(project.calls()).toEqual([["update", "t-2", "t-5", "--status=in_progress"]]);
+    await expect(page.locator("#bar.bulk")).toHaveCount(0);
+  });
+
+  test("bulk delete asks first, and only the confirmation runs one bd delete", async ({ page, project }) => {
+    await open(page, project);
+    await longPress(page, '#treeRows .row[data-id="t-2"]');
+    await row(page, "t-5").click();
+    await expect(page.locator("#bar .cnt")).toContainText("2 marked");
+    const sheet = page.locator("#sheetHost .msheet");
+
+    await page.locator('#bar [data-act="bulkdelete"]').click();
+    await expect(sheet).toHaveAccessibleName("Delete 2 issues?");
+    await expect(sheet.locator(".cmd")).toHaveText("bd delete t-2 t-5 --force");
+    await sheet.locator('[data-sa="cancel"]').click();
+    await expect(sheet).toHaveCount(0);
+    // Cancel deletes nothing and keeps the marks.
+    expect(project.calls()).toEqual([]);
+    await expect(row(page, "t-2")).toBeVisible();
+    await expect(row(page, "t-5")).toBeVisible();
+    await expect(page.locator("#bar .cnt")).toContainText("2 marked");
+
+    await page.locator('#bar [data-act="bulkdelete"]').click();
+    await sheet.locator('[data-sa="dodelete"]').click();
+    await expect(row(page, "t-2")).toHaveCount(0);
+    await expect(row(page, "t-5")).toHaveCount(0);
+    expect(project.calls()).toEqual([["delete", "t-2", "t-5", "--force"]]);
+    expect(project.issues().map(i => i.id)).toEqual(expect.not.arrayContaining(["t-2", "t-5"]));
+    await expect(page.locator("#bar.bulk")).toHaveCount(0);
+  });
+
   test("delete asks first", async ({ page, project }) => {
     await open(page, project);
     await swipe(page, "t-5", -0.65);

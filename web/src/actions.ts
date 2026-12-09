@@ -390,8 +390,32 @@ export function closeSheet(): void {
   $opt(".msheet")?.classList.remove("on");
   $opt(".backdrop")?.classList.remove("on");
   S.sheet = null;
+  coverPage(false);
   setTimeout(() => { if (!S.sheet) $("#sheetHost").innerHTML = ""; }, 230);
   syncSoon();
+}
+
+/** The element that had the focus when the open sheet covered the page. */
+let sheetReturn: HTMLElement | null = null;
+let pageCovered = false;
+
+/**
+ * coverPage makes the page behind an open sheet inert, so the Tab key, a
+ * pointer and a screen reader reach only the sheet, as a modal dialog's do.
+ * Uncovering gives the focus back to where it was before the sheet opened.
+ */
+function coverPage(on: boolean): void {
+  if (on === pageCovered) return;
+  pageCovered = on;
+  if (on) {
+    const active = document.activeElement;
+    sheetReturn = active instanceof HTMLElement && active !== document.body ? active : null;
+  }
+  for (const id of ["hd", "banner", "chips", "stale", "body"]) document.getElementById(id)?.toggleAttribute("inert", on);
+  if (!on) {
+    if (sheetReturn?.isConnected) sheetReturn.focus({ preventScroll: true });
+    sheetReturn = null;
+  }
 }
 
 const opt = (a: string, g: string, x: string, sub: string, extra: { val?: string | number; cls?: string; color?: string; key?: string } = {}) =>
@@ -559,10 +583,14 @@ function sheetBody(sh: Sheet): [string, string, string] {
 
 export function renderSheet(): void {
   const sh = S.sheet, host = $("#sheetHost");
-  if (!sh) { host.innerHTML = ""; return; }
+  if (!sh) { host.innerHTML = ""; coverPage(false); return; }
   const [title, sub, body] = sheetBody(sh);
   const fresh = !host.querySelector(".msheet");
   host.innerHTML = `<div class="backdrop ${fresh ? "" : "on"}" data-sa="cancel"></div><section class="msheet ${fresh ? "" : "on"}" role="dialog" aria-label="${esc(title.replace(/<[^>]+>/g, ""))}"><div class="mh" id="mh"><div class="grab"></div><h3>${title}</h3>${sub ? `<p>${sub}</p>` : ""}</div><div class="mb">${body}</div></section>`;
+  // A body of text alone, such as the keys and the gestures, has nothing to focus, so it takes the focus itself and the keyboard can scroll it.
+  const mb = host.querySelector<HTMLElement>(".mb")!;
+  if (!mb.querySelector("a[href], button, input, select, textarea")) mb.tabIndex = 0;
+  coverPage(true);
   if (fresh) requestAnimationFrame(() => requestAnimationFrame(() => { host.querySelector(".backdrop")?.classList.add("on"); host.querySelector(".msheet")?.classList.add("on"); }));
 }
 

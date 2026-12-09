@@ -393,11 +393,13 @@
   .app.phone .hd .proj { padding-right: 4px; }
   .app.phone .chips { height: 34px; padding: 0 10px; background: var(--bg); }
   .app.phone .chip { height: 26px; border-radius: 3px; padding: 0 8px; }
+  /* 46 px keeps the bar's targets above the 44 px minimum and leaves the tree room for as many
+     full rows as the two-line rows before the redesign showed: 16 on a 412x839 screen (S5.4). */
   .app.phone nav.bar {
-    min-height: calc(50px + var(--sab)); height: calc(50px + var(--sab));
+    min-height: calc(46px + var(--sab)); height: calc(46px + var(--sab));
     background: var(--surface-0); border-top-style: dashed;
   }
-  .app.phone nav.bar button { min-height: 50px; font-family: var(--ui); }
+  .app.phone nav.bar button { min-height: 46px; font-family: var(--ui); }
   .app.phone nav.bar button .g { font-family: var(--mono); color: var(--accent); }
   .app.phone nav.bar button.on { background: var(--selected); }
   .app.phone .detail, .app.phone .msheet { border-radius: 8px 8px 0 0; background: var(--surface-2); }
@@ -511,7 +513,7 @@
   .cmenu button { width: 100%; min-height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 8px; border-radius: 6px; text-align: left; color: var(--text-soft); white-space: nowrap; }
   .cmenu button .g { width: 16px; text-align: center; color: var(--muted); }
   .cmenu button .x { flex: 1; }
-  .cmenu button kbd { font-size: 0.846rem; color: var(--ghost); }
+  .cmenu button kbd { font-size: 0.846rem; color: var(--muted); }
   .cmenu button:hover, .cmenu button:focus-visible { background: var(--hover); color: var(--text); }
   .cmenu button.red { color: var(--danger); }
   .cmenu .csep { height: 1px; margin: 4px 6px; background: var(--line-soft); }
@@ -564,7 +566,6 @@
   .memoryZoom output { min-width: 5ch; text-align: center; color: var(--dim); }
   .memoryStep output { min-width: 3ch; text-align: center; }
   .memoryLegend svg { vertical-align: middle; overflow: visible; }
-  .memoryLegend small { opacity: .7; }
   .memoryCanvas .memoryEdgeLabel { cursor: pointer; }
   .memoryCanvas .memoryEdgeLabel rect { fill: var(--surface-2); stroke: var(--line); stroke-width: .5; }
   .memoryCanvas .memoryEdgeLabel text { pointer-events: none; fill: var(--text-soft); }

@@ -783,12 +783,13 @@ function renderGraph(): void {
     const cyc = r.cycle ? `<span class="err" title="cycle">↻</span>` : "";
     return html.replace(`<div class="rc" style="--d:0">`, pad).replace(`<span class="st"`, `${cyc}<span class="st"`);
   }).join("");
-  const sec = (label: string, rs: GRow[]) => rs.length ? `<div class="gsec">${label} <b>${rs.length}</b></div>` + rowsOf(rs) : "";
+  // The rows are list items, so each section's rows are a list of their own, named after the section.
+  const sec = (label: string, rs: GRow[]) => rs.length ? `<div class="gsec">${label} <b>${rs.length}</b></div><div role="list" aria-label="${label}">${rowsOf(rs)}</div>` : "";
   const flat = (ids: string[]) => ids.filter(x => get(x)).map(x => ({ id: x, depth: 0, cycle: false }));
   const up = i.parent && get(i.parent) ? [i.parent] : [];
   const bb = chain(id, blockedByOf), bl = chain(id, blocksIds);
   v.innerHTML = `<div class="crumbs">${S.graph.map((g, n) => `<button data-crumb="${n}">${esc(shortId(g))}</button>`).join("<span class='msep'>›</span>")}</div>
-    <div class="scroll" id="gList" role="list"><button class="gnode" data-open="${esc(id)}" style="display:block;width:calc(100% - 24px);text-align:left"><div class="l1">${statusDotHTML(eff(i))}<span class="id">${esc(i.id)}</span></div><div class="t2">${esc(i.t)}</div>${l2HTML(i)}<div class="pager" style="margin-top:4px">tap for detail · tap a row below to go there</div></button>
+    <div class="scroll" id="gList"><button class="gnode" data-open="${esc(id)}" style="display:block;width:calc(100% - 24px);text-align:left"><div class="l1">${statusDotHTML(eff(i))}<span class="id">${esc(i.id)}</span></div><div class="t2">${esc(i.t)}</div>${l2HTML(i)}<div class="pager" style="margin-top:4px">tap for detail · tap a row below to go there</div></button>
     ${sec("Blocked by", bb)}${sec("Blocks", bl)}${sec("Parent", flat(up))}${sec("Children", flat(kids(id)))}${sec("Discovered from", flat(i.discovered_from))}
     ${!bb.length && !bl.length ? `<div class="empty">No blocking relations. Parent and children are still listed.</div>` : ""}</div>`;
 }

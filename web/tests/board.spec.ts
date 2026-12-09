@@ -41,6 +41,31 @@ test("the chips choose which boxes show, and the ⚙ chip opens the board option
   await expect(page.locator("#sheetHost")).toContainText("Group by");
 });
 
+test.describe("grouped by type", () => {
+  // One issue of each type; the task is in progress, so a status grouping would put it elsewhere.
+  test.use({ fixture: { issues: [
+    { id: "g-epic", title: "[epic] Release three", type: "epic", priority: 1 },
+    { id: "g-feature", title: "[feature] Saved views", type: "feature", parent: "g-epic", priority: 2 },
+    { id: "g-task", title: "[task] Write the guide", parent: "g-epic", status: "in_progress", priority: 2 },
+    { id: "g-bug", title: "[bug] Crash on save", type: "bug", priority: 1 },
+    { id: "g-chore", title: "[chore] Bump the dependencies", type: "chore", priority: 3 },
+  ] } });
+
+  test("the board options stack one box per type, each card in its own type's box", async ({ page, project }) => {
+    await open(page, project);
+    await page.locator('#bar [data-view="board"]').click();
+    await page.locator('#chips [data-act="boardopts"]').click();
+    await page.locator('.msheet [data-sa="group"][data-val="type"]').click();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#sheetHost .msheet")).toHaveCount(0);
+    await expect.poll(() => page.locator("#bcol .bbox").evaluateAll(els => els.map(el => (el as HTMLElement).dataset.dcol))).toEqual(["epic", "feature", "task", "bug", "chore"]);
+    for (const [id, k] of [["g-epic", "epic"], ["g-feature", "feature"], ["g-task", "task"], ["g-bug", "bug"], ["g-chore", "chore"]]) {
+      await expect(page.locator(`#bcol .bbox[data-dcol="${k}"] [data-card="${id}"]`)).toBeVisible();
+      await expect(page.locator(`#bcol [data-card="${id}"]`)).toHaveCount(1);
+    }
+  });
+});
+
 // Inside a box every lane of the column sits under a sticky epic header, as
 // option 1 of docs/mockups/mobile-board-hierarchy-options.html keeps them;
 // a phone has no epic rail, so the rail setting draws the same rows.

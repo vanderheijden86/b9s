@@ -1,7 +1,9 @@
 import type { Page, Route } from "@playwright/test";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { expect, open, reloadAndSettle, row, SAMPLE, test, toJSONL, type FixtureIssue, type Project } from "./harness";
+import type { Snapshot } from "../src/api.gen";
+import { expect, open, reloadAndSettle, row, SAMPLE, swipe, test, toJSONL, type FixtureIssue, type Project } from "./harness";
 
 test("an outside write shows up without a reload", async ({ page, project }) => {
   await open(page, project);
@@ -76,6 +78,97 @@ test("a reload settles on the selected issue", async ({ page, project }) => {
   await expect(page).toHaveURL(url);
   await expect(page.locator("body")).toHaveAttribute("data-live", "live");
   await expect(page.locator("#boot")).toBeHidden();
+});
+
+test.describe("follow mode", () => {
+  // Sixty rows fill more than a screen in every class. The P4 issue sorts below them all, and a change
+  // keeps it there, since the priority sort lifts a changed issue only within its own priority.
+  test.use({ fixture: { issues: [
+    ...Array.from({ length: 60 }, (_, n) => ({ id: `m-${n + 1}`, title: `[m${n + 1}] Row ${n + 1}`, priority: 2 })),
+    { id: "z-low", title: "[low] Claimed by another agent", priority: 4 },
+  ] } });
+
+  /** shownInList says whether a row shows whole inside the tree list's scrolled area. */
+  const shownInList = (page: Page, id: string) => row(page, id).evaluate(el => {
+    const r = el.getBoundingClientRect(), list = document.getElementById("treeList")!.getBoundingClientRect();
+    return r.top >= list.top - 1 && r.bottom <= list.bottom + 1;
+  });
+
+  test("moves the cursor and the view to an issue that bd changes off screen", async ({ page, project }) => {
+    await open(page, project);
+    await expect(row(page, "z-low")).toHaveCount(1);
+    expect(await shownInList(page, "z-low")).toBe(false);
+    await expect(row(page, "z-low")).not.toHaveClass(/\bsel\b/);
+    const follow = page.locator('#hd [data-act="follow"]');
+    await follow.click();
+    await expect(follow).toHaveAttribute("aria-pressed", "true");
+
+    // Another agent claims the issue with bd, in the same project b9s web reads.
+    execFileSync(path.join(project.dir, "bin", "bd"), ["update", "z-low", "--status=in_progress"], { cwd: project.dir, timeout: 10000 });
+
+    await expect(page.locator("#treeRows .row.sel")).toHaveAttribute("data-id", "z-low", { timeout: 10000 });
+    await expect.poll(() => shownInList(page, "z-low")).toBe(true);
+    await expect(row(page, "z-low")).toContainText("in progress");
+  });
+});
+
+test.describe("all projects", () => {
+  // Two Beads projects, alpha and beta, each with the ID prefix of its own database.
+  test.use({ fixture: { issues: [
+    { id: "a-epic", title: "[alpha] Alpha epic", type: "epic", priority: 1 },
+    { id: "a-1", title: "[alpha 1] Alpha task", parent: "a-epic", priority: 2 },
+    { id: "b-1", title: "[beta 1] Beta task", priority: 2 },
+    { id: "b-2", title: "[beta 2] Beta bug", type: "bug", priority: 1 },
+  ] } });
+
+  test("shows the issues of both projects under their names, and refuses an edit", async ({ page, project }) => {
+    // The server combines only projects on a Dolt server (Store.OpenAll), which these tests may
+    // not use, so the combined view is served as OpenAll builds it: the fixture's real snapshot,
+    // each issue named after its project's database, under the read-only all-projects key.
+    const real = await (await page.request.get(project.url + "api/snapshot")).json() as Snapshot;
+    const all: Snapshot = {
+      ...real, version: real.version + 1, project: { name: "all projects", key: "*", read_only: true, all: true },
+      issues: real.issues.map(i => ({ ...i, project: i.id.startsWith("a-") ? "alpha" : "beta" })),
+    };
+    let combined = false;
+    await page.route("**/api/projects/open", async route => {
+      if (route.request().postDataJSON()?.key !== "*") return route.continue();
+      combined = true;
+      await route.fulfill({ json: all.project });
+    });
+    await page.route("**/api/snapshot", route => combined ? route.fulfill({ json: all }) : route.continue());
+    const writes: string[] = [];
+    page.on("request", r => { if (r.url().includes("/api/write")) writes.push(r.url()); });
+
+    await open(page, project);
+    await page.getByRole("button", { name: "Switch project" }).click();
+    await page.locator('.msheet [data-sa="proj"][data-val="*"]').click();
+    await expect(page.locator("#toast")).toContainText("All projects");
+    await expect(page.locator("#hd .proj")).toContainText("all");
+
+    // Each project has a header with its count, and its own issues below it.
+    await expect.poll(() => page.locator("#treeRows").locator("[data-hdr], .row[data-id]").evaluateAll(els =>
+      els.map(el => (el as HTMLElement).dataset.hdr || (el as HTMLElement).dataset.id))).toEqual(["proj:alpha", "a-epic", "a-1", "proj:beta", "b-2", "b-1"]);
+    for (const [name, n] of [["alpha", "2"], ["beta", "2"]]) await expect(page.locator(`#treeRows .ph[data-hdr="proj:${name}"] .n`)).toHaveText(n);
+    await expect(row(page, "b-1").locator(".mi.proj")).toHaveText("beta");
+
+    // The combined view is read-only, as in the TUI: bd needs the project's checkout to write.
+    // The detail names the issue's project and offers no status, edit or comment.
+    await row(page, "b-1").click();
+    const d = page.locator(".detail");
+    await expect(d).toHaveAttribute("data-id", "b-1");
+    await expect(d.locator('dl.meta dt:text-is("project") + dd')).toHaveText("beta");
+    await expect(d.locator('.dacts [data-act="actions"]')).toBeVisible();
+    await expect(d.locator('.dacts :is([data-act="status"], [data-act="edit"], [data-act="comment"])')).toHaveCount(0);
+    await d.locator('[aria-label="Close"]').click();
+    await expect(d).toHaveCount(0);
+    // A swipe that would start the issue is refused, and nothing reaches bd.
+    await swipe(page, "b-1", 0.35);
+    await expect(page.locator("#toast")).toContainText("This project is read-only in b9s web");
+    expect(writes).toEqual([]);
+    expect(project.calls()).toEqual([]);
+    expect(project.issues().find(i => i.id === "b-1")?.status).toBe("open");
+  });
 });
 
 function addDestination(project: Project, issues: FixtureIssue[] = [{ id: "dest-1", title: "Destination issue" }]): void {

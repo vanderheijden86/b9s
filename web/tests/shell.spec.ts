@@ -62,6 +62,14 @@ test("#app carries the class of its width, with the bar at the bottom on a phone
 
 const LONG = Array.from({ length: 60 }, (_, n) => `Paragraph ${n + 1} of a description long enough that the detail scrolls in every class.`).join("\n\n");
 const MANY: FixtureIssue[] = [...SAMPLE, ...Array.from({ length: 60 }, (_, n) => ({ id: `m-${n + 1}`, title: `[m${n + 1}] Row ${n + 1}`, priority: 3, description: LONG }))];
+/**
+ * ROWS_BEFORE_REDESIGN is how many tree rows a phone showed in full before the
+ * redesign, on the screens of the phone projects, with MANY. S5.4 asks a phone
+ * to show at least as many issues per screen as those two-line rows did.
+ * Measured on dd068982^ (041e363f): a 32 px header, 34 px chips and a 48 px
+ * bar around rows 45 px high.
+ */
+const ROWS_BEFORE_REDESIGN: Record<string, number> = { "360x780": 14, "412x839": 16 };
 const MANY_CLOSED: FixtureIssue[] = [
   { id: "c-open", title: "[open] Open work", priority: 2 },
   { id: "c-progress", title: "[progress] Current work", status: "in_progress", priority: 2 },
@@ -255,13 +263,9 @@ test.describe("phone native layout", () => {
     expect(appFits).toBe(true);
     for (const b of await page.locator("#bar button").all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 
-    const rowBoxes = await page.locator("#treeRows .row").evaluateAll(rows => rows.map(row => {
-      const r = row.getBoundingClientRect(), bar = document.getElementById("bar")!.getBoundingClientRect();
-      return { height: r.height, visible: r.top >= 0 && r.bottom <= bar.top + 1 };
-    }));
-    expect(rowBoxes[0].height).toBeGreaterThanOrEqual(44);
-    expect(rowBoxes[0].height).toBeLessThanOrEqual(46);
-    expect(rowBoxes.filter(r => r.visible).length).toBeGreaterThanOrEqual(12);
+    const rowHeight = await row(page, "t-epic").evaluate(el => el.getBoundingClientRect().height);
+    expect(rowHeight).toBeGreaterThanOrEqual(44);
+    expect(rowHeight).toBeLessThanOrEqual(46);
 
     await row(page, "m-1").click();
     const d = page.locator(".detail");
@@ -272,6 +276,21 @@ test.describe("phone native layout", () => {
     )).toBe(true);
     await d.locator('.back[data-act="dclose"]').click();
     await expect(d).toHaveCount(0);
+  });
+
+  test("shows at least as many full rows as the two-line rows before the redesign", async ({ page, project }) => {
+    const vp = page.viewportSize()!;
+    const before = ROWS_BEFORE_REDESIGN[`${vp.width}x${vp.height}`];
+    test.skip(sizeClassOf(vp.width) !== "phone" || !before, "measured at 360x780 and 412x839");
+    await open(page, project);
+    await classOn(page);
+    // A row is content-visibility: auto, and its placeholder is taller than the row for a frame, so the count is polled.
+    const fullRows = () => page.locator("#treeRows .row").evaluateAll(rows => {
+      const list = document.getElementById("treeList")!.getBoundingClientRect(), bar = document.getElementById("bar")!.getBoundingClientRect();
+      const bottom = Math.min(list.bottom, bar.top);
+      return rows.filter(row => { const r = row.getBoundingClientRect(); return r.top >= list.top - 1 && r.bottom <= bottom + 1; }).length;
+    });
+    await expect.poll(fullRows).toBeGreaterThanOrEqual(before);
   });
 
   test("leaves the outer 24 px edge to the operating system", async ({ page, project }) => {
