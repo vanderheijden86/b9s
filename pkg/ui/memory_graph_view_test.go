@@ -11,6 +11,8 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/vanderheijden86/b9s/internal/bdrun"
+	"github.com/vanderheijden86/b9s/internal/bdrun/bdruntest"
 	"github.com/vanderheijden86/b9s/internal/datasource"
 	"github.com/vanderheijden86/b9s/pkg/model"
 )
@@ -499,6 +501,9 @@ func TestMemoryKeyExplainsUnavailableMemoriesInOneLine(t *testing.T) {
 			}
 			t.Setenv("PATH", bin+string(os.PathListSeparator)+"/usr/bin:/bin")
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
+			if c.bd != "" {
+				bdruntest.SeedMemoryProbe(t, bdrun.MemoryDialectNone)
+			}
 			m := newBulkMarkModel(t)
 			m.activeProjectPath = project
 

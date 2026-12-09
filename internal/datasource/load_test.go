@@ -3,9 +3,13 @@ package datasource
 import (
 	"database/sql"
 	"errors"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -294,6 +298,116 @@ func TestLoadIssuesFromCanonicalSourceReportsDoltFailureInsteadOfJSONL(t *testin
 	}
 	if got := ClassifyConnError(err); got != ReachServerDown {
 		t.Errorf("ClassifyConnError = %v, want server down", got)
+	}
+}
+
+// readsWithJSONLFallback are the reads of a project folder that read the
+// JSONL export beside it when its best source fails. Each returns the issues
+// it read from the project whose .beads directory is beadsDir.
+func readsWithJSONLFallback() map[string]func(beadsDir string) ([]model.Issue, error) {
+	return map[string]func(string) ([]model.Issue, error){
+		"ReadLeanFromDir": func(beadsDir string) ([]model.Issue, error) {
+			read, err := ReadLeanFromDir(beadsDir, time.Time{})
+			return read.Issues, err
+		},
+		"LoadIssuesFromDir":     LoadIssuesFromDir,
+		"LoadLeanIssuesFromDir": LoadLeanIssuesFromDir,
+		"LoadIssues": func(beadsDir string) ([]model.Issue, error) {
+			return LoadIssues(filepath.Dir(beadsDir))
+		},
+	}
+}
+
+// An embedded store is the project, and the issues.jsonl beside it is an old
+// export (ADR 0025). A read whose bd export fails must report that failure,
+// so a TUI reload keeps the issues on screen and shows the error, rather than
+// show the old export as a whole read.
+func TestReadsOfAnEmbeddedProjectReportAFailedExportInsteadOfTheStaleJSONL(t *testing.T) {
+	for name, read := range readsWithJSONLFallback() {
+		t.Run(name, func(t *testing.T) {
+			_, beadsDir, _ := newEmbeddedProject(t)
+			onPath(t, `echo "Error: the store is locked" >&2; exit 1
+`)
+			t.Setenv("BEADS_DIR", "")
+
+			issues, err := read(beadsDir)
+
+			if err == nil || !strings.Contains(err.Error(), "bd export") {
+				t.Fatalf("%s = %d issues, err %v; want the failed bd export", name, len(issues), err)
+			}
+			for _, issue := range issues {
+				if issue.ID == "emb-stale" {
+					t.Fatalf("%s read the stale issues.jsonl in the store's place", name)
+				}
+			}
+		})
+	}
+}
+
+// When a Dolt server refuses the connection, the JSONL export beside the
+// checkout still stands in, as docs/ARCHITECTURE.md describes for a Dolt
+// server.
+func TestReadsOfADoltServerCheckoutFallBackToJSONLWhenTheServerIsDown(t *testing.T) {
+	isolateDoltAddressEnv(t)
+	for name, read := range readsWithJSONLFallback() {
+		t.Run(name, func(t *testing.T) {
+			beadsDir := filepath.Join(t.TempDir(), ".beads")
+			metadata := `{"database":"dolt","dolt_mode":"server","dolt_server_host":"127.0.0.1","dolt_server_port":1,"dolt_server_user":"reader","dolt_database":"shared"}`
+			writeFileAll(t, filepath.Join(beadsDir, "metadata.json"), metadata)
+			writeFileAll(t, filepath.Join(beadsDir, "issues.jsonl"),
+				`{"id":"old-1","title":"Export","status":"open","issue_type":"task","priority":2}`+"\n")
+
+			issues, err := read(beadsDir)
+
+			if err != nil || len(issues) != 1 || issues[0].ID != "old-1" {
+				t.Fatalf("%s = %+v, err %v; want the JSONL export's issue old-1", name, issues, err)
+			}
+		})
+	}
+}
+
+// readExportInstead is the one place where a read of a project folder lets
+// the JSONL export stand in for a failed source. A function that looked the
+// export up itself could read the stale issues.jsonl beside an embedded store
+// again. Discovery may find the export: it only lists it as a source, which
+// ranks below the store.
+func TestOnlyReadExportInsteadLooksUpTheJSONLExport(t *testing.T) {
+	allowed := map[string]bool{"readExportInstead": true, "discoverLocalJSONLSources": true}
+	lookups := map[string]bool{"FindJSONLPath": true, "FindJSONLPathWithWarnings": true, "LoadIssues": true}
+	files, err := filepath.Glob("*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fset := token.NewFileSet()
+	scanned := 0
+	for _, name := range files {
+		if strings.HasSuffix(name, "_test.go") {
+			continue
+		}
+		file, err := parser.ParseFile(fset, name, nil, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		scanned++
+		for _, decl := range file.Decls {
+			fn, ok := decl.(*ast.FuncDecl)
+			if !ok || fn.Body == nil || allowed[fn.Name.Name] {
+				continue
+			}
+			ast.Inspect(fn.Body, func(n ast.Node) bool {
+				sel, ok := n.(*ast.SelectorExpr)
+				if !ok || !lookups[sel.Sel.Name] {
+					return true
+				}
+				if pkg, ok := sel.X.(*ast.Ident); ok && pkg.Name == "loader" {
+					t.Errorf("%s: %s calls loader.%s; let readExportInstead decide the JSONL fallback", fset.Position(sel.Pos()), fn.Name.Name, sel.Sel.Name)
+				}
+				return true
+			})
+		}
+	}
+	if scanned == 0 {
+		t.Fatal("no source files found to check")
 	}
 }
 

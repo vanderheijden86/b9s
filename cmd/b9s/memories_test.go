@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/vanderheijden86/b9s/internal/bdrun"
+	"github.com/vanderheijden86/b9s/internal/bdrun/bdruntest"
 	"github.com/vanderheijden86/b9s/internal/datasource"
 	"github.com/vanderheijden86/b9s/pkg/config"
 )
@@ -103,6 +104,9 @@ const selectedMemoryRecord = `{"preview":true,"result":{"id":"https://example.te
 
 const selectedMemoryLinks = `{"preview":true,"result":[{"id":"links/incoming","type":"types/preview-related-v2","source":"https://example.test/team/beads/work","target":"https://example.test/team/beads/b","properties":{"note":"incoming note"}},{"id":"links/shared","type":"types/preview-related-v2","source":"https://example.test/team/beads/b","target":"https://example.test/team/beads/a","properties":{"note":"shared note"}}]}`
 
+// memoryCommandFixture makes a graph workspace and puts a fake preview bd on
+// PATH that writes each call to log. Its Memory capability is seeded, so the
+// bd is never asked for help: a probe that ran would log as a call.
 func memoryCommandFixture(t *testing.T, show, links string) (project, log string) {
 	t.Helper()
 	if runtime.GOOS == "windows" {
@@ -118,7 +122,6 @@ func memoryCommandFixture(t *testing.T, show, links string) (project, log string
 	bin := t.TempDir()
 	log = filepath.Join(bin, "calls.log")
 	script := `#!/bin/sh
-case "$*" in *--help) [ "$B9S_MEMORY_TEST_HELP" = ready ] || exit 1; echo "records-json"; exit 0 ;; esac
 printf '%s\n' "$*" >> "$B9S_MEMORY_TEST_CALLS"
 case "$1" in
 list)
@@ -146,9 +149,8 @@ esac
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	t.Setenv("B9S_MEMORY_TEST_CALLS", log)
-	t.Setenv("B9S_MEMORY_TEST_HELP", "ready")
 	t.Setenv("B9S_MEMORY_TEST_INVENTORY", "")
-	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	bdruntest.SeedMemoryProbe(t, bdrun.MemoryDialectPreviewV2)
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv("B9S_MEMORY", "")
 	return project, log
@@ -287,7 +289,7 @@ func TestPrintOneMemoryCapabilityGating(t *testing.T) {
 			case "not_enabled":
 				project = t.TempDir()
 			case "unsupported":
-				t.Setenv("B9S_MEMORY_TEST_HELP", "unsupported")
+				bdruntest.SeedMemoryProbe(t, bdrun.MemoryDialectNone)
 			}
 			var stdout, stderr strings.Builder
 			if code := runMemories([]string{"--project", project, "--id", "b"}, &stdout, &stderr); code != 2 {

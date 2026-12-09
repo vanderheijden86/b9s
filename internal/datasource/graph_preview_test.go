@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/vanderheijden86/b9s/internal/bdrun"
+	"github.com/vanderheijden86/b9s/internal/bdrun/bdruntest"
 )
 
 func TestParseGraphPreviewKeepsMemoriesAndOwnedLinks(t *testing.T) {
@@ -300,8 +301,11 @@ func TestDetectMemory_NewerGraphSchemaIsNotEnabled(t *testing.T) {
 	}
 }
 
+// The verdict for the stock bd comes from a seeded probe cache: this test is
+// about the refusal, and TestDetectMemory_StockBdIsUnsupported runs the probe.
 func TestOpenGraphPreview_RefusesStockBd(t *testing.T) {
 	onPath(t, stockHelpAnswer)
+	bdruntest.SeedMemoryProbe(t, bdrun.MemoryDialectNone)
 
 	_, err := OpenGraphPreview(graphWorkspace(t))
 

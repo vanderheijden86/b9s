@@ -9,12 +9,15 @@ import (
 	"testing"
 	"time"
 
+	"github.com/vanderheijden86/b9s/internal/bdrun"
+	"github.com/vanderheijden86/b9s/internal/bdrun/bdruntest"
 	"github.com/vanderheijden86/b9s/internal/datasource"
 	"github.com/vanderheijden86/b9s/pkg/model"
 )
 
 // newMemoryWebProject opens a Memory preview workspace whose bd logs every
-// call to calls.
+// call to calls. Its Memory capability is seeded, so the bd is never asked
+// for help.
 func newMemoryWebProject(t *testing.T) (store *Store, server *Server, calls string) {
 	t.Helper()
 	dir, _ := newEmbeddedWebProject(t)
@@ -24,9 +27,7 @@ func newMemoryWebProject(t *testing.T) (store *Store, server *Server, calls stri
 		t.Fatal(err)
 	}
 	bin := strings.Split(os.Getenv("PATH"), string(os.PathListSeparator))[0]
-	// The help branch answers b9s's Memory capability probe as a preview bd does.
 	script := `#!/bin/sh
-case "$*" in *--help) echo "records-json"; exit 0 ;; esac
 echo "$*" >> "$BEADS_DIR/calls"
 case "$1" in
 list) printf '%s\n' '{"preview":true,"result":{"hasMore":false,"items":[{"id":"s/beads/i","type":"s/types/preview-issue-v2","properties":{"title":"Work","status":"open","issue_type":"task","description":"Issue body"},"owned":[]},{"id":"s/beads/m","type":"s/types/preview-memory-v2","properties":{"title":"Decision","body":"---\nid: \"0042\"\nstatus: proposed\n---\nDecision body"},"owned":[]}]}}' ;;
@@ -37,7 +38,7 @@ esac
 	if err := os.WriteFile(filepath.Join(bin, "bd"), []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	bdruntest.SeedMemoryProbe(t, bdrun.MemoryDialectPreviewV2)
 	store = NewStore(time.Hour)
 	t.Cleanup(store.Close)
 	if failure := store.Open(datasource.OpenTarget{Name: "graph", Dir: dir}, dir); failure != nil {
@@ -296,6 +297,7 @@ func TestMemoryGraphEndpointExplainsWhyThereIsNoGraph(t *testing.T) {
 				if err := os.WriteFile(filepath.Join(dir, ".beads", "metadata.json"), []byte(meta), 0o644); err != nil {
 					t.Fatal(err)
 				}
+				bdruntest.SeedMemoryProbe(t, bdrun.MemoryDialectNone)
 			}
 			store := NewStore(time.Hour)
 			defer store.Close()

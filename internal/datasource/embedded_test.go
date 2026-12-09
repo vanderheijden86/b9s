@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/vanderheijden86/b9s/internal/bdrun"
+	"github.com/vanderheijden86/b9s/internal/bdrun/bdruntest"
 )
 
 // doltJournalName is the file name Dolt gives the chunk journal.
@@ -269,9 +270,10 @@ func TestLoadFromSource_GraphWorkspaceWithStockBdSkipsTheMemoryGraph(t *testing.
 	memoryGraphs.Unlock()
 	writeFile(t, filepath.Join(beadsDir, "metadata.json"),
 		`{"backend":"dolt","dolt_mode":"embedded","dolt_database":"emb","graph_mode":"link","graph_ready":true}`)
-	log := onPath(t, stockHelpAnswer+`[ "$1" = export ] || exit 2
+	log := onPath(t, `[ "$1" = export ] || exit 2
 echo '{"_type":"issue","id":"emb-1","title":"Live","status":"open","priority":1,"issue_type":"task"}'
 `)
+	bdruntest.SeedMemoryProbe(t, bdrun.MemoryDialectNone)
 
 	issues, err := LoadFromSource(DataSource{Type: SourceTypeDoltEmbedded, Path: storeDir, Database: "emb"})
 
@@ -295,7 +297,8 @@ func TestLoadFromSource_MemoryLeverKeepsGraphWorkspaceIssues(t *testing.T) {
 	_, beadsDir, storeDir := newEmbeddedProject(t)
 	writeFile(t, filepath.Join(beadsDir, "metadata.json"),
 		`{"backend":"dolt","dolt_mode":"embedded","dolt_database":"emb","graph_mode":"link","graph_ready":true}`)
-	onPath(t, probeHelpAnswer+graphFixtureScript)
+	onPath(t, graphFixtureScript)
+	bdruntest.SeedMemoryProbe(t, bdrun.MemoryDialectPreviewV2)
 	t.Setenv(MemoryLeverEnv, "off")
 
 	issues, err := LoadFromSource(DataSource{Type: SourceTypeDoltEmbedded, Path: storeDir, Database: "emb"})

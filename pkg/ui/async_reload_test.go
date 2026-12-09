@@ -2,6 +2,9 @@ package ui
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -216,6 +219,39 @@ func TestDoltReloadErrorKeepsTheCurrentSnapshot(t *testing.T) {
 	}
 	if !m.statusIsError {
 		t.Fatal("a failed reload must show an error in the status line")
+	}
+}
+
+// An embedded project reloads through bd export. When the export fails, the
+// issues on screen stay and the status line names the failure: the
+// issues.jsonl beside the store is an old export, not a newer snapshot.
+func TestEmbeddedReloadFailureKeepsTheSnapshotOverTheStaleExport(t *testing.T) {
+	project := writeEmbeddedCheckout(t, t.TempDir(), "emb")
+	stale := `{"id":"emb-stale","title":"Stale export","status":"open","priority":2,"issue_type":"task"}` + "\n"
+	if err := os.WriteFile(filepath.Join(project, ".beads", "issues.jsonl"), []byte(stale), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	bin := t.TempDir()
+	if err := os.WriteFile(filepath.Join(bin, "bd"), []byte("#!/bin/sh\necho 'Error: the store is locked' >&2\nexit 1\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+"/usr/bin:/bin")
+	m := newDoltReloadModel(t, nil).
+		WithConfig(config.Config{}, "emb", project).
+		WithSourceType(datasource.SourceTypeDoltEmbedded)
+
+	m, cmd := updateWithin(t, m, FileChangedMsg{}, 2*time.Second)
+	reply, ok := findReloadMsg(runCmdMsgs(t, cmd, 10*time.Second))
+	if !ok {
+		t.Fatal("expected a reload reply")
+	}
+	m, _ = updateWithin(t, m, reply, 2*time.Second)
+
+	if got := issueIDs(m.issues); len(got) != 3 || slices.Contains(got, "emb-stale") {
+		t.Fatalf("issues after the failed reload = %v, want the 3 already shown", got)
+	}
+	if !m.statusIsError || !strings.Contains(m.statusMsg, "bd export") {
+		t.Fatalf("status = %q (error %t), want the failed bd export", m.statusMsg, m.statusIsError)
 	}
 }
 

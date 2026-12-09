@@ -16,8 +16,8 @@ import (
 // JSONL when both exist at comparable freshness, since SQLite reflects the most
 // recent state (including status changes from br operations).
 //
-// Falls back to legacy JSONL-only loading via loader.LoadIssues if smart
-// detection finds no valid sources.
+// When that source fails, the JSONL export is read in its place where
+// readExportInstead allows it.
 func LoadIssues(repoPath string) ([]model.Issue, error) {
 	beadsDir, err := loader.GetBeadsDir(repoPath)
 	if err != nil {
@@ -25,38 +25,13 @@ func LoadIssues(repoPath string) ([]model.Issue, error) {
 		return nil, err
 	}
 	debug.Log("load: LoadIssues repoPath=%q beadsDir=%q", repoPath, beadsDir)
-
-	issues, smartErr := loadSmart(beadsDir, repoPath)
-	if smartErr == nil || errors.Is(smartErr, ErrCommentsUnavailable) {
-		// A comments-only failure still means the best source opened and
-		// every other column loaded: falling back to JSONL here would trade
-		// a live, mostly-complete source for a possibly stale export, over
-		// nothing worse than a degraded comments view.
-		debug.Log("load: loadSmart returned %d issues (smartErr=%v)", len(issues), smartErr)
-		return issues, smartErr
-	}
-
-	// Fall back to legacy JSONL-only loading
-	debug.Log("load: loadSmart failed (%v), falling back to JSONL", smartErr)
-	issues, err = loader.LoadIssues(repoPath)
-	debug.Log("load: JSONL fallback returned %d issues, err=%v", len(issues), err)
-	return issues, err
+	return loadFromDir(beadsDir, repoPath, LoadFromSource)
 }
 
 // LoadIssuesFromDir performs smart source detection within a known beads directory.
 // This is useful when the caller already knows the .beads path.
 func LoadIssuesFromDir(beadsDir string) ([]model.Issue, error) {
-	issues, smartErr := loadSmart(beadsDir, "")
-	if smartErr == nil || errors.Is(smartErr, ErrCommentsUnavailable) {
-		return issues, smartErr
-	}
-
-	// Fall back to JSONL
-	jsonlPath, err := loader.FindJSONLPath(beadsDir)
-	if err != nil {
-		return nil, err
-	}
-	return loader.LoadIssuesFromFile(jsonlPath)
+	return loadFromDir(beadsDir, "", LoadFromSource)
 }
 
 // LoadIssuesFromCanonicalSource reads a checkout from its best source and
@@ -76,13 +51,40 @@ func LoadLeanIssuesFromCanonicalSource(beadsDir string) ([]model.Issue, error) {
 // LoadLeanIssuesFromDir is LoadIssuesFromDir with LoadLeanFromSource's lean
 // read. The JSONL fallback is whole, as every JSONL read is.
 func LoadLeanIssuesFromDir(beadsDir string) ([]model.Issue, error) {
-	issues, smartErr := loadSmartMode(beadsDir, "", true)
-	if smartErr == nil || errors.Is(smartErr, ErrCommentsUnavailable) {
-		return issues, smartErr
+	return loadFromDir(beadsDir, "", LoadLeanFromSource)
+}
+
+// loadFromDir reads the best source of beadsDir with load. A comments-only
+// failure still means the source opened and every other column loaded, so it
+// is returned as it is: the export would trade a live, mostly complete read
+// for a possibly stale one. Any other failure goes to readExportInstead.
+func loadFromDir(beadsDir, repoPath string, load func(DataSource) ([]model.Issue, error)) ([]model.Issue, error) {
+	best, err := bestSource(beadsDir, repoPath)
+	if err == nil {
+		var issues []model.Issue
+		issues, err = load(best)
+		if err == nil || errors.Is(err, ErrCommentsUnavailable) {
+			debug.Log("load: %s returned %d issues (err=%v)", best.Type, len(issues), err)
+			return issues, err
+		}
 	}
-	jsonlPath, err := loader.FindJSONLPath(beadsDir)
-	if err != nil {
+	return readExportInstead(beadsDir, best, err)
+}
+
+// readExportInstead reads the JSONL export in beadsDir after the read of its
+// best source failed with err. An embedded store gets no stand-in: the store
+// is the project, and the issues.jsonl beside it is an export from some
+// earlier day that would show as a whole read (ADR 0025), so err is returned
+// as it is. best is the zero DataSource when no source was found.
+func readExportInstead(beadsDir string, best DataSource, err error) ([]model.Issue, error) {
+	if best.Type == SourceTypeDoltEmbedded {
+		debug.Log("load: embedded Dolt read failed, no JSONL fallback: %v", err)
 		return nil, err
+	}
+	debug.Log("load: best source failed (%v), falling back to JSONL", err)
+	jsonlPath, findErr := loader.FindJSONLPath(beadsDir)
+	if findErr != nil {
+		return nil, findErr
 	}
 	return loader.LoadIssuesFromFile(jsonlPath)
 }
@@ -213,17 +215,17 @@ func ReadLeanFromSource(source DataSource, since time.Time) (LeanRead, error) {
 func ReadLeanFromDir(beadsDir string, since time.Time) (LeanRead, error) {
 	best, err := bestSource(beadsDir, "")
 	if err == nil {
-		read, readErr := ReadLeanFromSource(best, since)
-		if readErr == nil || errors.Is(readErr, ErrCommentsUnavailable) {
-			return read, readErr
+		var read LeanRead
+		read, err = ReadLeanFromSource(best, since)
+		if err == nil || errors.Is(err, ErrCommentsUnavailable) {
+			return read, err
 		}
 	}
-	jsonlPath, err := loader.FindJSONLPath(beadsDir)
+	issues, err := readExportInstead(beadsDir, best, err)
 	if err != nil {
 		return LeanRead{}, err
 	}
-	issues, err := loader.LoadIssuesFromFile(jsonlPath)
-	return LeanRead{Full: true, Issues: issues}, err
+	return LeanRead{Full: true, Issues: issues}, nil
 }
 
 // LoadIssueText reads the text and comments of one issue that a lean read

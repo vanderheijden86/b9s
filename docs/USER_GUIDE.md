@@ -745,7 +745,7 @@ b9s reads the `.beads` directory of the current folder, or the one in `BEADS_DIR
 
 A configured Dolt server always wins, even over a newer JSONL file. If b9s cannot connect to it, b9s falls back to SQLite and then JSONL. `D` shows the active source and the connection error while the header is visible.
 
-b9s reads embedded Dolt (`bd init` without `--server`) by running `bd export` in the project, so it needs `bd` on `PATH` and nothing else. It never opens the store itself, so your own `bd` writes never wait for b9s. An `issues.jsonl` beside the store is never read in its place, and b9s does not fall back to it when `bd` fails. See [ADR 0025](adr/0025-read-embedded-dolt-through-bd-export.md). It checks the store files every `refresh.poll_interval` and reloads after each `bd` write.
+b9s reads embedded Dolt (`bd init` without `--server`) by running `bd export` in the project, so it needs `bd` on `PATH` and nothing else. It never opens the store itself, so your own `bd` writes never wait for b9s. An `issues.jsonl` beside the store is never read in its place, and b9s does not fall back to it when `bd` fails. When `bd` fails on a reload, the issues on screen stay and the status line shows the error. See [ADR 0025](adr/0025-read-embedded-dolt-through-bd-export.md). It checks the store files every `refresh.poll_interval` and reloads after each `bd` write.
 
 A project that several agents or machines write to at once is better served by a Dolt server. [Migrating embedded Dolt to a server](embedded-to-server-migration.md) explains the move.
 

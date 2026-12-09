@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/vanderheijden86/b9s/internal/bdrun"
+	"github.com/vanderheijden86/b9s/internal/bdrun/bdruntest"
 	"github.com/vanderheijden86/b9s/pkg/model"
 )
 
@@ -372,9 +374,9 @@ func TestGraphTypeLabelsRequireExactInstalledNames(t *testing.T) {
 }
 
 func TestLoadFromSourceReadsAGraphWorkspaceThroughTheGraph(t *testing.T) {
-	bd, calls := fakeGraphBd(t, probeHelpAnswer+graphFixtureScript)
+	bd, calls := fakeGraphBd(t, graphFixtureScript)
 	t.Setenv("PATH", filepath.Dir(bd)+string(os.PathListSeparator)+"/usr/bin:/bin")
-	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	bdruntest.SeedMemoryProbe(t, bdrun.MemoryDialectPreviewV2)
 	project := graphWorkspace(t)
 	beadsDir := filepath.Join(project, ".beads")
 	storeDir := filepath.Join(beadsDir, "embeddeddolt", "beads_graph_x")
@@ -418,9 +420,9 @@ func TestLoadFromSourceReadsAGraphWorkspaceThroughTheGraph(t *testing.T) {
 // A reload re-reads only the Issues. A graph read on request stays until the
 // views replace it, so the decision columns do not vanish on every write.
 func TestLoadFromSourceKeepsARequestedGraph(t *testing.T) {
-	bd, _ := fakeGraphBd(t, probeHelpAnswer+graphFixtureScript)
+	bd, _ := fakeGraphBd(t, graphFixtureScript)
 	t.Setenv("PATH", filepath.Dir(bd)+string(os.PathListSeparator)+"/usr/bin:/bin")
-	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	bdruntest.SeedMemoryProbe(t, bdrun.MemoryDialectPreviewV2)
 	project := graphWorkspace(t)
 	beadsDir := filepath.Join(project, ".beads")
 	storeDir := filepath.Join(beadsDir, "embeddeddolt", "beads_graph_x")
