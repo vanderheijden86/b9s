@@ -87,6 +87,15 @@ test.describe("a long tree and a long detail", () => {
     // The row goes 80 px below the top of the list, where a shorter list still shows it.
     const rowTop = await r.evaluate(el => (el as HTMLElement).offsetTop - document.getElementById("treeList")!.offsetTop);
     await list.evaluate((el, top) => { el.scrollTop = top; }, rowTop - 80);
+    // A frame after the scroll, the rows it brought on screen trade their placeholder height for their own
+    // (content-visibility: auto, app.css) and the row moves. Playwright retries a click on a moving row with the
+    // row scrolled to the list's bottom edge, below what the shorter list after a rotation shows, so the click
+    // waits until the row holds still.
+    const still = () => r.evaluate(el => new Promise<boolean>(done => {
+      const was = JSON.stringify(el.getBoundingClientRect());
+      requestAnimationFrame(() => requestAnimationFrame(() => done(JSON.stringify(el.getBoundingClientRect()) === was)));
+    }));
+    await expect.poll(still).toBe(true);
     await r.click();
     await expect(d).toHaveAttribute("data-id", "m-30");
     // The full issue arrives after the sheet opens; its text makes the detail scroll.
