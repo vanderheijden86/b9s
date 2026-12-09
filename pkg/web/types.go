@@ -53,6 +53,9 @@ type IssueMemoryLink struct {
 // api/issue. Blocked, Ready and ClosedLike are derived on the server with the
 // TUI's rules, so both UIs count alike.
 type Issue struct {
+	// ProjectKey identifies the checkout or database that served a detail read.
+	// Snapshot rows share the key in Snapshot.Project.
+	ProjectKey      string            `json:"project_key,omitempty"`
 	MemoryAvailable bool              `json:"memory_available"`
 	MemoryLoading   bool              `json:"memory_loading"`
 	MemoryLinks     []IssueMemoryLink `json:"memory_links"`
@@ -200,6 +203,8 @@ type WriteRequest struct {
 	Text   string            `json:"text,omitempty"`
 	Fields map[string]string `json:"fields,omitempty"`
 	Key    string            `json:"key,omitempty"`
+	// ProjectKey binds a draft to the project from which its issue was read.
+	ProjectKey string `json:"project_key,omitempty"`
 }
 
 // WriteResult reports a write. Error carries bd's own message on failure.

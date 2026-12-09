@@ -8,7 +8,7 @@ requirements_file: docs/plans/2026-10-11-responsive-web/requirements.md
 epic: b9m-vdp
 status: approved
 created_at: 2026-10-11T08:18:14Z
-updated_at: 2026-10-11T08:21:40Z
+updated_at: 2026-11-30T21:37:27Z
 ---
 
 # Implementation Plan: Responsive, native-feeling b9s web for every screen size
@@ -101,6 +101,17 @@ time. The operator approved the plan with the instruction to start the work.
   the chosen direction, the size classes and their breakpoints, the token set,
   and that the web tokens leave the theme source shared with `pkg/ui`. It
   links the requirements, this plan and the mockups.
+
+[ADR 0052](../../adr/0052-responsive-native-web-redesign.md) records the approval
+of **A calm terminal**. Select that direction in the
+[interactive mockup](../../mockups/responsive-web/index.html) or open a screenshot below.
+
+| Device | Approved screens |
+| --- | --- |
+| Phone | [Tree](../../mockups/responsive-web/shots/a-phone-tree.png), [detail](../../mockups/responsive-web/shots/a-phone-detail.png), [board](../../mockups/responsive-web/shots/a-phone-board.png), [search](../../mockups/responsive-web/shots/a-phone-search.png), [edit](../../mockups/responsive-web/shots/a-phone-edit.png) |
+| Tablet | [Portrait](../../mockups/responsive-web/shots/a-tablet-portrait.png), [landscape](../../mockups/responsive-web/shots/a-tablet-landscape.png) |
+| Desktop | [Desktop layout](../../mockups/responsive-web/shots/a-desktop.png) |
+| Wide | [Wide layout](../../mockups/responsive-web/shots/a-wide.png) |
 
 ### C. Responsive foundation
 

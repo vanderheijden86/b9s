@@ -606,6 +606,7 @@ func TestFindJSONLPath_FollowsSymlink(t *testing.T) {
 // =============================================================================
 
 func TestLoadIssues_NonExistentBeadsDir(t *testing.T) {
+	t.Setenv(loader.BeadsDirEnvVar, "")
 	dir := t.TempDir()
 	// Don't create .beads directory
 	_, err := loader.LoadIssues(dir)
@@ -615,6 +616,7 @@ func TestLoadIssues_NonExistentBeadsDir(t *testing.T) {
 }
 
 func TestLoadIssues_BeadsPathIsFile(t *testing.T) {
+	t.Setenv(loader.BeadsDirEnvVar, "")
 	dir := t.TempDir()
 	beadsFile := filepath.Join(dir, ".beads")
 	if err := os.WriteFile(beadsFile, []byte("not a dir"), 0644); err != nil {
@@ -631,16 +633,26 @@ func TestLoadIssues_BeadsPathIsFile(t *testing.T) {
 }
 
 func TestLoadIssues_EmptyPath(t *testing.T) {
-	// This test verifies that empty path uses current directory
-	// We just verify it doesn't panic - actual behavior depends on cwd
-	_, err := loader.LoadIssues("")
-	// Error is expected since cwd likely doesn't have .beads
-	if err == nil {
-		t.Log("Empty path used current directory successfully")
+	t.Setenv(loader.BeadsDirEnvVar, "")
+	t.Chdir(t.TempDir())
+	if err := os.Mkdir(".beads", 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(".beads", "issues.jsonl"), []byte(issueRecord), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	issues, err := loader.LoadIssues("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(issues) != 1 || issues[0].ID != "bd-1" {
+		t.Fatalf("Expected issue bd-1 from the current directory, got %v", issues)
 	}
 }
 
 func TestLoadIssues_PathWithSpaces(t *testing.T) {
+	t.Setenv(loader.BeadsDirEnvVar, "")
 	parent := t.TempDir()
 	dir := filepath.Join(parent, "dir with spaces")
 	beadsDir := filepath.Join(dir, ".beads")
@@ -662,17 +674,22 @@ func TestLoadIssues_PathWithSpaces(t *testing.T) {
 }
 
 func TestLoadIssues_ValidRepository(t *testing.T) {
+	t.Setenv(loader.BeadsDirEnvVar, "")
 	dir := t.TempDir()
 	beadsDir := filepath.Join(dir, ".beads")
-	os.MkdirAll(beadsDir, 0755)
-	os.WriteFile(filepath.Join(beadsDir, "beads.jsonl"), []byte(`{"id":"test-1","title":"Test Issue","status":"open","issue_type":"task"}`+"\n"), 0644)
+	if err := os.MkdirAll(beadsDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(beadsDir, "beads.jsonl"), []byte(`{"id":"test-1","title":"Test Issue","status":"open","issue_type":"task"}`+"\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
 
 	issues, err := loader.LoadIssues(dir)
 	if err != nil {
 		t.Fatalf("Unexpected error: %v", err)
 	}
 	if len(issues) != 1 {
-		t.Errorf("Expected 1 issue, got %d", len(issues))
+		t.Fatalf("Expected 1 issue, got %d", len(issues))
 	}
 	if issues[0].ID != "test-1" {
 		t.Errorf("Expected ID 'test-1', got '%s'", issues[0].ID)

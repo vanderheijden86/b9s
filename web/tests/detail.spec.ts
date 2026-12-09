@@ -59,6 +59,18 @@ test("the detail opens at half height", async ({ page, project }) => {
   await expect.poll(() => sheetShare(page)).toBeLessThan(0.6);
 });
 
+test("opening a visible tree row moves the cursor without replacing the other rows", async ({ page, project }) => {
+  await open(page, project);
+  await page.keyboard.press("Home");
+  const selected = page.locator("#treeRows .row.sel");
+  await expect(selected).toHaveAttribute("data-id", "t-epic");
+  const previous = await selected.evaluateHandle(el => el);
+
+  await openT3(page);
+  await expect(selected).toHaveAttribute("data-id", "t-3");
+  expect(await previous.evaluate(el => el.isConnected)).toBe(true);
+});
+
 test("scrolling the half sheet up raises it, and pulling down lowers it and then closes it", async ({ page, project }) => {
   await open(page, project);
   const d = await openT3(page);
@@ -79,12 +91,15 @@ test("a tap on the head switches the detents", async ({ page, project }) => {
   await open(page, project);
   const d = await openT3(page);
 
-  const grab = await boxOf(page, ".detail .grab");
-  await page.touchscreen.tap(grab.x + grab.width / 2, grab.y + grab.height / 2);
+  const grab = d.locator(".grab");
+  await grab.tap();
   await expect(d).toHaveClass(/\bfull\b/);
-  const g2 = await boxOf(page, ".detail .grab");
-  await page.touchscreen.tap(g2.x + g2.width / 2, g2.y + g2.height / 2);
+  await expect.poll(() => sheetShare(page)).toBeGreaterThan(0.97);
+
+  await grab.tap();
   await expect(d).not.toHaveClass(/\bfull\b/);
+  await expect.poll(() => sheetShare(page)).toBeCloseTo(0.52, 2);
+  await expect(page.locator("#sheetHost .msheet")).toHaveCount(0);
 });
 
 test("taps on the text keep the sheet's size, and a relation tap navigates at once", async ({ page, project }) => {

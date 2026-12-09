@@ -3,11 +3,11 @@
 // refetches the snapshot when the server answers.
 
 import * as api from "./api";
-import type { ProjectEntry, WriteRequest, WriteResult } from "./api.gen";
+import type { ProjectEntry, Snapshot, WriteRequest, WriteResult } from "./api.gen";
 import { D, descendants, eff, get, kids, load, openBlockers, pool, shortId, type Item } from "./data";
-import { boardCols, ensureVisible, fullIssue, openCols, render, renderBoard, renderSearch, revealInTree, siblings, treeList } from "./render";
-import { PC, S, SORTS, SORT_HELP, ST, TY, defaultDetailSize, listLayout, queryString, saveBoardFolded, saveChips, stOf, typeTerms, type Sheet, type SortKey } from "./state";
-import { syncSoon } from "./nav";
+import { boardCols, ensureVisible, openCols, readFullIssue, render, renderBoard, renderSearch, retryDetail, revealInTree, siblings, treeList, visibleTreeRow } from "./render";
+import { PC, S, SORTS, SORT_HELP, ST, TY, beginEditRead, cancelEditRead, currentEditRead, defaultDetailSize, listLayout, queryString, saveBoardFolded, saveChips, stOf, typeTerms, type Sheet, type SortKey } from "./state";
+import { issueLink, syncSoon } from "./nav";
 import { $, $opt, copyText, esc, fmtDate, haptic, split, store } from "./util";
 
 /* ================= toast ================= */
@@ -31,23 +31,42 @@ export const hideToast = () => $("#toast").classList.remove("on");
 
 /* ================= data refresh ================= */
 
-let loading: Promise<Set<string>> | null = null;
+let loading: Promise<Snapshot> | null = null;
+let refreshed: Promise<Set<string>>;
 
 /** refresh fetches the snapshot and re-renders; the IDs it changed flash. */
-export function refresh(signal?: AbortSignal): Promise<Set<string>> {
-  if (loading) return loading;
-  loading = api.snapshot(signal).then(snap => {
-    if (signal?.aborted) throw new DOMException("The snapshot was cancelled", "AbortError");
-    const first = !D.loaded;
-    const projectChanged = first || D.project.key !== snap.project.key;
-    const changed = load(snap);
-    if (projectChanged) S.list = D.project.key ? store.get("list:" + D.project.key, false) : false;
-    if (!first) changed.forEach(flash);
-    pruneState();
-    render();
-    return first ? new Set<string>() : changed;
-  }).finally(() => { loading = null; });
-  return loading;
+export function refresh(projectChanged = false, signal?: AbortSignal): Promise<Set<string>> {
+  if (!loading || projectChanged) {
+    loading = api.snapshot(signal);
+    refreshed = applySnapshot(loading, signal);
+  }
+  return refreshed;
+}
+
+async function applySnapshot(request: Promise<Snapshot>, signal?: AbortSignal): Promise<Set<string>> {
+  try {
+    const snap = await request;
+    if (request === loading) {
+      if (signal?.aborted) throw new DOMException("The snapshot was cancelled", "AbortError");
+      const first = !D.loaded;
+      const projectChanged = first || D.project.key !== snap.project.key;
+      const changed = load(snap);
+      if (projectChanged) S.list = D.project.key ? store.get("list:" + D.project.key, false) : false;
+      syncEditForm();
+      if (!first) changed.forEach(flash);
+      pruneState();
+      render();
+      return first ? new Set<string>() : changed;
+    }
+  } catch (e) {
+    if (request === loading) throw e;
+  } finally {
+    if (request === loading) loading = null;
+  }
+  // The replacement owns the render. Callers waiting to announce a switch
+  // still need its outcome, including a failure that already settled.
+  await refreshed;
+  return new Set<string>();
 }
 
 /** pruneState drops references to issues the snapshot no longer has. */
@@ -206,12 +225,15 @@ export function openDetail(id: string, push = false): void {
   if (S.detail && push) S.detail.stack.push(id);
   else if (S.detail) S.detail.stack = [id];
   else S.detail = { stack: [id], size: defaultDetailSize() };
+  const folded = S.folded.size;
   revealInTree(id);
-  render();
+  // Opening a row changes only the tree's cursor unless revealing it unfolds an ancestor.
+  render(S.view === "tree" && S.folded.size === folded ? visibleTreeRow(id) : null);
   ensureVisible(id);
 }
 
 export function closeDetail(): void {
+  cancelEditRead();
   const sec = $opt(".detail");
   // The detail is closed at once, so a key pressed while the panel slides out
   // acts on a closed detail, and a detail it opens outlives the slide. Only
@@ -259,10 +281,10 @@ export function setFocus(id: string, mode: string): void {
 
 /* ================= query ================= */
 
-/** setText makes a query the tree's filter; a status predicate in it replaces the chips. */
-export function setText(v: string): void {
+/** Entering a status query replaces the chips. Shortcuts that edit other fields preserve them. */
+export function setText(v: string, replaceStatusChips = true): void {
   S.text = v.trim();
-  if (/(^|\s)!?status:|(^|\s)![a-z_]+(\s|$)/i.test(S.text)) { S.st.clear(); S.ready = false; saveChips(); }
+  if (replaceStatusChips && /(^|\s)!?status:|(^|\s)![a-z_]+(\s|$)/i.test(S.text)) { S.st.clear(); S.ready = false; saveChips(); }
   store.set("text", S.text);
 }
 
@@ -305,6 +327,7 @@ export function applySuggestion(s: string): void {
 /* ================= projects and reload ================= */
 
 export async function switchProject(key: string): Promise<void> {
+  cancelEditRead();
   try {
     await api.openProject(key);
   } catch (e) {
@@ -313,7 +336,13 @@ export async function switchProject(key: string): Promise<void> {
   }
   Object.assign(S, { focus: null, detail: null, cursor: null, marking: false, graph: [], qres: null });
   S.marks.clear(); S.folded.clear();
-  await refresh().catch(e => toast("Reload failed: " + (e instanceof Error ? e.message : String(e))));
+  try {
+    await refresh(true);
+  } catch (e) {
+    toast("Reload failed: " + (e instanceof Error ? e.message : String(e)) + ". Select the project to retry.");
+    return;
+  }
+  if (D.project.key !== key) return;
   treeList().scrollTop = 0;
   toast(D.project.all ? "All projects" : "Project " + D.project.name);
 }
@@ -336,6 +365,7 @@ export async function reload(): Promise<void> {
 /* ================= sheets ================= */
 
 export function openSheet(kind: string, data: Partial<Sheet> = {}): void {
+  cancelEditRead();
   S.sheet = { ...data, kind };
   renderSheet();
   syncSoon();
@@ -356,6 +386,7 @@ export function showTree(): void {
 }
 
 export function closeSheet(): void {
+  cancelEditRead();
   $opt(".msheet")?.classList.remove("on");
   $opt(".backdrop")?.classList.remove("on");
   S.sheet = null;
@@ -384,12 +415,15 @@ export const KEYS: [string, string][] = [
   ["j k, ↑ ↓", "move the cursor"], ["h l", "collapse or expand, or go to the parent or child"],
   ["Tab, Shift-Tab", "fold the issue, or the whole tree"], ["X, Z, Ctrl-A", "expand all, collapse all, switch"],
   ["v", "wrap titles"], ["p { }", "parent, first sibling, last sibling"], ["Ctrl-F Ctrl-B PgDn PgUp, Ctrl-D Ctrl-U", "page, half page"],
-  ["Home, End", "top, bottom"], ["PgDn PgUp", "scroll a sheet, a Memory record, or a detail that covers the list by a page"], ["Enter, d", "open the detail; d closes it again"], ["/, n N, O", "search, next or previous match, only matches"],
+  ["Home, End or G", "top, bottom"], ["PgDn PgUp", "scroll a sheet, a Memory record, or a detail that covers the list by a page"], ["Enter, d", "open the detail; d closes it again"], ["/, n N, & or O", "search, next or previous match, only matches"],
   ["o C r a", "open, closed, ready or all issues"], ["f, x", "only the branch or the subtree; again undoes it"], ["F", "follow live changes"],
-  ["s, |", "sort, columns"], ["Space, V, u, Ctrl-\\", "mark, mark a range, unmark, clear the marks"],
+  ["s, |", "sort, columns"], ["Space or m, V or Ctrl-Space, u, Ctrl-\\ or U", "mark, mark a range, unmark, clear the marks"],
   ["e, S, K, Delete", "edit, status, close, delete"], ["Ctrl-N, c", "create, copy ID and title"],
   ["b, t, g, Esc", "board and back, tree or flat list, dependency graph, back"], ["M", "Memory graph and back"], ["Memory: d, l, f, + -", "show or hide the detail, Link labels, fit, zoom"], ["1-9, 0", "open a recent project, all projects"],
-  ["L, A, P", "put labels, assignees or projects on 1-9"], ["Ctrl-E H, D", "hide the header, source health"],
+  ["L, A, P", "put labels, assignees or projects on 1-9"], ["[ ]", "shift label or assignee slots"],
+  ["F1 F2 F3 F4", "filter by epic, feature, task or bug"], ["Ctrl-E H, D", "hide the header, source health"],
+  ["E", "return to tree"], ["`", "gesture guide"], ["Ctrl-S in a form", "save the issue"],
+  ["Memory: J K, q", "scroll the record down or up, return to tree"], ["Board: Home, End or $", "first or last item in the column"],
   ["Ctrl-R, F5", "reload"], ["Detail: n p, c, \\", "next or previous sibling, copy as Markdown, full size or back"],
   ["Board: h j k l, z Z", "move, fold the column, unfold all"], ["Board: Ctrl-D Ctrl-F PgDn, Ctrl-U Ctrl-B PgUp", "a third of the board down or up the column"], ["Board: o i C, r, c", "toggle open, in progress, closed; ready; closed column"],
   ["Board: s, v, e", "group by, epic rows or rail, hide empty columns"], ["Board: y, f, { }", "copy ID, branch, previous or next epic"],
@@ -405,7 +439,7 @@ let projectError = "";
 
 function formHTML(sh: Sheet): string {
   const edit = sh.kind === "edit";
-  const f = edit ? (sh.full as import("./api.gen").Issue) : null;
+  const f = sh.full;
   const e = f
     ? { title: f.title, status: f.status, priority: f.priority, type: f.type, assignee: f.assignee, labels: f.labels.join(", "), description: f.description, notes: f.notes }
     : { title: "", status: "open", priority: 2, type: String(sh.type || "task"), assignee: "", labels: "", description: "", notes: "" };
@@ -450,6 +484,7 @@ function sheetBody(sh: Sheet): [string, string, string] {
         ro ? "" : opt("status", "◐", "Set status…", "", { key: "S" }),
         ro ? "" : opt("defer", "◌", "Defer…", "bd defer", {}),
         opt("copy", "⧉", "Copy ID", esc(i.id), { key: "y" }),
+        opt("copylink", "⧉", "Copy issue link", "", {}),
         opt("copymd", "⧉", "Copy Markdown", "title, fields and description", {}),
         opt("branch", "⎇", "Focus branch", "ancestors and subtree only", { key: "f" }),
         opt("subtree", "⌖", "Focus subtree", "this issue and its descendants", { key: "x" }),
@@ -460,7 +495,7 @@ function sheetBody(sh: Sheet): [string, string, string] {
     }
     case "confirmdelete": return [`Delete ${sh.ids!.length > 1 ? sh.ids!.length + " issues" : esc(shortId(sh.ids![0]))}?`, "This cannot be undone. Dependencies on it are removed too.",
       `<div class="cmd">bd delete ${esc(sh.ids!.join(" "))} --force</div><div class="fbtns"><button data-sa="cancel">Cancel</button><button class="danger" data-sa="dodelete">Delete</button></div>`];
-    case "edit": return ["Edit " + esc(shortId(sh.id!)), "Saved with bd update; only changed fields are sent", formHTML(sh)];
+    case "edit": return ["Edit " + esc(sh.id), esc(sh.projectName), formHTML(sh)];
     case "create": return ["New issue", "Created with bd create" + (sh.parent ? " --parent=" + esc(shortId(String(sh.parent))) : ""), formHTML(sh)];
     case "comment": return ["Comment on " + esc(shortId(sh.id!)), "as " + esc(D.actor || "the server's bd actor") + " · bd comments add",
       `<div class="form"><label>Comment<textarea id="fComment" placeholder="Markdown works"></textarea></label></div><div class="fbtns"><button data-sa="cancel">Cancel</button><button class="pri" data-sa="docomment">Send</button></div>`];
@@ -541,8 +576,20 @@ function readForm() {
   };
 }
 
+/** Update availability without replacing the controls that hold the draft. */
+function syncEditForm(): void {
+  const sh = S.sheet;
+  if (sh?.kind !== "edit") return;
+  const away = sh.full?.project_key !== D.project.key;
+  const origin = away && sh.projectName === D.project.name ? sh.full?.project_key : sh.projectName;
+  $("#mh p").textContent = away ? `Draft from ${origin}. Switch back to that project to save.` : sh.projectName!;
+  $<HTMLButtonElement>('[data-sa="save"]').disabled = away || !!sh.saving;
+  $("#fEdit").toggleAttribute("inert", !!sh.saving);
+}
+
 async function save(sh: Sheet): Promise<void> {
-  const f = sh.full as import("./api.gen").Issue;
+  const f = sh.full;
+  if (!f || f.project_key !== D.project.key || sh.saving) return;
   const v = readForm();
   if (!v.title) { $("#fTitle").focus(); return; }
   const fields: Record<string, string> = {};
@@ -556,20 +603,17 @@ async function save(sh: Sheet): Promise<void> {
   const add = v.labels.filter(l => !f.labels.includes(l)), rm = f.labels.filter(l => !v.labels.includes(l));
   if (add.length) fields["add-label"] = add.join(",");
   if (rm.length) fields["remove-label"] = rm.join(",");
-  closeSheet();
-  if (!Object.keys(fields).length) { toast("No changes"); return; }
-  const req: WriteRequest = { op: "update", ids: [f.id], fields };
-  const res = await send(req, () => {
-    const i = get(f.id);
-    if (!i) return;
-    if (fields.title) { i.title = fields.title; i.t = fields.title.replace(/^\[[^\]]+\]\s*/, ""); }
-    if (fields.priority) i.priority = +fields.priority;
-    if (fields.type) i.type = fields.type;
-    if ("assignee" in fields) i.assignee = fields.assignee;
-    i.labels = v.labels;
-    flash(i.id);
-  });
-  if (res.ok) toast("Saved " + shortId(f.id), describe(req));
+  if (!Object.keys(fields).length) { closeSheet(); toast("No changes"); return; }
+  const req: WriteRequest = { op: "update", project_key: f.project_key, ids: [f.id], fields };
+  sh.saving = true;
+  syncEditForm();
+  const res = await send(req);
+  sh.saving = false;
+  if (S.sheet !== sh) return;
+  if (res.ok) {
+    closeSheet();
+    toast("Saved " + shortId(f.id), describe(req));
+  } else syncEditForm();
 }
 
 async function create(sh: Sheet): Promise<void> {
@@ -630,6 +674,7 @@ export async function sheetAction(a: string, val: string | undefined): Promise<v
     case "comment": openSheet("comment", { id: sh.id }); break;
     case "status": openSheet("status", { id: sh.id }); break;
     case "copy": { const id = sh.id!; closeSheet(); toast(await copyText(id) ? "Copied " + id : "Clipboard refused. ID: " + id); break; }
+    case "copylink": closeSheet(); await copyIssueLink(sh.id!); break;
     case "copymd": closeSheet(); await copyIssueMarkdown(sh.id!); break;
     case "branch": case "subtree": closeSheet(); setFocus(sh.id!, a); break;
     case "graph": closeSheet(); S.graph = [sh.id!]; S.detail = null; S.view = "graph"; render(); break;
@@ -675,13 +720,22 @@ export function applyTextSize(): void {
 
 export async function openEdit(id: string): Promise<void> {
   if (readOnly()) return;
-  const cached = fullIssue(id);
-  if (cached) { openSheet("edit", { id, full: cached }); return; }
+  const read = beginEditRead(id);
+  const projectName = D.project.name || read.project;
   try {
-    openSheet("edit", { id, full: await api.issue(id) });
+    const full = await readFullIssue(id);
+    if (currentEditRead() === read) openSheet("edit", { id, full, projectName });
   } catch (e) {
-    toast("Could not load " + shortId(id) + ": " + (e instanceof Error ? e.message : String(e)));
+    if (currentEditRead() === read) {
+      cancelEditRead();
+      toast("Could not load " + shortId(id) + ": " + (e instanceof Error ? e.message : String(e)));
+    }
   }
+}
+
+async function copyIssueLink(id: string): Promise<void> {
+  const link = issueLink(id);
+  toast(await copyText(link) ? "Copied issue link" : "Clipboard refused. Link: " + link);
 }
 
 export async function copyIssueMarkdown(id: string): Promise<void> {
@@ -689,7 +743,7 @@ export async function copyIssueMarkdown(id: string): Promise<void> {
 }
 
 async function markdownOf(id: string): Promise<string> {
-  const f = fullIssue(id) || await api.issue(id).catch(() => null);
+  const f = await readFullIssue(id).catch(() => null);
   const i = get(id)!;
   const lines = [`# ${id}: ${i.t}`, "", `- status: ${i.status}`, `- priority: P${i.priority}`, `- type: ${i.type}`];
   if (i.assignee) lines.push(`- assignee: ${i.assignee}`);
@@ -737,6 +791,7 @@ const mitem = (a: string, g: string, x: string, key = "", cls = "") =>
 export function openMenu(id: string, x: number, y: number): void {
   const i = get(id);
   if (!i) return;
+  cancelEditRead();
   const ro = D.project.read_only, closed = eff(i) === "closed", stop = nextStatus(i) === "open";
   const items = [
     mitem("open", "›", "Open", "Enter"),
@@ -747,6 +802,7 @@ export function openMenu(id: string, x: number, y: number): void {
     ro ? "" : mitem("edit", "✎", "Edit", "e"),
     ro ? "" : mitem("comment", "✉", "Comment", "c"),
     mitem("copy", "⧉", "Copy ID", "y"),
+    mitem("copylink", "⧉", "Copy issue link"),
     mitem("mark", "▪", S.marks.has(id) ? "Unmark" : "Mark", "Space"),
     `<div class="csep"></div>`,
     mitem("more", "⋯", "More…"),
@@ -797,6 +853,7 @@ export async function menuAction(a: string): Promise<void> {
     case "edit": await openEdit(id); break;
     case "comment": if (!readOnly()) openSheet("comment", { id }); break;
     case "copy": toast(await copyText(id) ? "Copied " + id : "Clipboard refused. ID: " + id); break;
+    case "copylink": await copyIssueLink(id); break;
     case "mark": toggleMark(id); break;
     case "more": openSheet("actions", { id }); break;
     case "delete": if (!readOnly()) openSheet("confirmdelete", { ids: [id] }); break;
@@ -850,6 +907,7 @@ export async function act(a: string): Promise<void> {
     }
     case "dclose": closeDetail(); break;
     case "commentsort": S.commentsOldestFirst = !S.commentsOldestFirst; store.set("commentsOldestFirst", S.commentsOldestFirst); render(); break;
+    case "dretry": retryDetail(); break;
     case "dsize": if (S.detail) { S.detail.size = S.detail.size === "full" ? "half" : "full"; render(); } break;
     case "dfocus": setFocus(cur, "subtree"); break;
     case "dbranch": setFocus(cur, "branch"); break;

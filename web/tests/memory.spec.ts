@@ -29,6 +29,51 @@ test("selection and filters keep card coordinates stable",async({page,project})=
  await page.locator('#memoryType').selectOption('cites');await expect(page.locator('[data-edge-kind]')).toHaveCount(1);
  await expect(page.locator('[data-node="m-a"]')).toHaveAttribute('transform',before!);
 });
+test("Link Type keeps keyboard focus through repeated graph filters", async ({ page, project }) => {
+  await graphView(page, project);
+  const filter = page.getByRole("combobox", { name: "Link Type" });
+  const edges = page.locator("[data-edge-kind]");
+  await filter.focus();
+  for (const kind of ["cites", "follows"]) {
+    await page.keyboard.press(kind[0]);
+    await expect(edges).toHaveCount(1);
+    await expect(edges).toHaveAttribute("data-edge-kind", kind);
+    await expect(filter).toBeFocused();
+  }
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Fit", exact: true })).toBeFocused();
+});
+
+test("Layout keeps keyboard focus through repeated graph layouts", async ({ page, project }) => {
+  await graphView(page, project);
+  const layout = page.getByRole("combobox", { name: "Layout" });
+  const lanes = page.locator(".memoryLane");
+  await layout.focus();
+  await page.keyboard.press("c");
+  await expect(lanes).toHaveCount(2);
+  await expect(layout).toBeFocused();
+  await page.keyboard.press("r");
+  await expect(lanes).toHaveCount(0);
+  await expect(layout).toHaveValue("radial");
+  await expect(layout).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("slider", { name: "Opacity of records outside the selection" })).toBeFocused();
+});
+
+test("opening Memory and changing an unfocused select leave focus outside the graph", async ({ page, project }) => {
+  await open(page, project);
+  await page.keyboard.press("M");
+  await expect(page.locator("#vMemory [data-node]")).toHaveCount(5);
+  await expect(page.locator("#vMemory :focus")).toHaveCount(0);
+
+  const navigation = page.locator('[data-view="memory"]');
+  await navigation.focus();
+  await page.getByRole("combobox", { name: "Link Type" }).selectOption("cites");
+  await expect(navigation).toBeFocused();
+  await page.getByRole("combobox", { name: "Layout" }).selectOption("columns");
+  await expect(navigation).toBeFocused();
+});
+
 test("Link selection exposes exact Type and dependency direction",async({page,project})=>{
  await graphView(page,project);await page.locator('#memoryType').selectOption('blocks');
  await page.locator('[data-edge="b"] .memoryEdgeLabel').click();
@@ -138,28 +183,44 @@ test("graph newer than the snapshot refreshes the snapshot first",async({page,pr
  let calls=0;await page.route('**/api/snapshot',async r=>{const response=await r.fetch();const snap=await response.json();await r.fulfill({json:{...snap,version:++calls>1?2:1}})});
  await page.route('**/api/memory-graph',r=>r.fulfill({json:{...graph,version:2}}));await open(page,project);await page.locator('[data-view="memory"]').click();await expect(page.locator('[data-node]')).toHaveCount(5);expect(calls).toBe(2);
 });
-test("empty graph remains navigable",async({page,project})=>{
- await page.route('**/api/memory-graph',r=>r.fulfill({json:{version:1,available:true,nodes:[],edges:[]}}));await open(page,project);await page.locator('[data-view="memory"]').click();await expect(page.locator('#vMemory')).toContainText('No records');await page.locator('[data-view="tree"]').click();await expect(page.locator('#vTree')).toBeVisible();
+test("empty graph remains navigable", async ({ page, project }) => {
+  await page.route("**/api/memory-graph", route => route.fulfill({
+    json: { version: 1, available: true, nodes: [], edges: [] },
+  }));
+  await page.goto(project.url);
+  await page.locator('[data-view="memory"]').click();
+  await expect(page.locator("#vMemory")).toContainText("No records");
+  await page.locator('[data-view="tree"]').click();
+  await expect(page.locator("#vTree")).toBeVisible();
 });
 test("graph hash opens directly",async({page,project})=>{await page.goto(project.url+'#/memory');await expect(page.locator('[data-node]')).toHaveCount(5)});
 
 // The server reads the graph on the first request (ADR 0051), so the view
 // polls it and shows how far the read has come.
-test("Memory view shows a progress bar until the graph is read",async({page,project})=>{
- let ready=false;
- await page.route("**/api/memory-graph",route=>route.fulfill({json:ready?graph:{version:1,available:false,loading:true,done:1,total:4,nodes:[],edges:[]}}));
- await open(page,project);await page.locator('[data-view="memory"]').click();
- const bar=page.locator('#vMemory [role="progressbar"]');
- await expect(bar).toHaveAttribute('aria-valuenow','1');await expect(bar).toHaveAttribute('aria-valuemax','4');
- await expect(page.locator('#vMemory')).toContainText('Reading Memory Links 1/4');
- ready=true;
- await expect(page.locator('#vMemory [data-node]')).toHaveCount(5);
+test("Memory view shows a progress bar until the graph is read", async ({ page, project }) => {
+  let ready = false;
+  // Graph polling also serves users whose live stream is disconnected.
+  await page.route("**/api/events", route => route.abort());
+  await page.route("**/api/memory-graph", route => route.fulfill({
+    json: ready ? graph : { version: 1, available: false, loading: true, done: 1, total: 4, nodes: [], edges: [] },
+  }));
+  await page.goto(project.url + "#/memory");
+  const bar = page.locator('#vMemory [role="progressbar"]');
+  await expect(bar).toHaveAttribute("aria-valuenow", "1");
+  await expect(bar).toHaveAttribute("aria-valuemax", "4");
+  await expect(page.locator("#vMemory")).toContainText("Reading Memory Links 1/4");
+  ready = true;
+  await expect(page.locator("#vMemory [data-node]")).toHaveCount(5);
 });
-test("Memory view names the inventory read before it counts Links",async({page,project})=>{
- await page.route("**/api/memory-graph",route=>route.fulfill({json:{version:1,available:false,loading:true,done:0,total:0,nodes:[],edges:[]}}));
- await open(page,project);await page.locator('[data-view="memory"]').click();
- await expect(page.locator('#vMemory [role="progressbar"]')).not.toHaveAttribute('aria-valuenow',/./);
- await expect(page.locator('#vMemory')).toContainText('Reading the Memory inventory');
+test("Memory view names the inventory read before it counts Links", async ({ page, project }) => {
+  await page.route("**/api/memory-graph", route => route.fulfill({
+    json: { version: 1, available: false, loading: true, done: 0, total: 0, nodes: [], edges: [] },
+  }));
+  await page.goto(project.url + "#/memory");
+  const bar = page.locator('#vMemory [role="progressbar"]');
+  await expect(bar).toBeVisible();
+  await expect(bar).not.toHaveAttribute("aria-valuenow", /./);
+  await expect(page.locator("#vMemory")).toContainText("Reading the Memory inventory");
 });
 test("Issue detail says its Memory Links are loading",async({page,project})=>{
  await page.route('**/api/issue?*',async route=>{
@@ -287,6 +348,22 @@ test("long Memory details can close",async({page,project})=>{
  await page.route('**/api/memory-graph',r=>r.fulfill({json:{...graph,nodes:graph.nodes.map(n=>n.id==='m-a'?{...n,body:'Long paragraph.\n\n'.repeat(80)}:n)}}));
  await graphView(page,project);await page.locator('#memoryRecord').selectOption('m-a');
  await page.locator('#memoryClose').click();await expect(page.locator('#memoryDetail')).toHaveCount(0);
+});
+
+test("J and K scroll a Memory record and q returns to the tree", async ({ page, project }) => {
+  const body = "Paragraph.\n\n".repeat(100);
+  await page.route("**/api/memory-graph", route => route.fulfill({ json: {
+    ...graph, nodes: graph.nodes.map(node => node.id === "m-a" ? { ...node, body } : node),
+  } }));
+  await graphView(page, project);
+  await page.locator('[data-node="m-a"] .memoryBead').click();
+  const position = () => page.locator("#memoryDetail .dbody").evaluate(el => el.scrollTop);
+  await page.keyboard.press("J");
+  await expect.poll(position).toBeGreaterThan(0);
+  await page.keyboard.press("K");
+  await expect.poll(position).toBe(0);
+  await page.keyboard.press("q");
+  await expect(page.locator("#vTree")).toBeVisible();
 });
 
 test("web graph offers compact layouts and fits every record", async ({page,project}) => {

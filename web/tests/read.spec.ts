@@ -1,5 +1,6 @@
 import http from "node:http";
 import net from "node:net";
+import type { Route } from "@playwright/test";
 import { expect, freePort, open, row, SAMPLE, settled, startProject, stopProject, test } from "./harness";
 
 test.describe("reading", () => {
@@ -242,6 +243,95 @@ test.describe("reading", () => {
     await expect(row(page, "t-2")).toHaveCount(0);
   });
 
+  test("a pinned query restores its exact search after recent history rotates", async ({ page, project }) => {
+    await open(page, project);
+    const search = page.locator('#bar [data-view="search"]');
+    const input = page.getByRole("searchbox", { name: "Query" });
+    const query = "  type:chore   status:open  ";
+    const results = page.locator("#sRows .row");
+    await search.click();
+    await input.fill(query);
+    await expect(results).toHaveCount(1);
+    await expect(results).toHaveAttribute("data-id", "t-5");
+    await page.getByRole("button", { name: "Pin query", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Pinned", exact: true })).toBeDisabled();
+    await input.press("Enter");
+
+    for (let i = 0; i < 9; i++) {
+      await search.click();
+      await input.fill("id:other-" + i);
+      await input.press("Enter");
+    }
+    await page.reload();
+    await expect(page.locator("body")).toHaveAttribute("data-live", "live");
+    await search.click();
+    await input.fill("");
+    const recent = page.getByRole("region", { name: "Recent queries" });
+    await expect(recent.locator("button .x")).toHaveText(Array.from({ length: 8 }, (_, i) => "id:other-" + (8 - i)));
+    const pins = page.getByRole("region", { name: "Pinned queries" });
+    await pins.getByRole("button", { name: "type:chore status:open", exact: true }).click();
+    await expect(input).toHaveValue(query);
+    await expect(results).toHaveCount(1);
+    await expect(results).toHaveAttribute("data-id", "t-5");
+    await page.getByRole("button", { name: /Apply to tree/ }).click();
+    await expect(page.locator("#vTree")).toBeVisible();
+    await expect(page.locator("#treeRows .row")).toHaveCount(1);
+    await expect(row(page, "t-5")).toBeVisible();
+  });
+
+  test("unpinning changes only the pinned list", async ({ page, project, hasTouch }) => {
+    await open(page, project);
+    const search = page.locator('#bar [data-view="search"]');
+    const input = page.getByRole("searchbox", { name: "Query" });
+    const pin = page.getByRole("button", { name: "Pin query", exact: true });
+    await search.click();
+    await input.fill("   ");
+    await expect(pin).toBeDisabled();
+    await input.fill("type:chore");
+    await input.press("Enter");
+    await search.click();
+    await input.fill("id:t-2");
+    await input.press("Enter");
+    await search.click();
+    await input.fill("type:chore");
+    if (hasTouch) {
+      await pin.tap();
+    } else {
+      await input.focus();
+      await page.keyboard.press("Tab");
+      await expect(pin).toBeFocused();
+      await page.keyboard.press("Enter");
+    }
+    await expect(page.getByRole("button", { name: "Pinned", exact: true })).toBeDisabled();
+    await input.fill("");
+    const pins = page.getByRole("region", { name: "Pinned queries" });
+    const unpin = pins.getByRole("button", { name: "Unpin type:chore" });
+    if (hasTouch) {
+      await unpin.tap();
+    } else {
+      for (let n = 0; n < 20 && !await unpin.evaluate(el => el === document.activeElement); n++) {
+        await page.keyboard.press("Tab");
+      }
+      await expect(unpin).toBeFocused();
+      await page.keyboard.press("Space");
+    }
+    await expect(pins).toHaveCount(0);
+    await expect(input).toHaveValue("");
+    await page.locator('#bar [data-view="tree"]').click();
+    await page.reload();
+    await expect(row(page, "t-2")).toBeVisible();
+    await expect(row(page, "t-5")).toHaveCount(0);
+    await search.click();
+    await expect(input).toHaveValue("id:t-2");
+    await input.fill("");
+    await expect(pins).toHaveCount(0);
+    const recent = page.getByRole("region", { name: "Recent queries" });
+    await expect(recent.locator("button .x")).toHaveText(["id:t-2", "type:chore"]);
+    await recent.getByRole("button", { name: "type:chore" }).click();
+    await expect(input).toHaveValue("type:chore");
+    await expect(pin).toBeEnabled();
+  });
+
   test("detail shows markdown, comments and relations, and a relation navigates", async ({ page, project }) => {
     await open(page, project);
     await row(page, "t-3").click();
@@ -257,6 +347,85 @@ test.describe("reading", () => {
     await d.locator('[aria-label="Close"]').click();
     await expect(page.locator(".detail")).toHaveCount(0);
   });
+
+  test("a failed detail read waits for Retry and recovers in the open panel", async ({ page, project }) => {
+    const errors: string[] = [];
+    page.on("pageerror", e => errors.push(e.message));
+    await open(page, project);
+    let reads = 0;
+    page.on("request", r => { if (r.url().endsWith("/api/issue?id=t-1")) reads++; });
+    // The real fixture answers the third read, bounding even a client that loops on failure.
+    await page.route("**/api/issue?id=t-1", route => route.fulfill({
+      status: 503, json: { error: "Fixture unavailable" },
+    }), { times: 2 });
+    await row(page, "t-1").click();
+    const panel = page.getByRole("dialog");
+    const error = panel.getByRole("alert");
+    const comment = panel.getByText("Started on the handlers.");
+    await expect(error.or(comment)).toBeVisible();
+    expect(reads, "only the user's retry should start another read").toBe(1);
+    await expect(error).toContainText(/could not load/i);
+    await expect(panel).not.toContainText("Loading…");
+    await expect(panel.locator(".dtitle")).toHaveText("Write the API");
+    await expect(panel.locator(".pill.status")).toHaveText("in progress");
+
+    await panel.locator('[data-act="dsize"]').click();
+    await expect(error).toBeVisible();
+    expect(reads).toBe(1);
+    const retry = panel.getByRole("button", { name: /retry/i });
+    // The tree normally uses Tab to fold a row. A keyboard user must be able to reach Retry.
+    for (let tabs = 0; tabs < 60 && !await retry.evaluate(el => el === document.activeElement); tabs++) {
+      await page.keyboard.press("Tab");
+    }
+    await expect(retry).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect.poll(() => reads).toBe(2);
+    await expect(error).toBeVisible();
+    await retry.click();
+    await expect(panel.getByText("Serve JSON to the phone.")).toBeVisible();
+    await expect(comment).toBeVisible();
+    await expect(error).toHaveCount(0);
+    expect(reads).toBe(3);
+    expect(errors).toEqual([]);
+  });
+
+  for (const action of ["close", "switch"] as const) {
+    test(`a late detail response after ${action} leaves the current panel alone`, async ({ page, project }) => {
+      await open(page, project);
+      const url = "**/api/issue?id=t-1";
+      let held: Route | undefined;
+      await page.route(url, route => { held = route; }, { times: 1 });
+      if (action === "switch") {
+        // Routes run newest first. Fail the initial read, then hold the retry.
+        await page.route(url, route => route.fulfill({ status: 503 }), { times: 1 });
+      }
+      await row(page, "t-1").click();
+      const panel = page.getByRole("dialog");
+      if (action === "switch") {
+        await expect(panel.getByRole("alert")).toBeVisible();
+        await panel.getByRole("button", { name: /retry/i }).click();
+      }
+      await expect.poll(() => !!held).toBe(true);
+      if (action === "switch") {
+        await panel.locator('[data-nav="t-epic"]').click();
+        await expect(panel).toHaveAttribute("data-id", "t-epic");
+        await expect(panel.getByText("No description.")).toBeVisible();
+      } else {
+        await panel.getByRole("button", { name: "Close", exact: true }).click();
+        await expect(panel).toHaveCount(0);
+      }
+      const response = page.waitForResponse(url);
+      await held!.fulfill({ status: 503 });
+      await (await response).finished();
+      if (action === "switch") {
+        await expect(panel).toHaveAttribute("data-id", "t-epic");
+        await expect(panel.getByRole("alert")).toHaveCount(0);
+        await expect(panel.getByText("No description.")).toBeVisible();
+      } else {
+        await expect(panel).toHaveCount(0);
+      }
+    });
+  }
 
   test("graph view shows the blocker chain", async ({ page, project }) => {
     await open(page, project);

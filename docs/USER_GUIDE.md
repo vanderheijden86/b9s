@@ -560,6 +560,8 @@ Use the **Record** picker to bring any record into view at readable size, includ
 
 The web **Layout** selector offers **Network**, **Radial** and **Columns**. Network is the default and packs connected records into both dimensions. Radial arranges records in rings. Columns groups records by kind. Each layout initially fits the graph. **Fit** restores the overview, and **Fit neighbours** frames the selected record and its immediate neighbours. Selection, Type filtering and dragged positions are kept until you change the layout or the project data changes. At overview scale, beads show readable IDs. Zoom in or select a record for its title and body.
 
+After you change **Link Type** or **Layout** with the keyboard, focus stays on that selector. Choose another option or press `Tab` to continue.
+
 ### Use the preview bd in your own repository
 
 Plain `b9s` shows Memories when two things hold in the folder where you start it: the project is a ready graph workspace, and the `bd` on `PATH` is the preview build. The steps below make both true for one repository, without changing `bd` anywhere else on your machine.
@@ -920,6 +922,11 @@ The database password never reaches the browser. The server reads the store and 
 | Graph | The chains of blockers and blocked issues around one issue, with parent, children and discovered-from |
 | More | Projects, health, the write log, identity, pairing, board and tree options |
 
+In Search, enter a query and choose **Pin query** to save its exact text in this browser for this site.
+Clear the search field to see **Pinned queries** above the last eight applied queries.
+Choose a pin to preview its matches, then choose **Apply to tree** to filter the tree.
+Choose **Unpin** beside a saved query to remove it from **Pinned queries**.
+
 The chips under the header are the status filters and the Ready filter from the TUI, with counts. The type chips, Epic, Feature, Task, Bug and Chore, set `type:<name>` in the shared query. Tap another type to replace the type terms, including negated terms, while keeping other query terms. Tap the sole selected type again to clear it. Typed queries select the same chips, and the query survives a reload. Scroll the chip row sideways on a phone to reach every filter.
 
 The tree pane has tree and flat list layouts. `t`, or a tap on its active tab, switches between them. The browser remembers this choice per project. A positive or negated `type:` predicate forces the flat list without changing that choice. Clearing the predicate restores the saved layout. The list has one row per matching issue, no parent context or indentation, and sorts across the hierarchy. Folding keys do nothing in the list.
@@ -964,16 +971,18 @@ No gesture starts in the outer 24 px of the screen, because iOS and Android use 
 
 The address shows the view and the open issue, for example `#/board/bd-12`. A reload or a shared link opens the same place. Moving the cursor or swiping to a sibling replaces the open issue rather than adding a step, so one Back closes the detail.
 
+Choose **Copy issue link** from the issue’s **More** sheet, a row’s swipe actions, or its desktop context menu. The link opens the issue in the project that this `b9s web` instance currently serves. Use the project picker to switch the checkout for all tabs. If the server requires pairing, pair the receiving browser first.
+
 ### Laptop, desktop and iPad
 
 A window at least 768 px wide, the tablet, desktop and wide size classes of ADR 0052, shows the whole board at once, and the views move from the bottom bar to a rail at the left. Every column sits side by side, and each epic is a swimlane across them. As in the TUI, the board opens on the epic rail: the first column holds one cell per epic, level with its lane, with the same facts as the TUI's epic cell: the first sentence of its description, done/total and the open P0 and P1 count, the in-progress, waiting and ready counts, and its labels, owner, due date and last change. Each issue is one line with its type, ID, title and the `blocked`, `lane`, `blocks` and `P0` or `P1` tags, and a card sits indented below its parent when both are in the same cell. The selected card opens to show its meta line. Each lane has three heights, and the arrow in its epic cell or `Tab` steps through them. Compact, where every lane starts, is as tall as the epic cell and never shorter than three cards. Open grows until the Open and In progress cells show all their cards. Full is as tall as the lane's tallest cell. A cell with more cards than its lane's height shows the cards that fit, and a fade marks each edge with more cards past it. Only the cell that holds the cursor's card scrolls and shows a scroll bar, and the cursor keys scroll it to keep the selected card in view. Over any other cell the wheel scrolls the board, and a click on a card brings the cursor, and the scrolling, to its cell ([ADR 0054](adr/0054-scroll-only-the-cursors-cell-in-the-web-epic-rail.md)). `Shift-Tab` steps every lane together, and first brings lanes at different heights back to Compact. Grouped by priority, a lane has only Compact and Full ([ADR 0053](adr/0053-step-epic-rail-lanes-through-three-heights.md)). `v` switches to epic rows, a header row above each lane, and the choice stays. The detail opens as a panel on the right, below the filter chips, so the board stays in view beside it. On a tablet, upright or on its side, the list keeps a pane of 300 to 420 px at the left and the detail takes the rest, and a hardware keyboard works the split with the same keys as a desktop. `\` or the panel's ⤢ button widens it over the views, with the rail still in reach, and again makes it a panel. A phone stacks the columns as foldable boxes instead. The tests run this layout in current Chrome, Safari and Firefox.
 
-From 1280 px, the desktop and wide classes, the rail is a sidebar with the project above the views and the connection below them, the detail is a pane beside the tree or the board rather than a panel over it, rows and cards light up under the mouse, and sheets open as a dialog in the middle of the window. A right click on a row, a card or an epic cell, or `Menu` and `Shift-F10` for the cursor row, opens a menu with the swipe actions: open, start or stop, set status, close, edit, comment, copy ID, mark, more and delete. The arrows or `j` and `k` walk it, `Enter` picks and `Esc` closes.
+From 1280 px, the desktop and wide classes, the rail is a sidebar with the project above the views and the connection below them, the detail is a pane beside the tree or the board rather than a panel over it, rows and cards light up under the mouse, and sheets open as a dialog in the middle of the window. A right click on a row, a card or an epic cell, or `Menu` and `Shift-F10` for the cursor row, opens a menu with the swipe actions: open, start or stop, set status, close, edit, comment, copy ID, copy issue link, mark, more and delete. The arrows or `j` and `k` walk it, `Enter` picks and `Esc` closes.
 
 | Input | Effect |
 |-------|--------|
 | Drag a card with the mouse | Move it to the column under the pointer. The board scrolls when the pointer is near an edge |
-| Right-click a row, a card or an epic cell | The context menu: open, start or stop, set status, close, edit, comment, copy ID, mark, more and delete. `Menu` or `Shift-F10` opens it for the cursor row |
+| Right-click a row, a card or an epic cell | The context menu: open, start or stop, set status, close, edit, comment, copy ID, copy issue link, mark, more and delete. `Menu` or `Shift-F10` opens it for the cursor row |
 | Click a column header | Fold it into a rail; click the rail to unfold it |
 | Click an epic cell | Open the epic. Its arrow steps the lane's height: ▸ Compact, ▿ Open, ▾ Full |
 | Click a lane header (epic rows) | Its ▾ or epic ID opens the epic; the rest of the header, title included, folds or unfolds the lane |
@@ -992,7 +1001,7 @@ On a touch screen, a long press on a card still starts the drag.
 
 ### Keyboard
 
-With a keyboard, the web UI takes the TUI's keys, with the same case-sensitive meaning. `?` shows the list in the app. Keys do nothing while a text field has focus, and with a sheet open only `Esc` works: it closes the sheet.
+With a keyboard, the web UI takes the TUI's case-sensitive shortcuts. `?` shows the keys. The backtick opens the gesture guide. Text fields accept normal typing. `Esc` closes a sheet, and `Ctrl-S` saves an edit or create form from any field.
 
 | Keys | Effect |
 |------|--------|
@@ -1001,26 +1010,30 @@ With a keyboard, the web UI takes the TUI's keys, with the same case-sensitive m
 | `h` `l`, `Tab`, `Shift-Tab`, `X` `Z` `Ctrl-A` | Collapse or expand, fold the issue, fold the whole tree, expand all, collapse all, switch |
 | `p` `{` `}` | Go to the parent, the first sibling, the last sibling |
 | `o` `C` `r` `a` | Show open, closed, ready or all issues |
-| `/`, `n` `N`, `Ctrl-F`, `&` | Search, next or previous match, filter or find, only the matches without their ancestors |
+| `/`, `n` `N`, `Ctrl-F`, `&` or `O` | Search, next or previous match, filter or find, toggle whether the tree includes the matches' ancestors |
 | `f`, `x` | Show only the cursor's branch or subtree; again undoes it |
 | `s`, `\|`, `v`, `F` | Sort, columns, wrap titles, follow live changes |
-| `Space`, `V`, `u`, `Ctrl-\` | Mark, mark a range, unmark, clear the marks |
+| `Space` or `m`, `V` or `Ctrl-Space`, `u`, `Ctrl-\` or `U` | Mark, mark a range, unmark, clear the marks |
 | `Enter` `d`, `e`, `S`, `K`, `Delete` or `Cmd-Backspace`, `c` | Open the detail, edit, status, close, delete, copy the ID and title. A Mac keyboard has no `Delete` key, and `Backspace` alone goes back |
 | `Ctrl-N` | Create an issue |
 | `b`, `M`, `g`, `Esc` | Board, Memory graph, dependency graph of the cursor, back |
 | `t` | Open the tree pane, or switch its saved tree/list layout. A `type:` predicate keeps the list visible |
 | `1`-`9`, `0`, `L` `A` `P` | Toggle a label or assignee filter, or open a project, all projects; `L` `A` `P` choose what the digits stand for |
+| `[` `]` | Move the nine numbered label or assignee slots back or forward by one |
 | `F1` `F2` `F3` `F4` | Show only epics, features, tasks or bugs; the same key again shows every type |
 | `Ctrl-E` `H`, `D`, `Ctrl-R` `F5` | Hide the header chips, source health, reload |
 | Detail: `n` `p`, `c`, `d` | Next or previous sibling, copy as Markdown, close |
 | Detail: `1`-`9`, `Backspace` | Open the child with that number, instead of a project; go back to the issue before |
-| Detail: `e`, `O` | Edit the issue the detail shows; open it as a read-only Markdown file in `$VISUAL` or `$EDITOR`, with any backend (the footer lists `n` `p` only in the tree and `Backspace` only after opening a child) |
+| Detail: `\` | Switch between the two detail sizes |
+| `E`, `G` | Return to the tree, move to the last row in the tree or the current board column |
+| Memory: `J` `K`, `q` | Scroll the open record down or up by one line, return to the tree |
 | Board: `o` `i` `C`, `r`, `c` | Toggle open, in progress, closed; ready; the closed column |
 | Board: `s`, `v`, `e` | Group by status, priority or type; epic rows or rail; hide empty columns |
 | Board: `y`, `f`, `{` `}`, `Tab`, `Shift-Tab` | Copy the ID, show the branch, previous or next epic, step the lane's height or every lane's (epic rows and a phone fold them) |
 | Board: `Ctrl-D` `PgDn`, `Ctrl-U` `Ctrl-B` `PgUp` | Move the cursor about a third of the board down or up its column |
+| Board: `Home`, `End` or `$` | Move to the first or last item in the current column |
 
-The browser keeps a few keys, so the web UI does not use them. `Ctrl-C` copies instead of quitting, and `Ctrl-W` closes the tab. `\` `<` `>` lay out TUI panes, which the web UI does not have. Chrome on Windows and Linux takes `Ctrl-N` for a new window: use the `+` button there.
+The browser keeps `Ctrl-C` for Copy and `Ctrl-W` for Close Tab. The terminal uses `<` and `>` to resize its panes. Chrome on Windows and Linux takes `Ctrl-N` for a new window. Use the `+` button there.
 
 ### Writes
 

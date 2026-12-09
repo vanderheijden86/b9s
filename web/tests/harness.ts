@@ -229,6 +229,17 @@ export async function reloadAndSettle(page: Page, trigger: () => unknown | Promi
 
 export const row = (page: Page, id: string) => page.locator(`#treeRows .row[data-id="${id}"]`);
 
+/** Each page gets a clipboard of its own so parallel tests can read back the text they copied. */
+export async function isolateClipboard(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    let value = "";
+    Object.defineProperty(navigator, "clipboard", { value: {
+      writeText: async (text: string) => { value = text; },
+      readText: async () => value,
+    } });
+  });
+}
+
 /** swipe drags a row horizontally by a fraction of its width, with real pointer events. */
 export async function swipe(page: Page, id: string, fraction: number): Promise<void> {
   const target = row(page, id);

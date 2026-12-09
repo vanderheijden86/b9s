@@ -32,7 +32,11 @@
       </section>
       <section class="view" id="vBoard" aria-label="Board" hidden></section>
       <section class="view" id="vSearch" aria-label="Search" hidden>
-        <div class="sbox"><input id="sIn" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="status:open type:bug words…" aria-label="Query"><button id="sApply" data-act="applysearch">Apply</button></div>
+        <div class="sbox">
+          <input id="sIn" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="status:open type:bug words…" aria-label="Query">
+          <button id="sPin" disabled>Pin query</button>
+          <button id="sApply" data-act="applysearch">Apply</button>
+        </div>
         <div class="sugg" id="sSugg" aria-label="Completions"></div>
         <div class="scroll" id="sList"></div>
       </section>

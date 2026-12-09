@@ -2,7 +2,7 @@
 // opened issue and followed relation is a history entry with its own URL,
 // so a reload or a shared link lands on the same view and issue.
 
-import { expect, open, row, settled, test } from "./harness";
+import { expect, isolateClipboard, open, row, settled, swipe, test } from "./harness";
 
 test("Back and Forward step through views, issues and relations", async ({ page, project }) => {
   await open(page, project);
@@ -66,6 +66,44 @@ test("a link with a view and an issue opens them", async ({ page, project }) => 
   await settled(page);
   await expect(page.locator("#vTree")).toBeVisible();
   await expect(page.locator(".detail")).toHaveCount(0);
+});
+
+test("Copy issue link from a row's action sheet keeps the other issue open", async ({ page, context, project }) => {
+  await open(page, project);
+  await isolateClipboard(page);
+  await row(page, "t-3").click();
+  const detail = page.locator(".detail");
+  await expect(detail).toHaveAttribute("data-id", "t-3");
+  const original = await page.evaluate(() => history.state);
+  await swipe(page, "t-epic", -0.65);
+  await page.getByRole("button", { name: /Copy issue link/ }).tap();
+  await expect(page.locator("#toast.on")).toContainText("Copied");
+  // Closing the sheet steps Back, so the entry returns after a popstate.
+  await page.waitForFunction(expected => JSON.stringify(history.state) === JSON.stringify(expected), original, { timeout: 5000 });
+  await expect(page).toHaveURL(/#\/tree\/t-3$/);
+  await expect(detail).toHaveAttribute("data-id", "t-3");
+  await expect(row(page, "t-3")).toHaveClass(/\bsel\b/);
+
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toBe(project.url + "#/tree/t-epic");
+  const tab = await context.newPage();
+  await tab.goto(copied);
+  await expect(tab.locator(".detail")).toHaveAttribute("data-id", "t-epic");
+  await page.goBack();
+  await expect(detail).toHaveCount(0);
+});
+
+test("Copy issue link reports a refused clipboard", async ({ page, project }) => {
+  await open(page, project);
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", { value: undefined });
+    document.execCommand = () => false;
+  });
+  await row(page, "t-2").click();
+  await page.locator(".dacts").getByRole("button", { name: "More" }).tap();
+  await page.getByRole("button", { name: /Copy issue link/ }).tap();
+  await expect(page.locator("#toast.on")).toContainText("Clipboard refused");
+  await expect(page.locator(".detail")).toHaveAttribute("data-id", "t-2");
 });
 
 // A sheet is a step of its own: Back closes it and nothing else, as Android

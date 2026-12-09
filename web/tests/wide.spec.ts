@@ -2,7 +2,7 @@
 // epic lanes as swimlanes, mouse drag between columns, TUI keys, and the
 // detail as a side panel that leaves the board in view.
 
-import { expect, open, SAMPLE, settled, test, type Project } from "./harness";
+import { expect, open, row, SAMPLE, settled, test, type Project } from "./harness";
 import type { Locator, Page } from "@playwright/test";
 
 test.beforeEach(async ({ page }) => {
@@ -458,6 +458,50 @@ test.describe("a board taller than the window, with a lane that holds more cards
   const opens = epics.map((e, n) => ({ id: `w-${n + 1}`, title: `[${n + 1}] Open ${n + 1}`, parent: e.id, priority: 3 }));
   const blocked = Array.from({ length: 14 }, (_, n) => ({ id: `w-b${n + 1}`, title: `[b${n + 1}] Blocked ${n + 1}`, parent: "w-e1", status: "blocked", priority: 3 }));
   test.use({ fixture: { issues: [...epics, ...opens, ...blocked] } });
+
+  test("returning to the board restores its scroll after the columns change in the tree", async ({ page, project }) => {
+    await page.setViewportSize({ width: 800, height: 900 });
+    await board(page, project);
+    const grid = page.locator("#wboard");
+    const cell = grid.locator('[data-box="w-e1 blocked"]');
+    await grid.evaluate(el => el.scrollTo(48, 64));
+    await cell.evaluate(el => { el.scrollTop = 32; });
+    const position = () => grid.evaluate(el => [el.scrollLeft, el.scrollTop, el.querySelector('[data-box="w-e1 blocked"]')!.scrollTop]);
+    await expect.poll(position).toEqual([48, 64, 32]);
+
+    await page.locator('#bar [data-view="tree"]').click();
+    // At this width the old three columns fit, but the four we return to still scroll sideways.
+    await page.setViewportSize({ width: 1100, height: 800 });
+    await page.locator('#chips [data-chip="closed"]').click();
+    await page.locator('#bar [data-view="board"]').click();
+    await expect(grid.locator('.whead[data-tab="closed"]')).toBeVisible();
+    await expect.poll(position).toEqual([48, 64, 32]);
+  });
+
+  test("board scroll survives opening a different detail in the tree", async ({ page, project }) => {
+    await page.setViewportSize({ width: 800, height: 900 });
+    await board(page, project);
+    await card(page, "w-1").click();
+    const detail = page.locator(".detail");
+    await expect(detail).toHaveAttribute("data-id", "w-1");
+    const grid = page.locator("#wboard");
+    await grid.evaluate(el => { el.scrollTop = 64; });
+    await expect.poll(() => grid.evaluate(el => el.scrollTop)).toBe(64);
+
+    await page.keyboard.press("E");
+    await expect(detail).toHaveCount(0);
+    const previous = await row(page, "w-1").evaluateHandle(el => el);
+    await row(page, "w-2").click();
+    await expect(detail).toHaveAttribute("data-id", "w-2");
+    await expect(row(page, "w-2")).toHaveClass(/\bsel\b/);
+    expect(await previous.evaluate(el => el.isConnected)).toBe(true);
+
+    await page.keyboard.press("b");
+    await expect(detail).toHaveCount(0);
+    await expect(grid).toBeVisible();
+    await expect(card(page, "w-2")).toHaveClass(/\bsel\b/);
+    await expect.poll(() => grid.evaluate(el => el.scrollTop)).toBe(64);
+  });
 
   test("the wheel over a cell without the cursor scrolls the board, and over the cursor's cell scrolls that cell", async ({ page, project, isMobile }) => {
     test.skip(isMobile, "Playwright has no wheel in mobile WebKit, and an iPad scrolls the board by touch");

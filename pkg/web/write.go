@@ -225,7 +225,11 @@ func checkFields(fields map[string]string, allowed map[string]bool) (map[string]
 // run executes plan in the checkout of the project on screen. The writer
 // refuses a read-only project itself, with the message the TUI shows.
 func (s *Server) run(req WriteRequest, plan writePlan) WriteResult {
-	s.opts.Writer.SetCheckout(checkoutFor(s.opts.Store.CheckoutDir()))
+	dir, err := s.opts.Store.checkoutDir(req.ProjectKey)
+	if err != nil {
+		return WriteResult{IDs: req.IDs, Error: err.Error()}
+	}
+	s.opts.Writer.SetCheckout(checkoutFor(dir))
 	msg := plan(s.opts.Writer)()
 	res, ok := msg.(ui.BdResultMsg)
 	if !ok {

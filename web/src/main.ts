@@ -55,10 +55,10 @@ function bindVisualViewport(): void {
   window.visualViewport?.addEventListener("scroll", schedule);
 }
 
-async function applyChange(signal: AbortSignal): Promise<void> {
+async function applyChange(signal: AbortSignal, projectChanged: boolean): Promise<void> {
   const list = document.getElementById("treeList");
   const top = list ? list.scrollTop : 0;
-  const changed = await refresh(signal);
+  const changed = await refresh(projectChanged, signal);
   if (signal.aborted) return;
   if (list) list.scrollTop = top;
   pulse();
@@ -77,24 +77,28 @@ function startLive(): void {
   const controller = new AbortController();
   const { signal } = controller;
   let pendingTimer = 0;
-  const requestChange = () => {
+  let pendingProjectChange = false;
+  const requestChange = (projectChanged = false) => {
     if (signal.aborted) return;
+    // A project switch deferred by a gesture still needs a fresh snapshot afterwards.
+    pendingProjectChange ||= projectChanged;
     // Replacing the row under a finger would interrupt its gesture.
     if (busy()) {
       if (!pendingTimer) pendingTimer = window.setTimeout(() => { pendingTimer = 0; requestChange(); }, 200);
       return;
     }
-    void applyChange(signal).catch(error => {
+    void applyChange(signal, pendingProjectChange).catch(error => {
       if (signal.aborted) return;
       toast("Reload failed: " + (error instanceof Error ? error.message : String(error)));
       stream.retryLater();
     });
+    pendingProjectChange = false;
   };
   const stream = api.live({
     onEvent(type, version) {
       if (type === "hello" && version !== D.version) requestChange();
       if (type === "changed" && version > D.version) requestChange();
-      if (type === "project") requestChange();
+      if (type === "project" && version > D.version) requestChange(true);
       // Only b9s web --dev-assets sends it. The URL hash keeps view and selection.
       if (type === "assets") location.reload();
       if (type === "health") api.health().then(h => { D.health = h; render(); }, () => { /* the next snapshot carries it */ });

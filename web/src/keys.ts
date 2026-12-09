@@ -15,13 +15,13 @@
 
 import {
   act, chipTap, closeDetail, closeSheet, showTree, copyIssueMarkdown, markRange, openDetail, openSheet, readOnly,
-  setFocus, setStatus, switchProject, toast, toggleMark,
+  setFocus, setStatus, setText, switchProject, toast, toggleMark,
 } from "./actions";
 import * as api from "./api";
 import { memoryKey } from "./memory";
 import { D, eff, get, kids, laneOf, pool } from "./data";
 import { detailKids, ensureVisible, railShown, render, renderBoard, revealBoardCursor, siblings } from "./render";
-import { S, listLayout, saveBoardFolded, saveChips, stepLanes, treeRows } from "./state";
+import { S, cancelEditRead, listLayout, saveBoardFolded, saveChips, stepLanes, treeRows } from "./state";
 import { $, $opt, copyText, split, store } from "./util";
 
 /**
@@ -43,8 +43,6 @@ function keyName(e: KeyboardEvent): string {
 export function onKey(e: KeyboardEvent): boolean {
   const k = keyName(e);
   if (!k) return false;
-  // Enter and Space on a focused button press the button.
-  if ((k === "Enter" || k === " ") && (e.target as HTMLElement).closest("button, a")) return false;
   const paging = k === "PageDown" ? 1 : k === "PageUp" ? -1 : 0;
   if (paging && scrollPane(pagePane(), paging)) return true;
   if (S.sheet) {
@@ -53,6 +51,7 @@ export function onKey(e: KeyboardEvent): boolean {
   }
   // The Memory view owns its detail, so the tree's hidden detail must not catch \ or the digits.
   if (S.view === "memory") {
+    if (k === "q") { S.view = "tree"; render(); return true; }
     if (memoryKey(k)) return true;
     if (k === "Escape") { S.view = "tree"; render(); return true; }
     return globalKey(k);
@@ -70,7 +69,7 @@ export function onKey(e: KeyboardEvent): boolean {
 }
 
 /** Tree keys that put the cursor on the first row themselves when it has none. */
-const TREE_STEPS = new Set(["j", "k", "ArrowDown", "ArrowUp", "C-f", "C-b", "PageDown", "PageUp", "C-d", "C-u", "Home", "End", "n", "N"]);
+const TREE_STEPS = new Set(["j", "k", "ArrowDown", "ArrowUp", "C-f", "C-b", "PageDown", "PageUp", "C-d", "C-u", "Home", "End", "G", "n", "N"]);
 /** Board keys that act on the card under the cursor. */
 const BOARD_CURSOR = new Set(["z", "Enter", "Tab", "y", "f", "S", "K"]);
 
@@ -95,8 +94,10 @@ export function adoptCursor(e: KeyboardEvent): void {
 
 /** Esc closes the innermost thing: the detail, the marks, then the view. */
 function escape(): boolean {
+  cancelEditRead();
   if (S.detail) { closeDetail(); return true; }
   if (S.marking) { void act("unmark"); return true; }
+  if ((S.view === "tree" || S.view === "board") && S.text) { void act("clearq"); return true; }
   if (S.view !== "tree") { S.view = "tree"; render(); return true; }
   return false;
 }
@@ -134,11 +135,27 @@ function scrollPane(el: HTMLElement | null, dir: number): boolean {
 
 type Slots = "projects" | "labels" | "assignees";
 let slots: Slots = "projects";
+let slotOffset = 0;
+
+const typeKeys = new Map([["F1", "epic"], ["F2", "feature"], ["F3", "task"], ["F4", "bug"]]);
+
+function filterType(type: string): void {
+  const terms = S.text.split(/\s+/).filter(Boolean);
+  const isType = (term: string) => /^!?type:/i.test(term);
+  const types = terms.filter(isType);
+  const keep = terms.filter(term => !isType(term));
+  if (types.length !== 1 || types[0].toLowerCase() !== "type:" + type) keep.push("type:" + type);
+  setText(keep.join(" "), false);
+  render();
+}
 
 function globalKey(k: string): boolean {
+  const type = typeKeys.get(k);
+  if (type) { filterType(type); return true; }
   switch (k) {
     case "b": S.view = S.view === "board" ? "tree" : "board"; S.detail = null; render(); return true;
     case "M": S.view = S.view === "memory" ? "tree" : "memory"; S.detail = null; render(); return true;
+    case "E": S.view = "tree"; S.detail = null; render(); return true;
     case "t": case "T":
       showTree();
       return true;
@@ -148,14 +165,19 @@ function globalKey(k: string): boolean {
       return true;
     }
     case "?": openSheet("keys"); return true;
+    case "`": void act("help"); return true;
     case "D": void act("health"); return true;
     case "C-e": case "H": void act("togglechips"); return true;
     case "C-r": case "F5": void act("reload"); return true;
     case "/": void act("search"); return true;
     case "F": void act("follow"); return true;
     case "C-n": void act("create"); return true;
-    case "L": slots = "labels"; toast("1-9 toggle " + slotHint()); return true;
-    case "A": slots = "assignees"; toast("1-9 toggle " + slotHint()); return true;
+    case "L": case "A":
+      slots = k === "L" ? "labels" : "assignees"; slotOffset = 0;
+      toast("1-9 toggle " + slotHint()); return true;
+    case "[": case "]":
+      if (slots === "projects") return false;
+      toast("1-9 toggle " + slotHint(k === "]" ? 1 : -1)); return true;
     case "P": slots = "projects"; toast("1-9 open a project, 0 shows all"); return true;
     case "0": void switchProject("*"); return true;
   }
@@ -164,16 +186,18 @@ function globalKey(k: string): boolean {
 }
 
 /** slotValues are what 1-9 stand for when they put labels or assignees in the query. */
-function slotValues(): string[] {
+function slotValues(step = 0): string[] {
   const n = new Map<string, number>();
   for (const i of pool()) {
     const vals = slots === "labels" ? i.labels : i.assignee ? [i.assignee] : [];
     vals.forEach(v => n.set(v, (n.get(v) || 0) + 1));
   }
-  return [...n].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 9).map(([v]) => v);
+  const sorted = [...n].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  slotOffset = Math.max(0, Math.min(sorted.length - 9, slotOffset + step));
+  return sorted.slice(slotOffset, slotOffset + 9).map(([v]) => v);
 }
 
-const slotHint = () => slotValues().map((v, n) => `${n + 1} ${v}`).join(" · ") || "nothing: no " + slots;
+const slotHint = (step = 0) => slotValues(step).map((v, n) => `${n + 1} ${v}`).join(" · ") || "nothing: no " + slots;
 
 async function slot(n: number): Promise<void> {
   if (slots === "projects") {
@@ -189,8 +213,7 @@ async function slot(n: number): Promise<void> {
   const term = (slots === "labels" ? "label:" : "assignee:") + v;
   const words = S.text.split(/\s+/).filter(Boolean);
   const next = words.includes(term) ? words.filter(w => w !== term) : [...words, term];
-  S.text = next.join(" ");
-  store.set("text", S.text);
+  setText(next.join(" "), false);
   render();
 }
 
@@ -265,19 +288,19 @@ function treeKey(k: string): boolean {
     case "C-d": step(ids, Math.ceil(page() / 2)); return true;
     case "C-u": step(ids, -Math.ceil(page() / 2)); return true;
     case "Home": moveTo(ids[0]); return true;
-    case "End": moveTo(ids[ids.length - 1]); return true;
+    case "G": case "End": moveTo(ids[ids.length - 1]); return true;
     case "o": statusFilter(["open", "in_progress", "blocked", "deferred"], false); return true;
     case "C": statusFilter(["closed"], false); return true;
     case "r": statusFilter([], true); return true;
     case "a": statusFilter([], false); return true;
-    case "O": S.onlyMatches = !S.onlyMatches; render(); toast(S.onlyMatches ? "Only matches" : "Matches with their parents"); return true;
+    case "&": case "O": S.onlyMatches = !S.onlyMatches; render(); toast(S.onlyMatches ? "Only matches" : "Matches with their parents"); return true;
     case "X": setFolded(false); return true;
     case "Z": setFolded(true); return true;
     case "C-a": case "S-Tab": setFolded(!anyFolded()); return true;
     case "v": S.wrap = !S.wrap; store.set("wrap", S.wrap); render(); return true;
     case "s": void act("sort"); return true;
     case "|": void act("treeopts"); return true;
-    case "C-\\": void act("unmark"); return true;
+    case "C-\\": case "U": void act("unmark"); return true;
     case "n": case "N": {
       const m = treeRows().rows.filter(r => r.i && !r.dim).map(r => r.i!.id);
       if (!S.text.trim() || !m.length) { toast("No search matches"); return true; }
@@ -311,8 +334,8 @@ function treeKey(k: string): boolean {
     }
     case "f": toggleFocus(c.id, "branch"); return true;
     case "x": toggleFocus(c.id, "subtree"); return true;
-    case " ": toggleMark(c.id); return true;
-    case "V": markRange(c.id); return true;
+    case "m": case " ": toggleMark(c.id); return true;
+    case "C- ": case "C-@": case "V": markRange(c.id); return true;
     case "u": if (S.marks.has(c.id)) toggleMark(c.id); return true;
     case "e": void act("edit"); return true;
     case "S": void act("status"); return true;
@@ -371,12 +394,12 @@ function selectCard(id: string): void {
  * height. The epic rail's cells are a column of their own. A fresh page puts
  * the cursor on the first card first, as the tree's page keys do.
  */
-function boardPage(dir: number): void {
-  const cur = boardCursorEl();
+function boardPage(dir: 1 | -1 | "last" | "first"): void {
+  let cur = boardCursorEl();
   if (!cur) {
-    const first = document.querySelector<HTMLElement>("#vBoard [data-card]");
-    if (first) selectCard(first.dataset.card!);
-    return;
+    cur = document.querySelector<HTMLElement>("#vBoard [data-card]");
+    if (!cur) return;
+    if (typeof dir === "number") { selectCard(cur.dataset.card!); return; }
   }
   const col = cur.closest<HTMLElement>("[data-dcol]")?.dataset.dcol || "";
   const column = cur.dataset.epic !== undefined
@@ -385,13 +408,16 @@ function boardPage(dir: number): void {
   const view = $opt("#wboard") || $opt("#bcol");
   // A card's height plus its margin (app.css .card), so the page is a third of the view in cards.
   const by = Math.max(1, Math.floor((view ? view.clientHeight : 0) / 3 / (cur.offsetHeight + 6)));
-  const to = column[Math.max(0, Math.min(column.length - 1, column.indexOf(cur) + dir * by))];
+  const index = dir === "last" ? column.length - 1 : dir === "first" ? 0 : column.indexOf(cur) + dir * by;
+  const to = column[Math.max(0, Math.min(column.length - 1, index))];
   if (to) selectCard((to.dataset.card || to.dataset.epic)!);
 }
 
 function boardKey(k: string): boolean {
   const c = S.cursor ? get(S.cursor) : undefined;
   switch (k) {
+    case "G": case "$": case "End": boardPage("last"); return true;
+    case "Home": boardPage("first"); return true;
     case "C-d": case "C-f": case "PageDown": boardPage(1); return true;
     case "C-u": case "C-b": case "PageUp": boardPage(-1); return true;
     case "o": chipTap("open"); return true;

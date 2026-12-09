@@ -1,4 +1,7 @@
-import { expect, open, reloadAndSettle, row, SAMPLE, test } from "./harness";
+import type { Page, Route } from "@playwright/test";
+import fs from "node:fs";
+import path from "node:path";
+import { expect, open, reloadAndSettle, row, SAMPLE, test, toJSONL, type FixtureIssue, type Project } from "./harness";
 
 test("an outside write shows up without a reload", async ({ page, project }) => {
   await open(page, project);
@@ -73,4 +76,252 @@ test("a reload settles on the selected issue", async ({ page, project }) => {
   await expect(page).toHaveURL(url);
   await expect(page.locator("body")).toHaveAttribute("data-live", "live");
   await expect(page.locator("#boot")).toBeHidden();
+});
+
+function addDestination(project: Project, issues: FixtureIssue[] = [{ id: "dest-1", title: "Destination issue" }]): void {
+  const dir = path.join(project.dir, "destination");
+  fs.mkdirSync(path.join(dir, ".beads"), { recursive: true });
+  fs.writeFileSync(path.join(dir, ".beads", "issues.jsonl"), toJSONL(issues));
+  fs.writeFileSync(path.join(project.dir, "config", "b9s", "config.yaml"), JSON.stringify({
+    recent_projects: [{ name: "destination", path: dir }, { name: path.basename(project.dir), path: fs.realpathSync(project.dir) }],
+  }));
+}
+
+async function pickDestination(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Switch project" }).click();
+  await page.locator('.msheet [data-sa="proj"]').filter({ hasText: "destination" }).click();
+}
+
+test.describe("issue editor", () => {
+  const issues = [
+    { id: "p-1", title: "Source parent", type: "epic" },
+    { id: "p-2", title: "Source child", parent: "p-1" },
+  ];
+  test.use({ fixture: { issues } });
+  const edit = (page: Page) => page.locator('.detail [data-act="edit"]').click();
+
+  async function delayChildEdit(page: Page): Promise<() => Promise<void>> {
+    const url = "**/api/issue?id=p-2";
+    // Keep the detail's cache empty so Edit has to read the issue itself.
+    await page.route(url, route => route.fulfill({ status: 503 }), { times: 1 });
+    await row(page, "p-2").click();
+    await expect(page.locator(".detail [role=alert]")).toBeVisible();
+    let release: (() => Promise<void>) | undefined;
+    await page.route(url, async route => {
+      const response = await route.fetch({ timeout: 5000 });
+      release = () => route.fulfill({ response });
+    }, { times: 1 });
+    await edit(page);
+    await expect.poll(() => !!release).toBe(true);
+    return async () => {
+      const received = page.waitForResponse(url);
+      await release!();
+      await (await received).finished();
+      await page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+    };
+  }
+
+  for (const action of ["navigate", "edit again", "cancel newer edit", "switch project", "live refresh"]) {
+    test(`late read after ${action}`, async ({ page, context, project }) => {
+      addDestination(project, [{ id: "p-2", title: "Destination child" }]);
+      await open(page, project);
+      const release = await delayChildEdit(page);
+      if (action === "switch project") {
+        const picker = await context.newPage();
+        await open(picker, project);
+        await pickDestination(picker);
+        await expect(row(page, "p-2")).toContainText("Destination child");
+      } else if (action === "live refresh") {
+        project.writeIssues([{ ...issues[0], title: "Refreshed parent" }, issues[1]]);
+        await expect(row(page, "p-1")).toContainText("Refreshed parent", { timeout: 10000 });
+      } else if (action === "navigate") {
+        await page.locator('.detail [data-nav="p-1"]').click();
+      } else {
+        await edit(page);
+        await expect(page.locator("#fTitle")).toHaveValue("Source child");
+        await page.locator("#fTitle").fill("Newer draft");
+        if (action === "cancel newer edit") {
+          await page.getByRole("button", { name: "Cancel", exact: true }).click();
+          await expect(page.locator("#fTitle")).toHaveCount(0);
+        }
+      }
+      await release();
+      if (action === "edit again") await expect(page.locator("#fTitle")).toHaveValue("Newer draft");
+      else if (action === "live refresh") await expect(page.locator("#fTitle")).toHaveValue("Source child");
+      else await expect(page.locator("#fTitle")).toHaveCount(0);
+    });
+  }
+
+  test("a tab awaiting the project event cannot edit the other project's issue", async ({ page, context, project }) => {
+    addDestination(project, [{ id: "p-2", title: "Destination child" }]);
+    await page.route("**/api/events", route => route.abort());
+    await page.goto(project.url);
+    await expect(row(page, "p-2")).toContainText("Source child");
+    const picker = await context.newPage();
+    await open(picker, project);
+    await pickDestination(picker);
+    await expect(row(picker, "p-2")).toContainText("Destination child");
+    await row(page, "p-2").click();
+    await edit(page);
+    await expect(page.locator("#toast .m")).toContainText(/project/i);
+    await expect(page.locator("#fTitle")).toHaveCount(0);
+  });
+
+  for (const delayedSave of [false, true]) {
+    test(`project switch ${delayedSave ? "while Save is in flight" : "with an open draft"}`, async ({ page, context, project }) => {
+      addDestination(project, [{ id: "p-2", title: "Destination child" }]);
+      await open(page, project);
+      const source = (await (await page.request.get(project.url + "api/snapshot")).json()).project.name;
+      await row(page, "p-2").click();
+      await edit(page);
+      await page.locator("#fTitle").fill("Source draft");
+      const picker = await context.newPage();
+      await open(picker, project);
+      const save = page.getByRole("button", { name: "Save", exact: true });
+      let held: Route | undefined;
+      if (delayedSave) {
+        await page.route("**/api/write", route => { held = route; }, { times: 1 });
+        await save.click();
+        await expect.poll(() => !!held).toBe(true);
+      }
+      await pickDestination(picker);
+      await expect(row(page, "p-2")).toContainText("Destination child");
+      if (held) {
+        const response = page.waitForResponse("**/api/write");
+        await held.continue();
+        expect((await response).ok()).toBe(false);
+      } else {
+        await page.locator("#fTitle").press("Control+s");
+      }
+      await expect(save).toBeDisabled();
+      await expect(page.locator(".msheet")).toContainText(source);
+      await expect(page.locator(".msheet")).toContainText("p-2");
+      await expect(page.locator("#fTitle")).toHaveValue("Source draft");
+      const destination = path.join(project.dir, "destination", ".beads");
+      expect(JSON.parse(fs.readFileSync(path.join(destination, "issues.jsonl"), "utf8")).title).toBe("Destination child");
+      expect(fs.existsSync(path.join(destination, "bd-calls.log"))).toBe(false);
+      expect(project.calls()).toEqual([]);
+      await picker.getByRole("button", { name: "Switch project" }).click();
+      await picker.locator('.msheet [data-sa="proj"]').filter({ hasText: source }).click();
+      await expect(save).toBeEnabled();
+      await save.click();
+      await expect.poll(() => project.issues()[1].title).toBe("Source draft");
+      expect(project.calls()).toContainEqual(["update", "p-2", "--title=Source draft"]);
+      expect(fs.existsSync(path.join(destination, "bd-calls.log"))).toBe(false);
+    });
+  }
+
+  test("live refresh preserves a draft and saves to its original issue", async ({ page, project }) => {
+    const errors: string[] = [];
+    page.on("pageerror", e => errors.push(e.message));
+    page.on("console", msg => { if (msg.type() === "error") errors.push(msg.text()); });
+    await open(page, project);
+    await row(page, "p-2").click();
+    await edit(page);
+    await page.locator("#fTitle").fill("Revised child");
+    project.writeIssues([{ ...issues[0], title: "Refreshed parent" }, issues[1]]);
+    await expect(row(page, "p-1")).toContainText("Refreshed parent", { timeout: 10000 });
+    await expect(page.locator("#fTitle")).toHaveValue("Revised child");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect.poll(() => project.issues()[1].title).toBe("Revised child");
+    expect(project.calls()).toContainEqual(["update", "p-2", "--title=Revised child"]);
+    expect(errors).toEqual([]);
+  });
+});
+
+async function holdReloadSnapshot(page: Page): Promise<() => Promise<void>> {
+  let release: (() => Promise<void>) | undefined;
+  await page.route("**/api/snapshot", async route => {
+    const response = await route.fetch({ timeout: 5000 });
+    expect((await response.json()).issues).toContainEqual(expect.objectContaining({ id: "t-1" }));
+    release = () => route.fulfill({ response });
+  }, { times: 1 });
+  await page.keyboard.press("F5");
+  await expect.poll(() => !!release).toBe(true);
+  return release!;
+}
+
+for (const otherTab of [false, true]) {
+  test(`a late snapshot cannot undo a project switch in ${otherTab ? "another tab" : "the picker"}`, async ({ page, context, project }) => {
+    addDestination(project);
+    if (otherTab) {
+      await open(page, project);
+    } else {
+      // The picker must work even when its project event cannot arrive.
+      await page.route("**/api/events", route => route.abort());
+      await page.goto(project.url);
+      await expect(row(page, "t-1")).toBeVisible();
+    }
+    const picker = otherTab ? await context.newPage() : page;
+    if (otherTab) await open(picker, project);
+    const release = await holdReloadSnapshot(page);
+    try {
+      await pickDestination(picker);
+      await expect(row(page, "dest-1")).toBeVisible();
+    } finally {
+      await release();
+    }
+    // The original manual reload has consumed the delayed response.
+    await expect(page.locator("#ptr")).not.toHaveClass(/ready/);
+    await expect(page.getByRole("button", { name: "Switch project" })).toContainText("destination");
+    await expect(row(page, "dest-1")).toBeVisible();
+    await expect(row(page, "t-1")).toHaveCount(0);
+  });
+}
+
+test("a failed detail read expires when a newer snapshot arrives", async ({ page, project }) => {
+  await open(page, project);
+  await page.route("**/api/issue?id=t-1", route => route.fulfill({ status: 503 }), { times: 1 });
+  await row(page, "t-1").click();
+  const panel = page.getByRole("dialog");
+  await expect(panel.getByRole("alert")).toBeVisible();
+  project.writeIssues(SAMPLE.map(i => i.id === "t-1" ? { ...i, description: "Revised description." } : i));
+  await expect(panel.getByText("Revised description.")).toBeVisible({ timeout: 10000 });
+  await expect(panel.getByRole("alert")).toHaveCount(0);
+});
+
+test("a failed detail read belongs to its project when issue IDs and versions match", async ({ page, project }) => {
+  addDestination(project, [{ id: "t-1", title: "Destination issue", description: "Destination description." }]);
+  // Keep the version equal so the project key alone distinguishes the two reads.
+  await page.route("**/api/snapshot", async route => {
+    const snapshot = await (await route.fetch({ timeout: 5000 })).json();
+    await route.fulfill({ json: { ...snapshot, version: 1 } });
+  });
+  await open(page, project);
+  await page.route("**/api/issue?id=t-1", route => route.fulfill({ status: 503 }), { times: 1 });
+  await row(page, "t-1").click();
+  const panel = page.getByRole("dialog");
+  await expect(panel.getByRole("alert")).toBeVisible();
+  await panel.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(panel).toHaveCount(0);
+  await pickDestination(page);
+  await expect(row(page, "t-1")).toContainText("Destination issue");
+  await row(page, "t-1").click();
+  await expect(panel.getByText("Destination description.")).toBeVisible();
+  await expect(panel.getByRole("alert")).toHaveCount(0);
+});
+
+test("the picker reports a failed destination snapshot and can retry", async ({ page, project }) => {
+  addDestination(project);
+  await open(page, project);
+  await page.route("**/api/snapshot", route => route.fulfill({ status: 503, json: { error: "Snapshot unavailable" } }));
+  await pickDestination(page);
+  await expect(page.locator("#toast .m")).toContainText("Snapshot unavailable");
+  await page.unroute("**/api/snapshot");
+  await pickDestination(page);
+  await expect(page.locator("#toast .m")).toHaveText("Project destination");
+  await expect(row(page, "dest-1")).toBeVisible();
+});
+
+test("ordinary overlapping reloads share one snapshot", async ({ page, project }) => {
+  await open(page, project);
+  let snapshots = 0;
+  page.on("request", r => { if (r.url().endsWith("/api/snapshot")) snapshots++; });
+  const release = await holdReloadSnapshot(page);
+  const reloaded = page.waitForResponse("**/api/reload");
+  await page.keyboard.press("F5");
+  await (await reloaded).finished();
+  await release();
+  await expect(page.locator("#toast .m")).toContainText("Reloaded");
+  expect(snapshots).toBe(1);
 });

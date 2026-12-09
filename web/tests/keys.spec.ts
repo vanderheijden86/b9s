@@ -4,12 +4,113 @@
 
 import { expect, open, row, SAMPLE, test } from "./harness";
 import type { Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
 
 const sel = (page: Page) => page.locator("#treeRows .row.sel");
 const sheet = (page: Page) => page.locator("#sheetHost .msheet");
 const toast = (page: Page) => page.locator("#toast");
 const chip = (page: Page, k: string) => page.locator(`#chips [data-chip="${k}"]`);
 const statusOf = (p: { issues(): Record<string, unknown>[] }, id: string) => p.issues().find(i => i.id === id)?.status;
+
+// These actions belong to the terminal or its host. Keep each exception tied
+// to its key so a new key in either Go inventory gets exercised by default.
+const exceptions = new Map<string, string>([
+  ["ctrl+c", "Quit the terminal process. The browser uses Copy."],
+  ["ctrl+w", "Resize terminal columns. The browser closes the tab."],
+  ["<", "Narrow the terminal split by one step."], [">", "Widen the terminal split by one step."],
+  [":", "Open the terminal command interpreter for configured commands and plugins."],
+  ["B", "Cycle the bookmarks stored in the terminal's per-project tree state."],
+  ["alt+b", "Bookmark the row in the terminal's per-project tree state."],
+  ["alt+up", "Recall the previous query in the terminal query bar. The web leaves Alt chords to the browser and lists recent queries in Search."],
+  ["alt+down", "Recall the next query in the terminal query bar. The web leaves Alt chords to the browser and lists recent queries in Search."],
+  ["I", "Pick attachment paths from the terminal host's filesystem."],
+  ["R", "Open a downloaded attachment in a program on the terminal host."],
+  ["w", "Filter repositories in terminal workspace mode."],
+  ["W", "Reserved by the terminal collision inventory for workspace search."],
+  ["Y", "Answer a terminal y/N prompt. Web confirmations use focused dialog buttons."],
+  ["ctrl+p", "Preview another issue in the terminal's quick view. The web detail shows the issue, and the browser uses Print."],
+]);
+
+const hotkeys = readFileSync(new URL("../../pkg/ui/hotkeys.go", import.meta.url), "utf8");
+function inventory(name: string): string[] {
+  const body = hotkeys.match(new RegExp(`^var ${name} = \\[\\]string\\{([\\s\\S]*?)^\\}`, "m"))?.[1];
+  if (!body?.trim()) throw new Error(`Cannot read ${name} in pkg/ui/hotkeys.go`);
+  // Fail on unfamiliar syntax instead of silently omitting a binding.
+  const literals = body.replace(/"(?:\\.|[^"\\])*"|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, token => token.startsWith("/") ? " " : token);
+  return JSON.parse("[" + literals.trim().replace(/,$/, "") + "]");
+}
+
+const domKeys: Record<string, string> = {
+  esc: "Escape", enter: "Enter", tab: "Tab", "shift+tab": "Tab", backspace: "Backspace", space: " ",
+  up: "ArrowUp", down: "ArrowDown", left: "ArrowLeft", right: "ArrowRight",
+  pgup: "PageUp", pgdown: "PageDown", home: "Home", end: "End", delete: "Delete", "ctrl+@": " ",
+};
+
+for (const name of ["reservedKeys", "builtinKeys"]) {
+  test(`browser handles the TUI ${name}`, async ({ page, project }) => {
+    await page.addInitScript(() => localStorage.clear());
+    // Each key gets a fresh page, and leaving a page cuts short what the key or its setup
+    // started there: a write and the snapshot refresh after it, whose cancelled fetch WebKit
+    // reports as a page error, and the history.back() that closing a detail sends, which can
+    // abort the next page.goto or land after it. The page counts both, and the loop leaves it
+    // only once neither is pending. A fetch counts for 50 ms after it settles, which covers
+    // the refresh it starts.
+    await page.addInitScript(() => {
+      const w = window as unknown as { b9sFetches: number; b9sBack: boolean };
+      w.b9sFetches = 0;
+      w.b9sBack = false;
+      const send = window.fetch.bind(window);
+      window.fetch = (...args: Parameters<typeof fetch>) => {
+        w.b9sFetches++;
+        const settle = () => { setTimeout(() => { w.b9sFetches--; }, 50); };
+        const reply = send(...args);
+        reply.then(settle, settle);
+        return reply;
+      };
+      const back = history.back.bind(history);
+      history.back = () => { w.b9sBack = true; back(); };
+      addEventListener("popstate", () => { w.b9sBack = false; });
+    });
+    await page.route("**/api/memory-graph", async route => {
+      const { version } = await (await page.request.get(project.url + "api/snapshot")).json();
+      await route.fulfill({ json: { version, available: true, edges: [],
+        nodes: [{ id: "m-1", kind: "memory", title: "Record", type: "memory", body: "Line\n".repeat(200) }],
+      } });
+    });
+    for (const key of inventory(name)) {
+      // Changing only the hash can reuse the previous view and its open sheet.
+      await open(page, { ...project, url: project.url + "?key=" + encodeURIComponent(key) });
+      if (["left", "right", "i", "z", "y", "$", "E"].includes(key)) await page.keyboard.press("b");
+      if (key === "z" || key === "$") {
+        await page.locator('#wboard [data-card="t-3"]').click();
+        await page.keyboard.press("Escape");
+      }
+      if (["esc", "\\"].includes(key)) await page.keyboard.press("d");
+      if (key === "[" || key === "]") await page.keyboard.press("L");
+      if (key === "q" || key === "J") {
+        await page.keyboard.press("M");
+        await page.locator('[data-node="m-1"] .memoryBead').click();
+      }
+      if (key === "ctrl+s") {
+        await page.keyboard.press("e");
+        await page.locator("#fTitle").focus();
+      }
+      const event = {
+        key: domKeys[key] ?? (/^f\d+$/.test(key) ? key.toUpperCase() : key.replace(/^ctrl\+/, "")),
+        ctrlKey: key.startsWith("ctrl+"), shiftKey: key === "shift+tab" || /^[A-Z~!@#$%^&*()_+{}|:"<>?]$/.test(key),
+      };
+      const handled = await page.evaluate(init =>
+        !document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { ...init, bubbles: true, cancelable: true })), event);
+      const exception = exceptions.get(key);
+      const why = exception ? "review the listed exception: " + exception : "implement its browser binding or document a terminal exception";
+      expect.soft(handled, `pkg/ui/hotkeys.go ${name}: ${key}: ${why}`).toBe(!exception);
+      await page.waitForFunction(() => {
+        const w = window as unknown as { b9sFetches: number; b9sBack: boolean };
+        return w.b9sFetches === 0 && !w.b9sBack;
+      }, undefined, { timeout: 10000 });
+    }
+  });
+}
 
 async function cursorTo(page: Page, id: string): Promise<void> {
   await page.keyboard.press("Home");
@@ -21,6 +122,58 @@ async function cursorTo(page: Page, id: string): Promise<void> {
 }
 
 test.describe("tree filters", () => {
+  test("F1-F4 replace type terms, keep other terms, and toggle the active type", async ({ page, project }) => {
+    await open(page, project);
+    await page.keyboard.press("/");
+    await page.locator("#sIn").fill("status:open !type:bug TYPE:chore");
+    await page.locator("#sIn").press("Enter");
+    const query = page.locator("#chips .chip.q");
+    for (const [key, type] of [["F1", "epic"], ["F2", "feature"], ["F3", "task"], ["F4", "bug"]]) {
+      await page.keyboard.press(key);
+      await expect(query).toHaveText("⌕ status:open type:" + type);
+      if (type === "task") {
+        // A type: term shows a flat list with no parent context (bd-2z6r), so the epic above the tasks is gone.
+        await expect(row(page, "t-2")).toBeVisible();
+        await expect(row(page, "t-epic")).toHaveCount(0);
+        await expect(row(page, "t-5")).toHaveCount(0);
+      }
+    }
+    await page.keyboard.press("F4");
+    await expect(query).toHaveText("⌕ status:open");
+    await page.keyboard.press("Escape");
+    await expect(query).toHaveCount(0);
+  });
+
+  test("& toggles the ancestors of search matches", async ({ page, project }) => {
+    await open(page, project);
+    await page.keyboard.press("/");
+    await page.locator("#sIn").fill("title:tree");
+    await page.locator("#sIn").press("Enter");
+    await expect(row(page, "t-3")).toHaveCount(0);
+    await page.keyboard.press("&");
+    await expect(row(page, "t-epic")).toHaveCount(0);
+    await expect(row(page, "t-2")).toBeVisible();
+    await page.keyboard.press("&");
+    await expect(row(page, "t-epic")).toBeVisible();
+  });
+
+  test.describe("with ten labels", () => {
+    const labels = Array.from({ length: 10 }, (_, n) => "label" + n);
+    test.use({ fixture: { issues: [{ ...SAMPLE[0], labels }] } });
+
+    test("brackets shift the nine numbered labels", async ({ page, project }) => {
+      await open(page, project);
+      await page.keyboard.press("L");
+      await expect(toast(page)).toContainText("9 label8");
+      await page.keyboard.press("]");
+      await expect(toast(page)).toContainText("9 label9");
+      await page.keyboard.press("9");
+      await expect(page.locator("#chips .chip.q")).toHaveText("⌕ label:label9");
+      await page.keyboard.press("[");
+      await expect(toast(page)).toContainText("1 label0");
+    });
+  });
+
   test("o, C, r and a show open, closed, ready or all issues", async ({ page, project }) => {
     await open(page, project);
     await expect(row(page, "t-4")).toHaveCount(0);
@@ -133,6 +286,8 @@ test.describe("tree cursor", () => {
     await expect(sel(page)).toHaveAttribute("data-id", last!);
     await page.keyboard.press("Home");
     await expect(sel(page)).toHaveAttribute("data-id", first!);
+    await page.keyboard.press("G");
+    await expect(sel(page)).toHaveAttribute("data-id", last!);
   });
 
   test("h and l collapse and expand, then go to the parent or the child", async ({ page, project }) => {
@@ -240,7 +395,7 @@ test.describe("tree sheets and toggles", () => {
     await expect(page.locator('#hd [data-act="follow"]')).toHaveAttribute("aria-pressed", "true");
   });
 
-  test("Space marks, V marks a range, u unmarks, Ctrl-\\ clears", async ({ page, project }) => {
+  test("Space marks, V marks a range, u unmarks, Ctrl-\\ and U clear", async ({ page, project }) => {
     await open(page, project);
     await cursorTo(page, "t-epic");
     await page.keyboard.press(" ");
@@ -252,6 +407,12 @@ test.describe("tree sheets and toggles", () => {
     await page.keyboard.press("u");
     await expect(page.locator("#treeRows .row.marked")).toHaveCount(2);
     await page.keyboard.press("Control+\\");
+    await expect(page.locator("#treeRows .row.marked")).toHaveCount(0);
+    await page.keyboard.press("m");
+    await page.keyboard.press("k");
+    await page.keyboard.press("Control+Space");
+    await expect(page.locator("#treeRows .row.marked")).toHaveCount(2);
+    await page.keyboard.press("Shift+U");
     await expect(page.locator("#treeRows .row.marked")).toHaveCount(0);
   });
 
@@ -270,6 +431,16 @@ test.describe("tree sheets and toggles", () => {
     await page.keyboard.press("Escape");
     await page.keyboard.press("Control+n");
     await expect(sheet(page)).toHaveAttribute("aria-label", "New issue");
+  });
+
+  test("Ctrl-S saves edits from a text field", async ({ page, project }) => {
+    await open(page, project);
+    await cursorTo(page, "t-2");
+    await page.keyboard.press("e");
+    await page.locator("#fTitle").fill("Updated with the keyboard");
+    await page.locator("#fTitle").press("Control+s");
+    await expect(sheet(page)).toHaveCount(0);
+    await expect(row(page, "t-2")).toContainText("Updated with the keyboard");
   });
 
   test("Cmd-Backspace asks to delete, as a Mac has no Delete key", async ({ page, project }) => {
@@ -621,6 +792,10 @@ test.describe("page keys", () => {
         await page.keyboard.press(up);
         await expect(first).toHaveClass(/sel/);
       }
+      await page.keyboard.press("$");
+      await expect(column.last()).toHaveClass(/sel/);
+      await page.keyboard.press("Home");
+      await expect(first).toHaveClass(/sel/);
     });
   });
 

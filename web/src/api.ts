@@ -56,7 +56,11 @@ export async function session(): Promise<Session> {
 }
 
 export const snapshot = (signal?: AbortSignal) => get<Snapshot>("api/snapshot", signal);
-export const issue = (id: string) => get<Issue>("api/issue?id=" + encodeURIComponent(id));
+export async function issue(id: string, projectKey: string): Promise<Issue> {
+  const result = await get<Issue>("api/issue?id=" + encodeURIComponent(id));
+  if (result.project_key !== projectKey) throw new Error("The active project changed. Reload to see its issues.");
+  return result;
+}
 export const query = (q: string) => get<QueryResult>("api/query?q=" + encodeURIComponent(q));
 export const health = () => get<Health>("api/health");
 export const memoryGraph = () => get<MemoryGraphResponse>("api/memory-graph");

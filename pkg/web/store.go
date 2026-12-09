@@ -203,15 +203,18 @@ func (s *Store) Info() ProjectInfo {
 	return s.info
 }
 
-// CheckoutDir is where bd runs for the project on screen, or "" when it is
-// read-only.
-func (s *Store) CheckoutDir() string {
+// Compare the draft's origin and capture the writer's directory under the
+// same lock. A later project switch cannot redirect this write.
+func (s *Store) checkoutDir(projectKey string) (string, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	if s.info.ReadOnly {
-		return ""
+	if projectKey != "" && projectKey != s.info.Key {
+		return "", errors.New("the active project changed before the issue could be saved")
 	}
-	return s.target.Dir
+	if s.info.ReadOnly {
+		return "", nil
+	}
+	return s.target.Dir, nil
 }
 
 // Target is what the project on screen was opened from.
@@ -418,6 +421,7 @@ func (s *Store) Issue(id string) (Issue, bool) {
 		if s.issues[i].ID == id {
 			s.requestMemoryLocked()
 			issue := convertIssue(&s.issues[i], statusByID(s.issues))
+			issue.ProjectKey = s.info.Key
 			issue.MemoryAvailable = s.memoryGraph.Available
 			issue.MemoryLoading = !s.memoryGraph.Available && s.memory.reading
 			issue.MemoryLinks = []IssueMemoryLink{}

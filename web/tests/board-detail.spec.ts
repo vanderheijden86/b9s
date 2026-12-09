@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, open, test } from "./harness";
+import { expect, open, row, test } from "./harness";
 
 test.beforeEach(async ({ page }) => {
   page.on("pageerror", error => { throw error; });
@@ -157,6 +157,40 @@ test.describe("title-focused board rows", () => {
     });
   });
 });
+
+for (const [title, followParent, expected] of [
+  ["a detail swipe opens the next sibling", false, "d-blocker"],
+  ["a relation opened during a sibling swipe keeps the detail and cursor", true, "d-epic"],
+] as const) {
+  test(title, async ({ page, project }) => {
+    await open(page, project);
+    await row(page, "d-feature").click();
+    const detail = page.locator(".detail");
+    await expect(detail).toHaveAttribute("data-id", "d-feature");
+    // Beside the list the pane enters from the right and stays a pane's width
+    // past the edge for two frames. A swipe measured then starts in the edge
+    // zone where gestures.ts ignores swipes, and the detail stays where it is.
+    await expect(detail).not.toHaveClass(/\benter\b/);
+    await detail.locator('button[data-nav="d-epic"]').evaluate(async (parent, followParent) => {
+      const body = parent.closest("#dbody")!;
+      const r = body.getBoundingClientRect();
+      const start = r.right - 32;
+      const end = start - document.getElementById("app")!.clientWidth / 3;
+      const pointer = (type: string, x: number) => body.dispatchEvent(new PointerEvent(type, {
+        pointerType: "touch", pointerId: 1, isPrimary: true, clientX: x, clientY: r.top + 20, bubbles: true,
+      }));
+      pointer("pointerdown", start);
+      pointer("pointermove", end);
+      pointer("pointerup", end);
+      // The tap and release share a browser task. Check the selection only
+      // after the swipe's 170 ms callback has had its turn.
+      if (followParent) (parent as HTMLButtonElement).click();
+      await new Promise(resolve => setTimeout(resolve, 220));
+    }, followParent);
+    await expect(detail).toHaveAttribute("data-id", expected);
+    await expect(page.locator("#treeRows .row.sel")).toHaveAttribute("data-id", expected);
+  });
+}
 
 test("search, sheets, projects and Memory use the calm look in this size class", async ({ page, project }) => {
   await page.route("**/api/memory-graph", route => route.fulfill({ json: memoryGraph }));

@@ -4,6 +4,7 @@
 export type WriteOp = "status" | "close" | "delete" | "update" | "create" | "comment" | "defer";
 
 export interface Issue {
+  project_key?: string;
   memory_available: boolean;
   memory_loading: boolean;
   memory_links: IssueMemoryLink[];
@@ -115,6 +116,7 @@ export interface WriteRequest {
   text?: string;
   fields?: Record<string, string>;
   key?: string;
+  project_key?: string;
 }
 
 export interface WriteResult {

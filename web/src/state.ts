@@ -3,11 +3,43 @@
 
 import { D, ancestors, descendants, eff, get, isReady, kids, pool, projectOf, type Item } from "./data";
 import { split, store } from "./util";
+import type { Issue } from "./api.gen";
 
 export type View = "tree" | "board" | "search" | "more" | "graph" | "memory";
 export type SortKey = "priority" | "updated" | "created" | "id" | "status";
 
-export interface Sheet { kind: string; id?: string; ids?: string[]; parent?: string | null; [k: string]: unknown }
+export interface Sheet {
+  kind: string;
+  id?: string;
+  ids?: string[];
+  parent?: string | null;
+  full?: Issue;
+  projectName?: string;
+  saving?: boolean;
+  [k: string]: unknown;
+}
+
+const selectedDetail = () => S.detail?.stack[S.detail.stack.length - 1];
+
+function editSelection(id: string) {
+  return { id, project: D.project.key, view: S.view, cursor: S.cursor, detail: selectedDetail() };
+}
+
+let pendingEdit: ReturnType<typeof editSelection> | null = null;
+
+export function beginEditRead(id: string) {
+  pendingEdit = editSelection(id);
+  return pendingEdit;
+}
+export function cancelEditRead(): void { pendingEdit = null; }
+
+/** Once navigation leaves the request's selection, coming back cannot revive it. */
+export function currentEditRead() {
+  const r = pendingEdit;
+  if (r && (r.project !== D.project.key || r.view !== S.view || r.cursor !== S.cursor ||
+      r.detail !== selectedDetail() || !get(r.id))) cancelEditRead();
+  return pendingEdit;
+}
 
 /** DEFAULT_CHIPS is the status filter of a first visit: open, in progress and blocked, so closed and deferred work stays out of the way. */
 export const DEFAULT_CHIPS = ["open", "in_progress", "blocked"];
@@ -61,6 +93,17 @@ export const S = {
 
 export function chipRowVisible(): boolean {
   return S.chips;
+}
+
+export function pinnedQueries(): string[] {
+  const saved = store.get<unknown>("pinnedQueries", []);
+  return Array.isArray(saved) ? saved.filter((text): text is string => typeof text === "string" && !!text.trim()) : [];
+}
+
+export function setQueryPinned(text: string, pinned: boolean): void {
+  const queries = pinnedQueries();
+  if (!text.trim() || queries.includes(text) === pinned) return;
+  store.set("pinnedQueries", pinned ? [text, ...queries] : queries.filter(q => q !== text));
 }
 
 export function saveBoardFolded(): void { store.set("boardFolded", [...S.board.folded]); }

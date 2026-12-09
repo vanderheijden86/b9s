@@ -243,6 +243,8 @@ function draw(host: HTMLElement): void {
   const { width, height } = canvasSize(host);
   arrange(width, height);
   const edges = graph.edges.filter(e => filter === "all" || e.kind === filter);
+  // Filtering and arranging replace the toolbar while a keyboard user is still choosing options.
+  const focusedSelect = host.querySelector<HTMLSelectElement>("#memoryType:focus, #memoryLayout:focus");
   host.innerHTML = `<div class="memoryTools"><b>Memory</b><label>Link Type <select id="memoryType"><option value="all">All Types</option>${kinds.map(k => `<option value="${k}" ${filter === k ? "selected" : ""}>${label(k)}</option>`).join("")}</select></label><button id="memoryFit">Fit</button></div>
     <div class="memoryLegend">${kinds.map(k => `<span style="color:${color(k)}" title="UML ${uml(k).name}"><svg width="40" height="10" aria-hidden="true"><line x1="1" y1="5" x2="34" y2="5" stroke="currentColor" stroke-width="1.5" ${uml(k).dash ? 'stroke-dasharray="5 3"' : ""} ${headMarker(k) ? `marker-end="${headMarker(k)}"` : ""}/></svg> ${label(k)} <small>${uml(k).name}</small></span>`).join("")}</div>
     <div class="memoryCanvas">${graph.nodes.length ? `<svg role="group" aria-label="Memory relationship graph" viewBox="0 0 ${width} ${height}"><defs>${kinds.filter(k => uml(k).head).map(k => `<marker id="memory-head-${uml(k).head}-${k}" viewBox="-1 -6 13 12" refX="10" markerWidth="5" markerHeight="5" markerUnits="strokeWidth" orient="auto">${uml(k).head === "hollow" ? `<path d="M0,-5L10,0L0,5Z" style="fill:var(--bg);stroke:${color(k)}" stroke-width="1.3" stroke-linejoin="round"/>` : `<path d="M0,-5L10,0L0,5" style="fill:none;stroke:${color(k)}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>`}</marker>`).join("")}</defs><g class="memoryViewport">
@@ -439,6 +441,7 @@ function draw(host: HTMLElement): void {
     host.querySelectorAll<SVGElement>("[data-node]").forEach(el => el.setAttribute("aria-pressed", String(el.dataset.node === selected)));
   };
   renderMemoryDetail(); highlightSelection();
+  if (focusedSelect) document.getElementById(focusedSelect.id)?.focus({ preventScroll: true });
 }
 
 let highlightSelection = () => {};
@@ -507,6 +510,13 @@ export function memoryKey(k: string): boolean {
   if (!(selected || openEdge)) return false;
   if (/^[1-9]$/.test(k)) { follow(+k); return true; }
   switch (k) {
+    case "J": case "K": {
+      const body = document.querySelector<HTMLElement>("#memoryDetail .dbody");
+      if (!body) return false;
+      const line = parseFloat(getComputedStyle(body).lineHeight) || 20;
+      body.scrollBy({ top: k === "J" ? line : -line });
+      return true;
+    }
     case "\\": size = size === "full" ? "half" : "full"; renderMemoryDetail(); return true;
     case "Escape": closeMemoryDetail(); return true;
     case "n": case "p": {

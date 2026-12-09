@@ -5,7 +5,7 @@
 import * as api from "./api";
 import type { Issue } from "./api.gen";
 import { D, ancestors, blocksOf, descendants, eff, get, isReady, kids, laneOf, openBlockers, pool, progress, projectOf, shortId, type Item } from "./data";
-import { DEFAULT_CHIPS, PC, S, SORTS, chipRowVisible, laneHeight, listLayout, matches, nextLaneHeight, queryString, stOf, textMatches, treeRows, tyOf, typeTerms, type LaneHeight, type TreeRow } from "./state";
+import { DEFAULT_CHIPS, PC, S, SORTS, chipRowVisible, currentEditRead, laneHeight, listLayout, matches, nextLaneHeight, pinnedQueries, queryString, stOf, textMatches, treeRows, tyOf, typeTerms, type LaneHeight, type TreeRow } from "./state";
 import { syncHistory } from "./nav";
 import { renderMermaidBlocks } from "./mermaid";
 import { renderMemory, renderMemoryDetail } from "./memory";
@@ -70,20 +70,27 @@ export function rowHTML(r: TreeRow, flat = false): string {
 
 /* ================= shell ================= */
 
-export function render(): void {
+export function render(selectedTreeRow?: HTMLElement | null): void {
   if (!D.loaded) return;
-  // Both reads come while the layout is still clean, so the reads inside the views below force none,
-  // and the detail's place comes first: once the size class moves, the layout no longer holds it (textPlace).
+  currentEditRead();
+  // Capture positions before the shell changes size or hides the current view.
   const oldClass = currentSizeClass();
   const currentPlace = detailPlace();
+  if (!$("#vBoard").hidden) lastBoardScroll = readWideBoardScroll();
   const nextClass = sizeClass();
   const was = oldClass && oldClass !== nextClass && cachedDetailPlace && (!currentPlace || cachedDetailPlace.id === currentPlace.id)
     ? cachedDetailPlace
     : currentPlace;
   renderHeader(); renderChips(); renderBar(); renderStale();
   (["tree", "board", "search", "more", "graph", "memory"] as const).forEach(v => { $("#v" + v[0].toUpperCase() + v.slice(1)).hidden = S.view !== v; });
-  if (S.view === "tree") renderTree();
-  if (S.view === "board") renderBoard();
+  if (S.view === "tree") {
+    if (selectedTreeRow) {
+      $opt("#treeRows .row.sel")?.classList.remove("sel");
+      selectedTreeRow.classList.add("sel");
+    } else renderTree();
+    treeList().style.paddingBottom = S.detail ? detailHeightPx() + "px" : "";
+  }
+  if (S.view === "board") renderBoard(lastBoardScroll);
   if (S.view === "search") renderSearch();
   if (S.view === "more") renderMore();
   if (S.view === "graph") renderGraph();
@@ -195,6 +202,7 @@ export function renderStale(): void {
 }
 
 export const treeList = () => $("#treeList");
+export const visibleTreeRow = (id: string) => $opt(`#vTree:not([hidden]) #treeRows .row[data-id="${CSS.escape(id)}"]`);
 
 function renderTree(): void {
   const fb = $("#fbar");
@@ -205,7 +213,6 @@ function renderTree(): void {
   el.className = S.wrap ? "wrap" : "";
   el.innerHTML = rows.length ? rows.map(r => rowHTML(r, listLayout())).join("")
     : `<div class="empty">No issues match <b>${esc(queryString())}</b>.<br><br><button data-act="allq">Show all statuses</button></div>`;
-  treeList().style.paddingBottom = S.detail ? detailHeightPx() + "px" : "";
 }
 
 /* ================= board ================= */
@@ -500,11 +507,29 @@ export function revealBoardCursor(): void {
   document.querySelector(`#vBoard [data-card="${id}"], #vBoard [data-epic="${id}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 
+interface WideBoardScroll { top: number; left: number; cellTops: Map<string, number> }
+
+// Showing the old grid to read its offsets would lay it out just before replacement.
+// Its offsets could also be clamped if the viewport changed while the board was hidden.
+let lastBoardScroll: WideBoardScroll | null = null;
+
+function readWideBoardScroll(): WideBoardScroll | null {
+  const grid = document.getElementById("wboard");
+  if (!grid) return null;
+  const cellTops = new Map<string, number>();
+  for (const box of grid.querySelectorAll<HTMLElement>(".wbox")) {
+    // Even a clipped cell keeps its place after the cursor leaves it.
+    const top = box.scrollTop;
+    if (top) cellTops.set(box.dataset.box!, top);
+  }
+  return { top: grid.scrollTop, left: grid.scrollLeft, cellTops };
+}
+
 /**
  * renderWideBoard lays every column out side by side in one grid, so an
  * epic lane is a row across all of them and the columns scroll together.
  */
-function renderWideBoard(v: HTMLElement): void {
+function renderWideBoard(v: HTMLElement, scroll: WideBoardScroll | null): void {
   const cols = boardCols().filter(([k]) => !S.board.hideEmpty || boardItems(k).length > 0);
   const per = new Map(cols.map(([k]) => [k, boardItems(k)]));
   const lanes = S.board.lanes !== "off" && S.board.group !== "type";
@@ -537,20 +562,17 @@ function renderWideBoard(v: HTMLElement): void {
   const tools = optsTab()
     + (S.board.folded.size ? `<button class="tab unf" data-act="unfoldall">Z unfold</button>` : "")
     + `<span class="whint">drag cards between columns · h j k l move · z folds · Tab ${rail ? "steps a lane's height" : "folds a lane"} · v ${S.board.lanes === "rail" ? "epic rows" : "epic rail"}</span>`;
-  const old = document.getElementById("wboard");
-  const top = old ? old.scrollTop : 0, left = old ? old.scrollLeft : 0;
-  // A cell keeps its place through a redraw, as the board does: a cursor move, a live update and a drop all redraw it.
-  // A box that clips its cards still takes a scrollTop, so a cell the cursor has left shows the cards it was scrolled to.
-  const cellTops = new Map<string, number>();
-  old?.querySelectorAll<HTMLElement>(".wbox").forEach(b => { if (b.scrollTop) cellTops.set(b.dataset.box!, b.scrollTop); });
   v.innerHTML = `<div class="tabs" id="tabs">${tools}</div><div class="bbody" id="bbody"><div class="wboard" id="wboard" style="grid-template-columns:${tmpl}">${rail ? `<div class="whead epich"><span>EPIC</span><b>${new Set(cols.flatMap(([k]) => per.get(k)!).map(i => laneOf(i) || "none")).size}</b></div>` : ""}${head}${rows}</div></div>`;
   const nb = document.getElementById("wboard")!;
-  nb.scrollTop = top; nb.scrollLeft = left;
+  if (scroll && (scroll.top || scroll.left)) nb.scrollTo(scroll.left, scroll.top);
   const boxes = nb.querySelectorAll<HTMLElement>(".wbox");
-  boxes.forEach(b => { const t = cellTops.get(b.dataset.box!); if (t) b.scrollTop = t; });
   if (boxes.length) {
     cellEdges ??= new ResizeObserver(entries => entries.forEach(e => markCellEdges(e.target as HTMLElement)));
-    boxes.forEach(b => cellEdges!.observe(b));
+    boxes.forEach(box => {
+      const top = scroll?.cellTops.get(box.dataset.box!);
+      if (top) box.scrollTop = top;
+      cellEdges!.observe(box);
+    });
   }
 }
 
@@ -589,11 +611,12 @@ function renderPhoneBoard(v: HTMLElement): void {
   document.getElementById("bcol")!.scrollTop = top;
 }
 
-export function renderBoard(): void {
+export function renderBoard(scroll = readWideBoardScroll()): void {
+  currentEditRead();
   const v = $("#vBoard");
   // The redraw replaces every cell box, so the old ones need no more watching.
   cellEdges?.disconnect();
-  if (split()) renderWideBoard(v); else renderPhoneBoard(v);
+  if (split()) renderWideBoard(v, scroll); else renderPhoneBoard(v);
 }
 
 /* ================= search ================= */
@@ -627,12 +650,29 @@ function renderSuggestions(): void {
 const search = { text: "", version: -1, ids: null as string[] | null, error: "", pending: "" };
 let searchTimer = 0;
 
+function querySection(queries: string[], pinned: boolean): string {
+  if (!queries.length) return "";
+  const title = pinned ? "Pinned queries" : "Recent queries";
+  const rows = queries.map(query => {
+    const text = esc(query);
+    const open = `<button class="item" data-query="${text}"><span class="g" aria-hidden="true">${pinned ? "★" : "↺"}</span><span class="x">${text}</span></button>`;
+    return pinned ? `<div class="pinrow">${open}<button data-unpin="${text}" aria-label="Unpin ${text}">Unpin</button></div>` : open;
+  });
+  return `<section aria-label="${title}"><div class="sec">${title}</div>${rows.join("")}</section>`;
+}
+
 export function renderSearch(): void {
-  const q = $<HTMLInputElement>("#sIn").value.trim();
+  const text = $<HTMLInputElement>("#sIn").value;
+  const q = text.trim();
+  const pins = pinnedQueries();
+  const pinned = pins.includes(text);
+  const pin = $<HTMLButtonElement>("#sPin");
+  pin.disabled = !q || pinned;
+  pin.textContent = pinned ? "Pinned" : "Pin query";
   renderSuggestions();
   if (!q) {
     const rec = store.get<string[]>("recent", []);
-    $("#sList").innerHTML = (rec.length ? `<div class="sec">Recent queries</div>` + rec.map(r => `<button class="item" data-recent="${esc(r)}"><span class="g" aria-hidden="true">↺</span><span class="x">${esc(r)}</span></button>`).join("") : "")
+    $("#sList").innerHTML = querySection(pins, true) + querySection(rec, false)
       + `<div class="sec">Syntax</div><div class="md syntax"><p><code>status:open</code> <code>type:bug</code> <code>priority:1</code> <code>assignee:alice</code> <code>label:mobile</code> <code>project:b9s</code> <code>id:foit</code> <code>title:graph</code>. The same field twice means either value. <code>!</code> negates, and a bare <code>!closed</code> means not that status. Plain words match ID and title, fuzzily. It is the TUI's query language, evaluated by b9s.</p></div>`;
     return;
   }
@@ -771,21 +811,45 @@ export function siblings(id: string): string[] {
   return sib.includes(id) ? sib : [id];
 }
 
-/** Full issues from api/issue, kept until the data version moves on. */
-const full = new Map<string, { version: number; issue: Issue }>();
-const fetching = new Set<string>();
+interface IssueRead {
+  project: string;
+  version: number;
+  issue: Issue | null;
+  failed: boolean;
+}
 
-export function fullIssue(id: string): Issue | null {
-  const c = full.get(id);
-  if (c && c.version === D.version) return c.issue;
-  const key = id + "@" + D.version;
-  if (!fetching.has(key)) {
-    fetching.add(key);
-    const ver = D.version;
-    api.issue(id).then(issue => { full.set(id, { version: ver, issue }); }, () => { /* the snapshot still shows the lean fields */ })
-      .finally(() => { fetching.delete(key); if (S.detail && S.detail.stack[S.detail.stack.length - 1] === id) renderDetail(); });
-  }
-  return c ? c.issue : null;
+const issueReads = new Map<string, IssueRead>();
+
+/** Actions can use a cached detail or read it once without starting a panel refresh. */
+export async function readFullIssue(id: string): Promise<Issue> {
+  const cached = issueReads.get(id);
+  if (cached?.project === D.project.key && cached.version === D.version && cached.issue) return cached.issue;
+  return api.issue(id, D.project.key);
+}
+
+function fullIssue(id: string): IssueRead {
+  const cached = issueReads.get(id);
+  const project = D.project.key, version = D.version;
+  if (cached && cached.project === project && cached.version === version) return cached;
+
+  // Keep the last description visible while refreshing the same project's issue.
+  const read = { project, version, issue: cached?.project === project ? cached.issue : null, failed: false };
+  issueReads.set(id, read);
+  api.issue(id, project).then(issue => { read.issue = issue; }, () => {
+    read.issue = null;
+    read.failed = true;
+  }).then(() => {
+    if (issueReads.get(id) === read && D.project.key === project && D.version === version &&
+        S.detail?.stack[S.detail.stack.length - 1] === id) renderDetail();
+  });
+  return read;
+}
+
+export function retryDetail(): void {
+  const id = S.detail?.stack[S.detail.stack.length - 1];
+  if (!id || !issueReads.get(id)?.failed) return;
+  issueReads.delete(id);
+  renderDetail();
 }
 
 /** detailKids orders an issue's children as its detail lists them, so 1-9 pick the child shown with that number. */
@@ -855,7 +919,7 @@ export function renderDetail(was = detailPlace()): void {
   if (!S.detail) { host.innerHTML = ""; cachedDetailPlace = null; return; }
   const id = S.detail.stack[S.detail.stack.length - 1], i = get(id);
   if (!i) { S.detail = null; host.innerHTML = ""; cachedDetailPlace = null; $("#app").classList.remove("hasdetail"); return; }
-  const f = fullIssue(id);
+  const { issue: f, failed } = fullIssue(id);
   const st = stOf(eff(i));
   const sib = siblings(id), pos = sib.indexOf(id);
   const pr = progress(id);
@@ -885,6 +949,7 @@ export function renderDetail(was = detailPlace()): void {
       <div class="pills"><span class="pill status" style="--sc:${st.c}"><span class="sdot" aria-hidden="true"></span>${esc(i.status === eff(i) ? st.w : i.status + " - " + st.w)}</span><span class="pill">P${i.priority}</span><span class="pill">${esc(i.type)}</span>${i.labels.map(l => `<span class="pill">#${esc(l)}</span>`).join("")}</div>
     </div>
     <div class="dbody" id="dbody">
+      ${failed ? `<div class="dsec"><span role="alert">Could not load issue details.</span><button data-act="dretry">Retry</button></div>` : ""}
       <dl class="meta"><dt>assignee</dt><dd>${i.assignee ? "@" + esc(i.assignee) : "—"}</dd><dt>creator</dt><dd>${esc(i.created_by || "—")}</dd><dt>created</dt><dd>${fmtDate(i.crt)}${i.crt ? " · " + age(i.crt) : ""}</dd><dt>updated</dt><dd>${fmtDate(i.upd)}${i.upd ? " · " + age(i.upd) : ""}</dd>${i.cls ? `<dt>closed</dt><dd>${fmtDate(i.cls)}</dd>` : ""}${i.defer_until ? `<dt>deferred</dt><dd>until ${fmtDate(Date.parse(i.defer_until))}</dd>` : ""}${i.due ? `<dt>due</dt><dd>${fmtDate(Date.parse(i.due))}</dd>` : ""}${D.project.all ? `<dt>project</dt><dd>${esc(projectOf(i))}</dd>` : ""}</dl>
       ${i.parent && get(i.parent) ? `<div class="dsec">Parent</div>${relHTML(i.parent)}` : ""}
       ${pr ? `<div class="dsec"><span>Children ${pr.done}/${pr.all}</span><button data-act="dfocus">⌖ subtree</button></div><div class="bar2"><i style="width:${Math.round(100 * pr.done / pr.all)}%"></i></div>${detailKids(id).map((k, n) => relHTML(k, n < 9 ? n + 1 : 0)).join("")}` : ""}
@@ -893,14 +958,20 @@ export function renderDetail(was = detailPlace()): void {
       ${i.discovered_from.some(x => get(x)) ? `<div class="dsec">Discovered from</div>${i.discovered_from.map(relHTML).join("")}` : ""}
       ${i.related.some(x => get(x)) ? `<div class="dsec">Related</div>${i.related.map(relHTML).join("")}` : ""}
       ${memoryLinks(f)}
-      ${textSec("Close Reason", f?.close_reason, !f)}${textSec("Description", f?.description, !f)}${textSec("Design", f?.design, !f)}${textSec("Acceptance", f?.acceptance, !f)}${textSec("Notes", f?.notes, !f)}
+      ${textSec("Close Reason", f?.close_reason, !f)}${failed ? "" : textSec("Description", f?.description, !f)}${textSec("Design", f?.design, !f)}${textSec("Acceptance", f?.acceptance, !f)}${textSec("Notes", f?.notes, !f)}
       ${f?.metadata ? `<div class="dsec">Metadata</div><div class="md"><pre><code>${esc(f.metadata)}</code></pre></div>` : ""}
       <div class="dsec"><span>Comments ${f ? cms.length : i.comment_count}</span><button data-act="commentsort" title="Reverse comment order">${S.commentsOldestFirst ? "Oldest first" : "Newest first"}</button>${ro ? "" : `<button data-act="comment">+ add</button>`}</div>
-      ${cms.map(c => `<div class="cm"><div class="who"><b>${esc(c.author || "unknown")}</b> · ${age(Date.parse(c.created_at) || 0)}</div><div class="md">${md(c.text)}</div></div>`).join("") || `<div class="md"><p style="color:var(--muted)">${f || !i.comment_count ? "No comments." : "Loading…"}</p></div>`}
+      ${cms.map(c => `<div class="cm"><div class="who"><b>${esc(c.author || "unknown")}</b> · ${age(Date.parse(c.created_at) || 0)}</div><div class="md">${md(c.text)}</div></div>`).join("") || (failed ? "" : `<div class="md"><p style="color:var(--muted)">${f || !i.comment_count ? "No comments." : "Loading…"}</p></div>`)}
     </div>
     <div class="dacts">${ro ? "" : `<button data-act="status"><span class="g" aria-hidden="true">◐</span>Status</button><button data-act="edit"><span class="g" aria-hidden="true">✎</span>Edit</button><button data-act="comment"><span class="g" aria-hidden="true">✉</span>Comment</button>`}<button data-act="dbranch"><span class="g" aria-hidden="true">⎇</span>Branch</button><button data-act="actions"><span class="g" aria-hidden="true">⋯</span>More</button></div>
   </section>`;
   const sec = host.querySelector<HTMLElement>(".detail")!;
+  if (!isSplit) {
+    // The head moves on pointerup. A touch-generated click could activate the control it uncovers.
+    sec.querySelector("#dhead")!.addEventListener("touchstart", e => {
+      if (!(e.target as Element).closest("button")) e.preventDefault();
+    }, { passive: false });
+  }
   const body = sec.querySelector<HTMLElement>(".dbody")!;
   bindDetailResizeGuard();
   const rememberDetailPlace = () => {
@@ -927,7 +998,7 @@ export function revealInTree(id: string): void { ancestors(id).forEach(a => S.fo
 export function ensureVisible(id: string): void {
   if (S.view !== "tree") return;
   const tl = treeList();
-  const row = $("#treeRows").querySelector<HTMLElement>(`.row[data-id="${CSS.escape(id)}"]`);
+  const row = visibleTreeRow(id);
   if (!row) return;
   const avail = tl.clientHeight - (S.detail ? detailHeightPx() : 0);
   const top = row.offsetTop - tl.offsetTop;

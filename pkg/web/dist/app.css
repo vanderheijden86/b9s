@@ -223,6 +223,12 @@
   .sbox input { flex: 1; min-width: 0; height: 40px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface-1); padding: 0 12px; outline: none; }
   .sbox input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--focus); }
   .sbox button { color: var(--text-soft); font-size: 0.923rem; padding: 8px 6px; border-radius: 4px; }
+  .sbox button:disabled { color: var(--muted); cursor: default; }
+  #sPin, .pinrow [data-unpin] { min-width: 44px; min-height: 44px; }
+  .pinrow { display: flex; border-bottom: 1px solid var(--row-rule); }
+  .pinrow .item { min-width: 0; border-bottom: 0; }
+  .pinrow [data-unpin] { padding: 0 16px; color: var(--text-soft); }
+  #sList .item .x { white-space: pre-wrap; overflow-wrap: anywhere; }
   .sugg { flex: none; display: flex; gap: 6px; padding: 8px 12px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line); background: var(--surface-1); }
   .sugg::-webkit-scrollbar { display: none; }
   .sugg .chip { color: var(--text-soft); background: var(--bg); border-radius: 4px; }

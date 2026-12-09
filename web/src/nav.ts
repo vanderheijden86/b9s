@@ -36,9 +36,18 @@ function here(): Place {
 
 const same = (a: Place | null, b: Place | null) => JSON.stringify(a) === JSON.stringify(b);
 
+function viewHash(view: View, id?: string): string {
+  return `#/${view}${id ? "/" + encodeURIComponent(id) : ""}`;
+}
+
 function hashOf(p: Place): string {
-  const id = p.d ? p.d[p.d.length - 1] : p.g[p.g.length - 1];
-  return `#/${p.v}${id ? "/" + encodeURIComponent(id) : ""}`;
+  return viewHash(p.v, p.d ? p.d[p.d.length - 1] : p.g[p.g.length - 1]);
+}
+
+export function issueLink(id: string): string {
+  // Graph fragments select a graph root, and Memory has its own detail pane.
+  const view = S.view === "graph" || S.view === "memory" ? "tree" : S.view;
+  return location.origin + location.pathname + viewHash(view, id);
 }
 
 function entry(): Entry | null {

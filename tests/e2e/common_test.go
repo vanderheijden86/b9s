@@ -27,6 +27,12 @@ var (
 )
 
 func TestMain(m *testing.M) {
+	// Each terminal starts in its fixture project unless the test supplies an override.
+	if err := os.Unsetenv("BEADS_DIR"); err != nil {
+		fmt.Fprintf(os.Stderr, "clearing inherited BEADS_DIR: %v\n", err)
+		os.Exit(1)
+	}
+
 	// Prevent any test from accidentally opening a browser
 	os.Setenv("B9S_NO_BROWSER", "1")
 	os.Setenv("B9S_TEST_MODE", "1")
@@ -69,6 +75,29 @@ func TestE2EUsesIsolatedConfigHome(t *testing.T) {
 	}
 	if home, err := os.UserHomeDir(); err == nil && strings.HasPrefix(configHome, home) {
 		t.Fatalf("XDG_CONFIG_HOME = %q is inside the home directory", configHome)
+	}
+}
+
+// Run with BEADS_DIR pointing to a third project to exercise worker inheritance.
+func TestTerminalFixtureSelectionE2E(t *testing.T) {
+	root := t.TempDir()
+	project := recentFixture(t, root, "local")
+	override := recentFixture(t, root, "override")
+	for _, tc := range []struct {
+		name string
+		env  []string
+		want string
+	}{
+		{name: "working directory", want: "local work"},
+		{name: "explicit BEADS_DIR", env: []string{"BEADS_DIR=" + filepath.Join(override, ".beads")}, want: "override work"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			out, err := runTreeTUIWithEnv(t, project, 1000, nil, tc.env...)
+			if err != nil {
+				t.Fatalf("run fixture TUI: %v", err)
+			}
+			containsAll(t, out, []string{tc.want})
+		})
 	}
 }
 

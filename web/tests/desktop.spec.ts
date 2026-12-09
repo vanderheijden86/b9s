@@ -7,7 +7,7 @@
 
 import type { Page } from "@playwright/test";
 import { sizeClassOf } from "../src/util";
-import { expect, open, row, SAMPLE, test } from "./harness";
+import { expect, isolateClipboard, open, row, SAMPLE, test } from "./harness";
 
 const box = async (page: Page, sel: string) => (await page.locator(sel).boundingBox())!;
 const menu = (page: Page) => page.locator("#menuHost .cmenu");
@@ -59,27 +59,37 @@ test("the detail is a pane beside the tree and the board, below the chips, and \
   await row(page, "t-1").click();
   const d = page.locator(".detail");
   await expect(d).toHaveAttribute("data-id", "t-1");
-  const app = await box(page, "#app"), bar = await box(page, "#bar"), chips = await box(page, "#chips");
-  const cls = sizeClassOf(page.viewportSize()!.width);
-  const minPane = cls === "wide" ? 520 : 400;
-  const maxPane = cls === "wide" ? 700 : 460;
-  const beside = async (view: string) => {
-    const v = await box(page, view), p = await box(page, ".detail");
-    return Math.abs(p.x - (v.x + v.width)) <= 1 && p.x + p.width >= app.x + app.width - 1
-      && p.y >= chips.y + chips.height - 1 && p.height >= app.height * 0.8 && p.width >= minPane && p.width <= maxPane;
-  };
-  await expect.poll(() => beside("#treeList")).toBe(true);
+  const wide = sizeClassOf(page.viewportSize()!.width) === "wide";
+  // Read every edge in one browser call so a poll compares the same layout.
+  const layout = (viewId: string) => page.evaluate(({ viewId, wide }) => {
+    const app = document.getElementById("app")?.getBoundingClientRect();
+    const bar = document.getElementById("bar")?.getBoundingClientRect();
+    const chips = document.getElementById("chips")?.getBoundingClientRect();
+    const view = document.getElementById(viewId)?.getBoundingClientRect();
+    const pane = document.querySelector(".detail")?.getBoundingClientRect();
+    if (!app || !bar || !chips || !view) return null;
+    if (!pane) return { viewAtRight: view.width > 0 && view.right >= app.right - 1 };
+    return {
+      besideView: view.width > 0 && Math.abs(pane.left - view.right) <= 1,
+      belowChips: pane.top >= chips.bottom - 1,
+      tallEnough: pane.height >= app.height * 0.8,
+      paneWidthInRange: pane.width >= (wide ? 520 : 400) && pane.width <= (wide ? 700 : 460),
+      paneAtRight: pane.right >= app.right - 1,
+      paneAtSidebar: Math.abs(pane.left - bar.right) <= 1,
+    };
+  }, { viewId, wide });
+  const splitPane = { besideView: true, belowChips: true, tallEnough: true, paneWidthInRange: true, paneAtRight: true };
+  await expect.poll(() => layout("treeList")).toMatchObject(splitPane);
   await expect(row(page, "t-2")).toBeInViewport();
   await page.locator('#bar [data-view="board"]').click();
-  await expect.poll(() => beside("#wboard")).toBe(true);
+  await expect.poll(() => layout("wboard")).toMatchObject(splitPane);
   await page.keyboard.press("\\");
-  await expect.poll(async () => { const p = await box(page, ".detail"); return Math.abs(p.x - (bar.x + bar.width)) <= 1 && p.x + p.width >= app.x + app.width - 1; }).toBe(true);
+  await expect.poll(() => layout("wboard")).toMatchObject({ paneAtSidebar: true, paneAtRight: true });
   await page.keyboard.press("\\");
-  await expect.poll(() => beside("#wboard")).toBe(true);
+  await expect.poll(() => layout("wboard")).toMatchObject(splitPane);
   await page.keyboard.press("Escape");
   await expect(d).toHaveCount(0);
-  const w = await box(page, "#wboard");
-  expect(w.x + w.width).toBeGreaterThanOrEqual(app.x + app.width - 1);
+  await expect.poll(() => layout("wboard")).toMatchObject({ viewAtRight: true });
 });
 
 test("a right click selects the row and opens a menu with the swipe actions; Close closes the issue with an undo", async ({ page, project }) => {
@@ -91,7 +101,7 @@ test("a right click selects the row and opens a menu with the swipe actions; Clo
   await expect(m).toBeFocused();
   await expect(page.locator("#treeRows .row.sel")).toHaveAttribute("data-id", "t-2");
   await expect(page.locator(".detail")).toHaveCount(0);
-  await expect(m.locator("[data-cm]")).toHaveText([/Open/, /Start/, /Set status/, /Close/, /Edit/, /Comment/, /Copy ID/, /Mark/, /More/, /Delete/]);
+  await expect(m.locator("[data-cm]")).toHaveText([/Open/, /Start/, /Set status/, /Close/, /Edit/, /Comment/, /Copy ID/, /Copy issue link/, /Mark/, /More/, /Delete/]);
   // By the right edge the menu moves left rather than off the app.
   const vp = page.viewportSize()!;
   const b = (await row(page, "t-3").boundingBox())!;
@@ -103,6 +113,39 @@ test("a right click selects the row and opens a menu with the swipe actions; Clo
   await expect(m).toHaveCount(0);
   await expect.poll(() => project.issues().find(i => i.id === "t-3")?.status).toBe("closed");
   await expect(page.locator("#toast")).toContainText("UNDO");
+});
+
+test.describe("Copy issue link from a mounted board", () => {
+  const id = "t-copy:1.2";
+  test.use({ fixture: { issues: [{ id, title: "Verify the copied link" }] } });
+
+  test("the context menu copies a link that opens the card in a fresh tab", async ({ page, context, project }) => {
+    const mount = project.url + "tools/beads/";
+    // The test route strips the mount prefix as a reverse proxy would.
+    await context.route(mount + "**", async route => {
+      const url = route.request().url().replace(mount, project.url);
+      if (route.request().isNavigationRequest()) await route.fulfill({ response: await route.fetch({ url }) });
+      else await route.continue({ url });
+    });
+    await page.goto(mount + "?t=fixture&theme=dark#/board");
+    const card = page.locator(`#wboard [data-card="${id}"]`);
+    await card.click({ button: "right" });
+    await isolateClipboard(page);
+    const before = await page.evaluate(() => [location.href, history.state, history.length]);
+    await menu(page).getByRole("menuitem", { name: "Copy issue link" }).click();
+    await expect(page.locator("#toast.on")).toContainText("Copied");
+    expect(await page.evaluate(() => [location.href, history.state, history.length])).toEqual(before);
+    await expect(card).toHaveClass(/\bsel\b/);
+    await expect(page.locator(".detail")).toHaveCount(0);
+
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    expect(copied).toBe(mount + "#/board/t-copy%3A1.2");
+    const tab = await context.newPage();
+    await tab.goto(copied);
+    await expect(tab.locator("#vBoard")).toBeVisible();
+    await expect(tab.locator(".detail")).toHaveAttribute("data-id", id);
+    await expect(tab.locator(".detail .dtitle")).toHaveText("Verify the copied link");
+  });
 });
 
 test("the keyboard works the menu: arrows and j k walk it, Enter picks, Escape closes, Shift-F10 opens it for the cursor", async ({ page, project }) => {
