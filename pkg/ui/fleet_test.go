@@ -144,6 +144,55 @@ func TestFleetAgentsTableShowsTheSession(t *testing.T) {
 	}
 }
 
+func TestFleetAgentsSortAndFilter(t *testing.T) {
+	b, _ := newFleetTest(t, fleetAgents)
+	b.snap.Sessions = []agents.Session{
+		{ID: "a", Name: "alpha", Project: "zeta", State: agents.StateRunning, ContextTokens: 10, ContextLimit: 100},
+		{ID: "b", Name: "beta", Project: "alpha", State: agents.StateFailed, ContextTokens: 90, ContextLimit: 100},
+	}
+	for _, tc := range []struct {
+		name   string
+		sortBy int
+		filter string
+		want   string
+	}{
+		{"project", fleetSortProject, "", "b"},
+		{"state", fleetSortState, "", "b"},
+		{"context", fleetSortContext, "", "b"},
+		{"case insensitive filter", fleetSortProject, "ALPHA", "b"},
+		{"no matches", fleetSortProject, "missing", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			b.sortBy, b.filter = tc.sortBy, tc.filter
+			got := b.visibleSessions()
+			if tc.want == "" {
+				if len(got) != 0 {
+					t.Fatalf("sessions = %+v, want none", got)
+				}
+			} else if len(got) == 0 || got[0].ID != tc.want {
+				t.Fatalf("sessions = %+v, want first %s", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestFleetAgentsEmptyState(t *testing.T) {
+	b, _ := newFleetTest(t, fleetAgents)
+	b.snap.Sessions = nil
+	if v := b.View(); !strings.Contains(v, "no agent sessions in the last 48 hours") {
+		t.Fatalf("empty agents view:\n%s", v)
+	}
+}
+
+func TestFleetLogsShowsReadError(t *testing.T) {
+	b, _ := newFleetTest(t, fleetAgents)
+	b, _ = fleetDrive(t, b, "enter")
+	b, _, _ = b.Update(fleetEventsMsg{id: b.selected, err: fmt.Errorf("log unavailable")})
+	if v := b.View(); !strings.Contains(v, "log unavailable") {
+		t.Fatalf("logs view:\n%s", v)
+	}
+}
+
 func TestFleetLogsAndContextOpenFromTheTable(t *testing.T) {
 	b, _ := newFleetTest(t, fleetAgents)
 	b, _ = fleetDrive(t, b, "enter")

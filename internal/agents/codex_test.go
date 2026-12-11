@@ -47,3 +47,23 @@ func TestCodexTranscriptEventsAndSources(t *testing.T) {
 		t.Errorf("instructions = %v", instr)
 	}
 }
+
+func TestCodexSubagentAndToolErrorEvents(t *testing.T) {
+	for _, tc := range []struct {
+		output string
+		kind   EventKind
+		errors int
+	}{
+		{"Process exited with code 0", EventResult, 0},
+		{"Process exited with code 1", EventErr, 1},
+	} {
+		t.Run(tc.output, func(t *testing.T) {
+			tr := newTranscript(ToolCodex, "test")
+			tr.feed([]byte(`{"type":"response_item","payload":{"type":"function_call","name":"spawn_agent","call_id":"c","arguments":"{\"task_name\":\"review\"}"}}`))
+			tr.feed([]byte(`{"type":"response_item","payload":{"type":"function_call_output","call_id":"c","output":"` + tc.output + `"}}`))
+			if tr.sess.Tools != 1 || tr.sess.Errors != tc.errors || len(tr.events) != 2 || tr.events[1].Kind != tc.kind || tr.events[1].Tool != "spawn_agent" {
+				t.Fatalf("summary/events = %+v / %+v", tr.sess, tr.events)
+			}
+		})
+	}
+}
