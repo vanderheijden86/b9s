@@ -1,0 +1,28 @@
+=== RUN   TestParsePodsPhases
+=== RUN   TestParsePodsPhases/Pending
+=== RUN   TestParsePodsPhases/Running
+=== RUN   TestParsePodsPhases/Failed
+=== RUN   TestParsePodsPhases/Succeeded
+=== RUN   TestParsePodsPhases/Unknown
+--- PASS: TestParsePodsPhases (0.00s)
+    --- PASS: TestParsePodsPhases/Pending (0.00s)
+    --- PASS: TestParsePodsPhases/Running (0.00s)
+    --- PASS: TestParsePodsPhases/Failed (0.00s)
+    --- PASS: TestParsePodsPhases/Succeeded (0.00s)
+    --- PASS: TestParsePodsPhases/Unknown (0.00s)
+=== RUN   TestParsePodsRejectsInvalidJSON
+--- PASS: TestParsePodsRejectsInvalidJSON (0.00s)
+=== RUN   TestMatchPanesFallback
+=== RUN   TestMatchPanesFallback/codex
+=== RUN   TestMatchPanesFallback/node
+=== RUN   TestMatchPanesFallback/wrong_tool
+=== RUN   TestMatchPanesFallback/wrong_directory
+=== RUN   TestMatchPanesFallback/shell
+--- PASS: TestMatchPanesFallback (0.00s)
+    --- PASS: TestMatchPanesFallback/codex (0.00s)
+    --- PASS: TestMatchPanesFallback/node (0.00s)
+    --- PASS: TestMatchPanesFallback/wrong_tool (0.00s)
+    --- PASS: TestMatchPanesFallback/wrong_directory (0.00s)
+    --- PASS: TestMatchPanesFallback/shell (0.00s)
+PASS
+ok  	github.com/vanderheijden86/b9s/internal/agents	0.004s
