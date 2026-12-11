@@ -2,6 +2,7 @@ package agents
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -9,6 +10,115 @@ import (
 	"testing"
 	"time"
 )
+
+func TestCollectorPodSource(t *testing.T) {
+	tests := []struct {
+		name      string
+		pods      []Session
+		err       error
+		wantError string
+	}{
+		{name: "listing", pods: []Session{{ID: "lane/pod", Tool: ToolLane, State: StateRunning, Where: Where{Kind: WherePod, Ref: "lane/pod"}}}},
+		{name: "listing error", err: errors.New("pod listing failed"), wantError: "pod listing failed"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			home := t.TempDir()
+			source := PodSource{Context: "test", Namespace: "lane"}
+			called := 0
+			c := NewCollector(Options{Home: home, Panes: func(context.Context) []Pane { return nil }, Pods: &source,
+				ListPods: func(_ context.Context, got PodSource) ([]Session, error) {
+					called++
+					if got != source {
+						t.Errorf("source = %+v, want %+v", got, source)
+					}
+					return tt.pods, tt.err
+				},
+			})
+			snap := c.Scan(context.Background())
+			if called != 1 || len(snap.Sessions) != len(tt.pods) || snap.PodError != tt.wantError {
+				t.Fatalf("calls=%d snapshot=%+v", called, snap)
+			}
+			if len(tt.pods) > 0 {
+				if got, ok := c.Session(tt.pods[0].ID); !ok || got.ID != tt.pods[0].ID {
+					t.Errorf("Session = %+v, %v", got, ok)
+				}
+				if _, ok := c.ReadEvents(tt.pods[0].ID); ok {
+					t.Error("pod events reported as local")
+				}
+			}
+			if c.Last().PodError != tt.wantError {
+				t.Error("Last did not retain pod error")
+			}
+		})
+	}
+}
+
+func TestBuildContextTotals(t *testing.T) {
+	tests := []struct {
+		name     string
+		window   int
+		recorded []Source
+		system   int
+	}{
+		{name: "unattributed remainder", window: 100, recorded: []Source{{Layer: LayerFiles, Name: "file", Tokens: 30}}, system: 70},
+		{name: "estimates exceed window", window: 20, recorded: []Source{{Layer: LayerFiles, Name: "file", Tokens: 30}}, system: 0},
+		{name: "empty window", window: 0, system: 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rep := BuildContext(Session{ID: "test", Tool: ToolLane, ContextTokens: tt.window, ContextLimit: 200}, tt.recorded, t.TempDir(), time.Time{})
+			if rep.SessionID != "test" || rep.Window != tt.window || rep.Limit != 200 {
+				t.Fatalf("report = %+v", rep)
+			}
+			totals := map[Layer]int{}
+			for _, layer := range rep.Layers {
+				totals[layer.Layer] = layer.Tokens
+			}
+			if len(rep.Layers) != len(Layers) || totals[LayerSystem] != tt.system {
+				t.Errorf("layers = %+v", rep.Layers)
+			}
+			if len(tt.recorded) > 0 && totals[LayerFiles] != 30 {
+				t.Errorf("file total = %d", totals[LayerFiles])
+			}
+		})
+	}
+}
+
+func TestBuildContextInstructionLoadTime(t *testing.T) {
+	started := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	tests := []struct {
+		name        string
+		compactedAt time.Time
+		changedAt   time.Time
+		stale       bool
+	}{
+		{name: "changed after start", changedAt: started.Add(time.Hour), stale: true},
+		{name: "compaction reloads instructions", compactedAt: started.Add(2 * time.Hour), changedAt: started.Add(time.Hour)},
+		{name: "changed after compaction", compactedAt: started.Add(time.Hour), changedAt: started.Add(2 * time.Hour), stale: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			home := t.TempDir()
+			path := filepath.Join(home, ".claude", "CLAUDE.md")
+			writeFile(t, path, "rules")
+			if err := os.Chtimes(path, tt.changedAt, tt.changedAt); err != nil {
+				t.Fatal(err)
+			}
+			rep := BuildContext(Session{Tool: ToolClaude, Started: started}, nil, home, tt.compactedAt)
+			if len(rep.Sources) != 1 || rep.Sources[0].Stale != tt.stale {
+				t.Fatalf("sources = %+v, want stale %v", rep.Sources, tt.stale)
+			}
+			wantLoaded := started
+			if tt.compactedAt.After(started) {
+				wantLoaded = tt.compactedAt
+			}
+			if !rep.Sources[0].LoadedAt.Equal(wantLoaded) {
+				t.Errorf("loaded = %v, want %v", rep.Sources[0].LoadedAt, wantLoaded)
+			}
+		})
+	}
+}
 
 func writeFile(t *testing.T, path, body string) {
 	t.Helper()
