@@ -58,7 +58,7 @@ async function load(): Promise<void> {
   const mine = ++seq;
   const page = F.page;
   try {
-    if (page === "board" || page === "projects" || page === "constellation") {
+    if (page !== "agent") {
       const fleet = await getJSON<FleetResponse>("api/fleet");
       if (mine !== seq) return;
       F.fleet = fleet;
@@ -464,7 +464,8 @@ function draw(): void {
   if (!host || host.hidden) return;
   const tab = F.page === "agent" ? F.from : F.page;
   const nav = F.page === "agent" ? "" : `<nav class="fl-nav" aria-label="Fleet pages">${PAGES.map(p => `<button class="${p.id === tab ? "on" : ""}" data-fl="${p.id}" aria-current="${p.id === tab ? "page" : "false"}">${p.label}</button>`).join("")}${summary()}</nav>`;
-  const html = nav + `<div class="fl-body" id="flBody">${F.loading && !F.fleet && !F.matrix && !F.timeline && F.page !== "agent" ? empty("Reading agent sessions…") : pageHTML()}</div>`;
+  const warning = F.fleet?.pod_error ? `<div class="fl-warn" role="alert">Agent source: ${esc(F.fleet.pod_error)}</div>` : "";
+  const html = nav + warning + `<div class="fl-body" id="flBody">${F.loading && !F.fleet && !F.matrix && !F.timeline && F.page !== "agent" ? empty("Reading agent sessions…") : pageHTML()}</div>`;
   // A poll that changed nothing must not redraw: it would close open log details and reset scrolling.
   const sig = F.page + "|" + F.hours + "|" + [...F.kinds].join() + "|" + html;
   if (sig === lastSig) return;

@@ -2,9 +2,9 @@
 type: ADR
 id: "0067"
 title: "Read agent sessions from transcripts and tmux"
-status: active
+status: superseded
 date: 2026-11-15
-superseded_by: null
+superseded_by: "0070"
 ---
 
 ## Context

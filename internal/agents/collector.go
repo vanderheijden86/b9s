@@ -26,6 +26,8 @@ type Options struct {
 	Panes func(ctx context.Context) []Pane
 	// Pods, when set, adds Omnigent lane pods through kubectl.
 	Pods *PodSource
+	// Omnigent, when set, reads lane sessions from the session API.
+	Omnigent *OmnigentSource
 }
 
 func (o *Options) defaults() {
@@ -66,11 +68,12 @@ type Snapshot struct {
 // Collector scans transcripts and keeps their parse state between scans.
 // It is safe for concurrent use.
 type Collector struct {
-	opts  Options
-	mu    sync.Mutex
-	files map[string]*fileState
-	last  Snapshot
-	pods  map[string]Session
+	opts   Options
+	mu     sync.Mutex
+	files  map[string]*fileState
+	last   Snapshot
+	pods   map[string]Session
+	remote map[string]*transcript
 }
 
 type fileState struct {
@@ -98,6 +101,14 @@ func (c *Collector) Scan(ctx context.Context) Snapshot {
 	if c.opts.Pods != nil {
 		pods, podErr = ListPods(ctx, *c.opts.Pods)
 	}
+	var remoteSessions []Session
+	var remote map[string]*transcript
+	var remoteErr error
+	if c.opts.Omnigent != nil {
+		readCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+		remoteSessions, remote, remoteErr = readOmnigent(readCtx, *c.opts.Omnigent)
+		cancel()
+	}
 
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -123,10 +134,28 @@ func (c *Collector) Scan(ctx context.Context) Snapshot {
 		out = append(out, *s)
 	}
 	c.pods = map[string]Session{}
+	hosts := map[string]Session{}
 	for _, p := range pods {
+		if p.HostID != "" {
+			hosts[p.HostID] = p
+		}
 		c.pods[p.ID] = p
-		out = append(out, p)
 	}
+	matched := map[string]bool{}
+	for i := range remoteSessions {
+		if p, ok := hosts[remoteSessions[i].HostID]; ok {
+			remoteSessions[i].Where = p.Where
+			remote[remoteSessions[i].ID].sess.Where = p.Where
+			matched[p.ID] = true
+		}
+	}
+	for _, p := range pods {
+		if !matched[p.ID] {
+			out = append(out, p)
+		}
+	}
+	c.remote = remote
+	out = append(out, remoteSessions...)
 	sort.SliceStable(out, func(i, j int) bool {
 		li, lj := out[i].Live(), out[j].Live()
 		if li != lj {
@@ -137,6 +166,12 @@ func (c *Collector) Scan(ctx context.Context) Snapshot {
 	snap := Snapshot{Sessions: out, Panes: panes, At: now}
 	if podErr != nil {
 		snap.PodError = podErr.Error()
+	}
+	if remoteErr != nil {
+		if snap.PodError != "" {
+			snap.PodError += "; "
+		}
+		snap.PodError += remoteErr.Error()
 	}
 	c.last = snap
 	return snap
@@ -265,6 +300,9 @@ func (c *Collector) Session(id string) (Session, bool) {
 }
 
 func (c *Collector) transcriptOf(id string) *transcript {
+	if tr := c.remote[id]; tr != nil {
+		return tr
+	}
 	for _, st := range c.files {
 		if st.tr.sess.ID == id {
 			return st.tr

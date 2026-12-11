@@ -72,6 +72,7 @@ type Session struct {
 	Transcript    string    `json:"transcript"`
 	Tools         int       `json:"toolCalls"`
 	Errors        int       `json:"errors"`
+	HostID        string    `json:"-"`
 }
 
 // ContextPercent is the share of the window in use, 0 to 100.
