@@ -251,6 +251,8 @@ prepared copies. `TestMemoryReadResearchConcurrentWriter` additionally requires
 bundled API module. They cover stale CSRF recovery for writes and open-project,
 idempotency keys, unrelated refusals, failed refreshes and the shared single
 replay limit for CSRF and network failures. `test:e2e` runs them before Playwright.
+`make web-gate` also runs `go test -timeout 5m ./internal/agents`, so the
+agent transcript, pane, pod and context tests run in the pull request gate.
 
 `pairing.spec.ts` also keeps a browser page and an unsent comment open while it
 stops a real header-auth server process. It starts a replacement on the same

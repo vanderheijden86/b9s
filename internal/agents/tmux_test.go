@@ -33,3 +33,24 @@ func TestMatchPanesPrefersWindowName(t *testing.T) {
 		t.Errorf("codex pane = %q", codex.Where.Ref)
 	}
 }
+
+func TestMatchPanesFallback(t *testing.T) {
+	for _, tc := range []struct {
+		name, command, path string
+		want                bool
+	}{
+		{"codex", "codex", "/work/b9s", true},
+		{"node", "node", "/work/b9s", true},
+		{"wrong tool", "claude", "/work/b9s", false},
+		{"wrong directory", "codex", "/work/other", false},
+		{"shell", "zsh", "/work/b9s", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := &Session{Tool: ToolCodex, Cwd: "/work/b9s"}
+			MatchPanes([]*Session{s}, []Pane{{ID: "%1", Command: tc.command, Path: tc.path}})
+			if got := s.Where.Ref == "%1"; got != tc.want {
+				t.Errorf("matched = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
