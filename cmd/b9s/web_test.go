@@ -14,11 +14,30 @@ import (
 	"time"
 
 	"github.com/go-sql-driver/mysql"
+	"github.com/vanderheijden86/b9s/internal/agents"
 	"github.com/vanderheijden86/b9s/internal/datasource"
 	"github.com/vanderheijden86/b9s/pkg/config"
 	"github.com/vanderheijden86/b9s/pkg/ui"
 	"github.com/vanderheijden86/b9s/pkg/web"
 )
+
+func TestWebAgentCollectorUsesPodConfig(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("PATH", dir)
+	t.Setenv("HOME", t.TempDir())
+	script := "#!/bin/sh\nprintf '%s\\n' '{\"items\":[{\"metadata\":{\"name\":\"lane\",\"namespace\":\"lanes\",\"labels\":{\"omnigent.ai/lane-project\":\"b9s\"}},\"status\":{\"phase\":\"Running\"}}]}'\n"
+	if err := os.WriteFile(filepath.Join(dir, "kubectl"), []byte(script), 0755); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.FleetPodsConfig{Enabled: true, Context: "cluster", Namespace: "lanes"}
+	collector := webAgentCollector(cfg)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	snapshot := collector.Scan(ctx)
+	if snapshot.PodError != "" || len(snapshot.Sessions) != 1 || snapshot.Sessions[0].Tool != agents.ToolLane {
+		t.Fatalf("snapshot = %+v", snapshot)
+	}
+}
 
 func TestWebDoltDiscoveryAddsRuntimeDatabase(t *testing.T) {
 	root := t.TempDir()
