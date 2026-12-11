@@ -1,0 +1,10 @@
+=== RUN   TestReadmeStaysAFrontPage
+--- PASS: TestReadmeStaysAFrontPage (0.00s)
+=== RUN   TestReadmeHasNoEmDashes
+--- PASS: TestReadmeHasNoEmDashes (0.00s)
+=== RUN   TestRelativeLinksResolve
+--- PASS: TestRelativeLinksResolve (0.06s)
+PASS
+ok  	github.com/vanderheijden86/b9s/tests/docs	0.064s
+
+EXIT_CODE=0

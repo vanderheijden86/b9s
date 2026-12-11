@@ -1,0 +1,6 @@
+=== RUN   TestFleetCommandsE2E
+--- PASS: TestFleetCommandsE2E (7.00s)
+PASS
+ok  	github.com/vanderheijden86/b9s/tests/e2e	10.900s
+
+EXIT_CODE=0
