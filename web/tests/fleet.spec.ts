@@ -58,6 +58,18 @@ async function show(page: Page, label?: string): Promise<void> {
 }
 
 test.describe("fleet views", () => {
+  test("shows an agent source error", async ({ page, project }) => {
+    await page.route("**/api/fleet", async route => {
+      const response = await route.fetch();
+      const body = await response.json();
+      body.pod_error = "Omnigent request: HTTP 401";
+      await route.fulfill({ response, json: body });
+    });
+    await open(page, project);
+    await show(page);
+    await expect(fleet(page).getByRole("alert")).toContainText("Omnigent request: HTTP 401");
+  });
+
   test("the Fleet tab shows the board with a card for each live session", async ({ page, project }) => {
     await open(page, project);
     await show(page);

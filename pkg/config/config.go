@@ -210,7 +210,14 @@ type Config struct {
 
 // FleetConfig configures the agent fleet views (:agents, :xray, :pulse).
 type FleetConfig struct {
-	Pods FleetPodsConfig `yaml:"pods,omitempty"`
+	Pods     FleetPodsConfig     `yaml:"pods,omitempty"`
+	Omnigent FleetOmnigentConfig `yaml:"omnigent,omitempty"`
+}
+
+// FleetOmnigentConfig enables the read-only Omnigent session API.
+type FleetOmnigentConfig struct {
+	Enabled bool   `yaml:"enabled,omitempty"`
+	URL     string `yaml:"url,omitempty"`
 }
 
 // FleetPodsConfig adds Omnigent lane pods to the agent list. b9s runs only
@@ -219,7 +226,7 @@ type FleetPodsConfig struct {
 	Enabled   bool   `yaml:"enabled,omitempty"`
 	Context   string `yaml:"context,omitempty"`
 	Namespace string `yaml:"namespace,omitempty"`
-	// Selector is a label selector; empty means omnigent.ai/lane-stage.
+	// Selector is a label selector; empty selects Omnigent sandbox hosts.
 	Selector string `yaml:"selector,omitempty"`
 }
 

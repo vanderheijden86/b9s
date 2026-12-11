@@ -144,7 +144,7 @@ func BuildContext(s Session, recorded []Source, home string, compactedAt time.Ti
 				r.Stale = r.ChangedAt.After(r.LoadedAt)
 			}
 		}
-		if r.Layer == LayerFiles && r.Path != "" {
+		if r.Layer == LayerFiles && r.Path != "" && s.Tool != ToolLane {
 			if info, err := os.Stat(r.Path); err == nil {
 				r.ChangedAt = info.ModTime()
 				r.Stale = r.ChangedAt.After(r.LoadedAt)
