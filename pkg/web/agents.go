@@ -152,7 +152,7 @@ func (s *Server) agentsOnly(next http.HandlerFunc) http.HandlerFunc {
 
 func convertSession(s agents.Session) AgentSession {
 	return AgentSession{
-		ID: s.ID, Name: s.Name, Tool: string(s.Tool), Project: s.Project, Cwd: s.Cwd, Branch: s.Branch,
+		ID: s.ID, Name: s.Name, Tool: string(s.Tool), Project: s.Project, Cwd: s.Cwd, Branch: s.Branch, PullRequest: s.PullRequest,
 		Role: s.Role, TaskID: s.TaskID, State: string(s.State), Model: s.Model,
 		ContextTokens: s.ContextTokens, ContextLimit: s.ContextLimit, ContextPercent: s.ContextPercent(),
 		TokensPerMin: s.TokensPerMin, TotalTokens: s.TotalTokens, Compactions: s.Compactions,

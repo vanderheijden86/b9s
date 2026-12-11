@@ -186,6 +186,7 @@ export interface AgentSession {
   project: string;
   cwd: string;
   branch: string;
+  pull_request: string;
   role: string;
   task_id: string;
   state: string;

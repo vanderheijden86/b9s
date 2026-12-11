@@ -3,6 +3,7 @@ package agents
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os/exec"
 	"strings"
 	"time"
@@ -13,6 +14,8 @@ const (
 	LabelLaneStage   = "omnigent.ai/lane-stage"
 	LabelLaneProject = "omnigent.ai/lane-project"
 	LabelLaneTask    = "omnigent.ai/beads-task-id"
+	LabelAgent       = "omnigent.ai/agent"
+	RunnerSelector   = "app.kubernetes.io/managed-by=omnigent,omnigent.ai/role=sandbox-host"
 )
 
 // PodSource says where to look for lane pods. Kubectl runs read-only verbs
@@ -20,7 +23,7 @@ const (
 type PodSource struct {
 	Context   string
 	Namespace string // empty means all namespaces
-	Selector  string // label selector; empty means LabelLaneStage
+	Selector  string // label selector; empty means RunnerSelector
 }
 
 func (p PodSource) args(verb ...string) []string {
@@ -36,7 +39,7 @@ func (p PodSource) args(verb ...string) []string {
 func ListPods(ctx context.Context, src PodSource) ([]Session, error) {
 	sel := src.Selector
 	if sel == "" {
-		sel = LabelLaneStage
+		sel = RunnerSelector
 	}
 	args := src.args("get", "pods", "-l", sel, "-o", "json")
 	if src.Namespace == "" {
@@ -46,7 +49,7 @@ func ListPods(ctx context.Context, src PodSource) ([]Session, error) {
 	}
 	out, err := exec.CommandContext(ctx, "kubectl", args...).Output()
 	if err != nil {
-		return nil, err
+		return nil, kubectlError("list runner pods", err)
 	}
 	return ParsePods(out, time.Now())
 }
@@ -64,6 +67,14 @@ func ParsePods(data []byte, now time.Time) ([]Session, error) {
 			Status struct {
 				Phase string `json:"phase"`
 			} `json:"status"`
+			Spec struct {
+				Containers []struct {
+					Env []struct {
+						Name  string `json:"name"`
+						Value string `json:"value"`
+					} `json:"env"`
+				} `json:"containers"`
+			} `json:"spec"`
 		} `json:"items"`
 	}
 	if err := json.Unmarshal(data, &list); err != nil {
@@ -83,6 +94,16 @@ func ParsePods(data []byte, now time.Time) ([]Session, error) {
 			Started:      started,
 			LastActivity: started,
 			Where:        Where{Kind: WherePod, Ref: m.Namespace + "/" + m.Name, Label: m.Name},
+		}
+		if s.Role == "" {
+			s.Role = m.Labels[LabelAgent]
+		}
+		for _, container := range it.Spec.Containers {
+			for _, env := range container.Env {
+				if env.Name == "OMNIGENT_HOST_ID" {
+					s.HostID = env.Value
+				}
+			}
 		}
 		switch it.Status.Phase {
 		case "Pending":
@@ -109,9 +130,16 @@ func PodLogs(ctx context.Context, src PodSource, ref string, tail int) ([]Event,
 	args := src.args("logs", "-n", ns, name, "--all-containers", "--timestamps", "--tail", itoa(tail))
 	out, err := exec.CommandContext(ctx, "kubectl", args...).Output()
 	if err != nil {
-		return nil, err
+		return nil, kubectlError("read runner logs", err)
 	}
 	return ParsePodLog(string(out)), nil
+}
+
+func kubectlError(action string, err error) error {
+	if exit, ok := err.(*exec.ExitError); ok && len(exit.Stderr) > 0 {
+		return fmt.Errorf("%s: %w: %s", action, err, strings.TrimSpace(string(exit.Stderr)))
+	}
+	return fmt.Errorf("%s: %w", action, err)
 }
 
 // ParsePodLog turns `kubectl logs --timestamps` output into events.
