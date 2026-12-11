@@ -1,0 +1,14 @@
+=== RUN   TestClaudeSubagentToolEvents
+=== RUN   TestClaudeSubagentToolEvents/Agent
+=== RUN   TestClaudeSubagentToolEvents/Task
+--- PASS: TestClaudeSubagentToolEvents (0.00s)
+    --- PASS: TestClaudeSubagentToolEvents/Agent (0.00s)
+    --- PASS: TestClaudeSubagentToolEvents/Task (0.00s)
+=== RUN   TestCodexSubagentAndToolErrorEvents
+=== RUN   TestCodexSubagentAndToolErrorEvents/Process_exited_with_code_0
+=== RUN   TestCodexSubagentAndToolErrorEvents/Process_exited_with_code_1
+--- PASS: TestCodexSubagentAndToolErrorEvents (0.00s)
+    --- PASS: TestCodexSubagentAndToolErrorEvents/Process_exited_with_code_0 (0.00s)
+    --- PASS: TestCodexSubagentAndToolErrorEvents/Process_exited_with_code_1 (0.00s)
+PASS
+ok  	github.com/vanderheijden86/b9s/internal/agents	0.003s
