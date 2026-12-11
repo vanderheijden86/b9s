@@ -1,0 +1,1 @@
+API source uses GET /v1/sessions?kind=any and paginated GET /v1/sessions/{id}/items. Kubernetes and API credentials unavailable for live verification. Test responses are synthetic, not recorded. Pull request association is not exposed by the current implementation. Session titles are used for lane discovery. ADR Mermaid CLI validation was not run.
