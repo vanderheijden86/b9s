@@ -847,12 +847,19 @@ recent_projects:        # b9s maintains this list; edit it to remove an entry
     path: /Users/me/src/b9s   # empty for a database without a local checkout
 # attachments:          # absent by default; see Attachments
 fleet:
-  pods:                 # Omnigent lane pods in :agents; off by default
+  pods:                 # Omnigent runner hosts in :agents and web; off by default
     enabled: false
     context: ""          # kubectl context; empty uses the current one
     namespace: ""
-    selector: ""         # label selector; empty means omnigent.ai/lane-stage
+    selector: ""         # empty selects Omnigent managed sandbox hosts
 ```
+
+For runner hosts, install `kubectl` and grant read access to Pods and their
+logs in the selected context and namespace. The default selector is
+`app.kubernetes.io/managed-by=omnigent,omnigent.ai/role=sandbox-host`.
+It can include hosts that do not run a lane. The agent classifier is shown
+when the Pod supplies it. Pod logs are host logs, and do not provide the
+individual session's conversation or context.
 
 `clipboard: auto` tries the system clipboard utility first and falls back to
 OSC 52 when that utility returns an error. `system` uses only the system utility.

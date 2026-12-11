@@ -22,6 +22,7 @@ import (
 
 	"golang.org/x/term"
 
+	"github.com/vanderheijden86/b9s/internal/agents"
 	"github.com/vanderheijden86/b9s/internal/datasource"
 	"github.com/vanderheijden86/b9s/pkg/config"
 	"github.com/vanderheijden86/b9s/pkg/debug"
@@ -31,6 +32,14 @@ import (
 )
 
 const defaultWebListen = "127.0.0.1:7979"
+
+func webAgentCollector(pods config.FleetPodsConfig) *agents.Collector {
+	var opts agents.Options
+	if pods.Enabled {
+		opts.Pods = &agents.PodSource{Context: pods.Context, Namespace: pods.Namespace, Selector: pods.Selector}
+	}
+	return agents.NewCollector(opts)
+}
 
 type webDoltDiscovery struct {
 	mu       sync.Mutex
@@ -280,6 +289,7 @@ func runWeb(args []string, stdout, stderr io.Writer) int {
 
 	srv, err := web.NewServer(web.Options{
 		Assets:       devAssetsFS(*devAssets),
+		Agents:       webAgentCollector(appCfg.Fleet.Pods),
 		Store:        store,
 		Writer:       ui.NewIssueWriter(),
 		Auth:         auth,

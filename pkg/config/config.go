@@ -219,7 +219,7 @@ type FleetPodsConfig struct {
 	Enabled   bool   `yaml:"enabled,omitempty"`
 	Context   string `yaml:"context,omitempty"`
 	Namespace string `yaml:"namespace,omitempty"`
-	// Selector is a label selector; empty means omnigent.ai/lane-stage.
+	// Selector is a label selector; empty selects Omnigent sandbox hosts.
 	Selector string `yaml:"selector,omitempty"`
 }
 
