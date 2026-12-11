@@ -176,6 +176,15 @@ func TestFleetLogsAndContextOpenFromTheTable(t *testing.T) {
 	}
 }
 
+func TestFleetLogsShowMentionedPullRequest(t *testing.T) {
+	b, _ := newFleetTest(t, fleetAgents)
+	b.snap.Sessions[0].PullRequest = "https://github.com/example/project/pull/42"
+	b, _ = fleetDrive(t, b, "enter")
+	if view := b.View(); !strings.Contains(view, "PR mentioned:") || !strings.Contains(view, "github.com/example/project/pull/42") {
+		t.Fatalf("logs view lacks pull request:\n%s", view)
+	}
+}
+
 // TestFleetLogsDrawOnTheKeyThatOpensThem pins that the logs page has its
 // lines on the frame after Enter, from what the last scan read, without
 // waiting for a command to return.

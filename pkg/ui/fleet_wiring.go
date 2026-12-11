@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"os"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -14,6 +15,9 @@ func (m Model) fleetCollectorOptions() agents.Options {
 	var opts agents.Options
 	if pods := m.appConfig.Fleet.Pods; pods.Enabled {
 		opts.Pods = &agents.PodSource{Context: pods.Context, Namespace: pods.Namespace, Selector: pods.Selector}
+	}
+	if src := m.appConfig.Fleet.Omnigent; src.Enabled {
+		opts.Omnigent = &agents.OmnigentSource{URL: src.URL, Token: os.Getenv("B9S_OMNIGENT_TOKEN")}
 	}
 	return opts
 }
