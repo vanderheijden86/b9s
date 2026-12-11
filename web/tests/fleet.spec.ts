@@ -58,6 +58,18 @@ async function show(page: Page, label?: string): Promise<void> {
 }
 
 test.describe("fleet views", () => {
+  test("agent APIs return fixture details and reject an unknown session", async ({ page, project }) => {
+    await open(page, project);
+    for (const route of ["api/agent", "api/agent/log", "api/agent/context"]) {
+      const response = await page.request.get(project.url + route + "?id=s-fleet-1");
+      expect(response.status(), route).toBe(200);
+      const body = await response.text();
+      expect(body.length, route).toBeGreaterThan(2);
+      const missing = await page.request.get(project.url + route + "?id=missing");
+      expect(missing.status(), route).toBe(404);
+    }
+  });
+
   test("the Fleet tab shows the board with a card for each live session", async ({ page, project }) => {
     await open(page, project);
     await show(page);
