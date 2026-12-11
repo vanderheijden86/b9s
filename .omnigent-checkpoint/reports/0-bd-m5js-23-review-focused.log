@@ -1,0 +1,16 @@
+=== RUN   TestCollectorPodSource
+=== RUN   TestCollectorPodSource/listing
+=== RUN   TestCollectorPodSource/listing_error
+--- PASS: TestCollectorPodSource (0.00s)
+    --- PASS: TestCollectorPodSource/listing (0.00s)
+    --- PASS: TestCollectorPodSource/listing_error (0.00s)
+=== RUN   TestBuildContextTotals
+=== RUN   TestBuildContextTotals/unattributed_remainder
+=== RUN   TestBuildContextTotals/estimates_exceed_window
+=== RUN   TestBuildContextTotals/empty_window
+--- PASS: TestBuildContextTotals (0.00s)
+    --- PASS: TestBuildContextTotals/unattributed_remainder (0.00s)
+    --- PASS: TestBuildContextTotals/estimates_exceed_window (0.00s)
+    --- PASS: TestBuildContextTotals/empty_window (0.00s)
+PASS
+ok  	github.com/vanderheijden86/b9s/internal/agents	0.006s
