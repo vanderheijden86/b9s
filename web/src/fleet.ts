@@ -58,7 +58,7 @@ async function load(): Promise<void> {
   const mine = ++seq;
   const page = F.page;
   try {
-    if (page === "board" || page === "projects" || page === "constellation") {
+    if (page !== "agent") {
       const fleet = await getJSON<FleetResponse>("api/fleet");
       if (mine !== seq) return;
       F.fleet = fleet;
@@ -242,7 +242,7 @@ function taskHTML(s: AgentSession): string {
     ? `<div class="fl-card"><span class="fl-id">${issue ? `<button class="fl-id" data-nav="${esc(s.task_id)}">${esc(s.task_id)}</button>` : esc(s.task_id)}</span><span class="fl-ct">${esc(issue ? issue.t : "Not in the open project")}</span>${issue ? `<small class="fl-mut">${esc(issue.status)} · P${issue.priority} · ${esc(issue.type)}</small>` : ""}</div>`
     : `<div class="fl-mut">No task named in this session.</div>`;
   return `<div class="fl-eyebrow">Task</div>${task}<div class="fl-eyebrow">Session</div>`
-    + row("Role", esc(s.role || "interactive")) + row("Branch", esc(s.branch)) + row("Where", esc(s.where_label || s.where_kind || "no process"))
+    + row("Role", esc(s.role || "interactive")) + row("Branch", esc(s.branch)) + row("PR mentioned", esc(s.pull_request)) + row("Where", esc(s.where_label || s.where_kind || "no process"))
     + row("Folder", `<span class="fl-path">${esc(s.cwd)}</span>`) + row("Model", esc(s.model))
     + row("Tokens", `${k(s.context_tokens)} window · ${k(s.total_tokens)} total · ${s.tokens_per_min}/min`)
     + row("Tool calls", `${s.tool_calls}${s.errors ? ` · <span class="fl-bad">${s.errors} errors</span>` : ""}`) + row("Compactions", String(s.compactions))
@@ -464,7 +464,8 @@ function draw(): void {
   if (!host || host.hidden) return;
   const tab = F.page === "agent" ? F.from : F.page;
   const nav = F.page === "agent" ? "" : `<nav class="fl-nav" aria-label="Fleet pages">${PAGES.map(p => `<button class="${p.id === tab ? "on" : ""}" data-fl="${p.id}" aria-current="${p.id === tab ? "page" : "false"}">${p.label}</button>`).join("")}${summary()}</nav>`;
-  const html = nav + `<div class="fl-body" id="flBody">${F.loading && !F.fleet && !F.matrix && !F.timeline && F.page !== "agent" ? empty("Reading agent sessions…") : pageHTML()}</div>`;
+  const warning = F.fleet?.pod_error ? `<div class="fl-warn" role="alert">Agent source: ${esc(F.fleet.pod_error)}</div>` : "";
+  const html = nav + warning + `<div class="fl-body" id="flBody">${F.loading && !F.fleet && !F.matrix && !F.timeline && F.page !== "agent" ? empty("Reading agent sessions…") : pageHTML()}</div>`;
   // A poll that changed nothing must not redraw: it would close open log details and reset scrolling.
   const sig = F.page + "|" + F.hours + "|" + [...F.kinds].join() + "|" + html;
   if (sig === lastSig) return;

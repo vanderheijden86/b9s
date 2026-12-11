@@ -253,6 +253,7 @@ type AgentSession struct {
 	Project        string `json:"project"`
 	Cwd            string `json:"cwd"`
 	Branch         string `json:"branch"`
+	PullRequest    string `json:"pull_request"`
 	Role           string `json:"role"`
 	TaskID         string `json:"task_id"`
 	State          string `json:"state"`

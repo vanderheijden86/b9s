@@ -58,6 +58,18 @@ async function show(page: Page, label?: string): Promise<void> {
 }
 
 test.describe("fleet views", () => {
+  test("shows an agent source error", async ({ page, project }) => {
+    await page.route("**/api/fleet", async route => {
+      const response = await route.fetch();
+      const body = await response.json();
+      body.pod_error = "Omnigent request: HTTP 401";
+      await route.fulfill({ response, json: body });
+    });
+    await open(page, project);
+    await show(page);
+    await expect(fleet(page).getByRole("alert")).toContainText("Omnigent request: HTTP 401");
+  });
+
   test("the Fleet tab shows the board with a card for each live session", async ({ page, project }) => {
     await open(page, project);
     await show(page);
@@ -77,6 +89,20 @@ test.describe("fleet views", () => {
     await expect(fleet(page).locator(".fl-stack")).toBeVisible();
     await expect(fleet(page)).toContainText("Instructions");
     await expect(fleet(page)).toContainText("claude-opus-5-5");
+  });
+
+  test("the session page shows a mentioned pull request", async ({ page, project }) => {
+    await page.route("**/api/agent?id=*", async route => {
+      const response = await route.fetch();
+      const body = await response.json();
+      body.pull_request = "https://github.com/example/project/pull/42";
+      await route.fulfill({ response, json: body });
+    });
+    await open(page, project);
+    await show(page);
+    await fleet(page).locator("[data-fl-agent]").first().click();
+    await expect(fleet(page)).toContainText("PR mentioned");
+    await expect(fleet(page)).toContainText("https://github.com/example/project/pull/42");
   });
 
   test("a log filter switches one kind of line off and on", async ({ page, project }) => {

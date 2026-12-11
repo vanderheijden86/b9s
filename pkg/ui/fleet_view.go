@@ -329,6 +329,9 @@ func (b FleetBrowser) logsBody(h int) []string {
 		}
 	}
 	lines := []string{title}
+	if s.PullRequest != "" {
+		lines = append(lines, b.muted(" PR mentioned: ")+s.PullRequest)
+	}
 	if b.logErr != "" {
 		lines = append(lines, b.style(b.theme.Blocked).Render(" "+b.logErr))
 	}

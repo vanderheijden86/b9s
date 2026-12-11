@@ -847,12 +847,35 @@ recent_projects:        # b9s maintains this list; edit it to remove an entry
     path: /Users/me/src/b9s   # empty for a database without a local checkout
 # attachments:          # absent by default; see Attachments
 fleet:
-  pods:                 # Omnigent lane pods in :agents; off by default
+  omnigent:
+    enabled: false
+    url: "https://omnigent.example" # Omnigent server URL
+  pods:                 # Omnigent runner hosts in :agents and web; off by default
     enabled: false
     context: ""          # kubectl context; empty uses the current one
     namespace: ""
-    selector: ""         # label selector; empty means omnigent.ai/lane-stage
+    selector: ""         # empty selects Omnigent managed sandbox hosts
 ```
+
+To read lane sessions, set `fleet.omnigent.enabled` and `fleet.omnigent.url`,
+and provide an Omnigent bearer token in `B9S_OMNIGENT_TOKEN` when starting
+b9s. The identity needs read access to the lane sessions. b9s reads session
+summaries and conversation items through the Omnigent API. The log and
+context show the items the API exposes. Token sizes are estimates, and the
+API does not necessarily expose the full model prompt or context window.
+Session discovery uses titles in the form `lane: project/task` and their
+child sessions.
+The session page labels a pull request as mentioned when its conversation
+explicitly names the URL or a `gh pr create` or `gh pr view` call returns
+the URL. This is conversation evidence, not a check of the pull request's
+current state. A missing mention does not mean that no pull request exists.
+
+For runner hosts, install `kubectl` and grant read access to Pods and their
+logs in the selected context and namespace. The default selector is
+`app.kubernetes.io/managed-by=omnigent,omnigent.ai/role=sandbox-host`.
+It can include hosts that do not run a lane. The agent classifier is shown
+when the Pod supplies it. Pod logs are host logs, and do not provide the
+individual session's conversation or context.
 
 `clipboard: auto` tries the system clipboard utility first and falls back to
 OSC 52 when that utility returns an error. `system` uses only the system utility.
