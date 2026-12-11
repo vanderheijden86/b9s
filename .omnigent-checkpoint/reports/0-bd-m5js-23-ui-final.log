@@ -1,0 +1,14 @@
+=== RUN   TestFleetAgentsSortAndFilter
+=== RUN   TestFleetAgentsSortAndFilter/project
+=== RUN   TestFleetAgentsSortAndFilter/state
+=== RUN   TestFleetAgentsSortAndFilter/context
+=== RUN   TestFleetAgentsSortAndFilter/case_insensitive_filter
+=== RUN   TestFleetAgentsSortAndFilter/no_matches
+--- PASS: TestFleetAgentsSortAndFilter (0.00s)
+    --- PASS: TestFleetAgentsSortAndFilter/project (0.00s)
+    --- PASS: TestFleetAgentsSortAndFilter/state (0.00s)
+    --- PASS: TestFleetAgentsSortAndFilter/context (0.00s)
+    --- PASS: TestFleetAgentsSortAndFilter/case_insensitive_filter (0.00s)
+    --- PASS: TestFleetAgentsSortAndFilter/no_matches (0.00s)
+PASS
+ok  	github.com/vanderheijden86/b9s/pkg/ui	0.043s
