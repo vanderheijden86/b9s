@@ -1,0 +1,4 @@
+Required checks remaining under bd-m5js.24:
+1. Live cluster run: timeout 10s kubectl config current-context exited 1: current-context is not set. timeout 15s kubectl get pods -n omnigent -o json exited 1: localhost:8080 connection refused.
+2. Recorded raw API fixtures: omnigent session export --id 0951b22b4b484aa8a765909303a119ee --server http://omnigent.omnigent.svc.cluster.local --output /tmp/bd-m5js.24-own-session.jsonl exited 1 with HTTP 401. B9S_OMNIGENT_TOKEN is not set. The session-history tool supplies a compact projection, not raw REST items.
+3. Authoritative PR association: implemented conversation mentions only. GET /v1/sessions/{id}/resources/github can update the runner session PR registry via _associate_discovered_pr. A read-only authoritative source is required under the no-cluster-writes constraint.
