@@ -1,0 +1,6 @@
+=== RUN   TestFleetAgentsEmptyState
+--- PASS: TestFleetAgentsEmptyState (0.00s)
+=== RUN   TestFleetLogsShowsReadError
+--- PASS: TestFleetLogsShowsReadError (0.00s)
+PASS
+ok  	github.com/vanderheijden86/b9s/pkg/ui	0.035s
