@@ -25,3 +25,30 @@ func TestParsePodLog(t *testing.T) {
 		t.Fatalf("events = %+v", ev)
 	}
 }
+
+func TestParsePodsPhases(t *testing.T) {
+	for _, tc := range []struct {
+		phase string
+		want  State
+	}{
+		{"Pending", StatePending},
+		{"Running", StateRunning},
+		{"Failed", StateFailed},
+		{"Succeeded", StateDone},
+		{"Unknown", StateDone},
+	} {
+		t.Run(tc.phase, func(t *testing.T) {
+			data := []byte(`{"items":[{"metadata":{"name":"pod","namespace":"lane"},"status":{"phase":"` + tc.phase + `"}}]}`)
+			got, err := ParsePods(data, time.Time{})
+			if err != nil || len(got) != 1 || got[0].State != tc.want {
+				t.Fatalf("ParsePods = %+v, %v; want state %s", got, err, tc.want)
+			}
+		})
+	}
+}
+
+func TestParsePodsRejectsInvalidJSON(t *testing.T) {
+	if _, err := ParsePods([]byte(`{"items":`), time.Time{}); err == nil {
+		t.Fatal("expected invalid JSON error")
+	}
+}
