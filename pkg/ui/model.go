@@ -4853,6 +4853,23 @@ func (m *Model) renderHelpOverlay() string {
 		return panelStyle.Render(content.String())
 	}
 
+	commandSection := []struct{ key, desc string }{
+		{":branch", "Show branch by issue ID"},
+		{":bug", "Show bugs"},
+		{":chore", "Show chores"},
+		{":epic", "Show epics"},
+		{":feature", "Show features"},
+		{":forget N", "Forget recent project N"},
+		{":issues", "Show all issue types"},
+		{":layout", "Toggle split layout"},
+		{":mouse", "Toggle mouse capture"},
+		{":preview", "Preview an issue"},
+		{":project", "List projects"},
+		{":task", "Show tasks"},
+		{":update", "Open update confirmation"},
+		{":wrap", "Toggle title wrapping"},
+	}
+
 	statusSection := []struct{ key, desc string }{
 		{"◌ metrics", "Phase 2 metrics computing"},
 		{"⚠ age", "Snapshot getting stale"},
@@ -4876,6 +4893,7 @@ func (m *Model) renderHelpOverlay() string {
 		{"Graph View", "🔍", 3, viewKeyHelp(focusGraph)},
 		{"Detail View", "✏", 4, viewKeyHelp(focusDetail)},
 		{"Help Search", "🔍", 3, viewKeyHelp(focusHelp)},
+		{"Commands", ":", 1, commandSection},
 		{"Status", "🩺", 2, statusSection},
 	}
 	query := m.helpSearchInput.Value()
