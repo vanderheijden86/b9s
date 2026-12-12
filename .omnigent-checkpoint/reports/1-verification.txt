@@ -1,0 +1,36 @@
+bd-l0ph implementer verification
+Repository /home/omnigent/workspace/b9s
+Assigned base and PR target main, delivery omnigent/bd-l0ph
+HEAD and fetched base 5d6e027cdbc0e725f95c99a07f045e1844b11184
+Exact remote delivery probe exited 2 (absent). Clean preflight, no required ancestry, no prior checkpoint.
+
+Prior lane: stable 2.903 s, isolated FTS5 2.935 s. This runner's unchanged isolated test passed at 1.12 s. Three profiled repetitions before: 1.37, 1.47, 0.64 s. After: 0.84, 0.76, 0.35 s. Focused unprofiled after: 0.41, 0.50, 0.63 s. Stable after: 0.51 s. Times reported by Go include test setup. pkg/ui/integration_test.go and Makefile match HEAD. The original loop contains 600 key messages and a two-second limit. In board focus, g routes to board navigation. Targeted PTY coverage also exercises graph entry.
+
+Repeated allocation and copying of the Model at interface and value-receiver boundaries drove garbage collection. Matched three-run memory profiles: 2792.60 MiB before, 760.92 MiB after. CPU samples in runtime.gcDrain: 1.20 s before, 0.32 s after. Board refresh was 127.99 MiB cumulative before, about 4.6% of sampled allocation. The tree E guard failed at 1548496 B/key before production edits and passed at 344264–344265 B/key after. Cap 524288 B/key.
+
+Environment Go 1.25.5 linux/amd64, 12 visible CPUs, four-CPU cgroup quota, 8 GiB memory limit. GOMAXPROCS and GODEBUG unset. Neither profile window showed cgroup quota throttling. Stable observed five throttled periods. Earlier lane runner telemetry is unavailable.
+
+Commands (ev=/tmp/bd-l0ph.va10FY):
+  timeout 120s go mod download
+  timeout 240s env CGO_CFLAGS=-DSQLITE_ENABLE_FTS5 go test ./pkg/ui -run '^TestViewSwitchingPerformance$' -count=1 -timeout=30s -v
+  timeout 180s env CGO_CFLAGS=-DSQLITE_ENABLE_FTS5 go test ./pkg/ui -run '^TestViewSwitchingPerformance$' -count=3 -timeout=40s -v -cpuprofile "$ev/before.cpu" -memprofile "$ev/before.mem" -o "$ev/before.test"
+  timeout 120s env CGO_CFLAGS=-DSQLITE_ENABLE_FTS5 go test ./pkg/ui -run '^TestTreeKeyAllocationBudget$' -count=1 -timeout=30s -v
+  timeout 120s env CGO_CFLAGS=-DSQLITE_ENABLE_FTS5 go test ./pkg/ui -run '^Test(TreeKeyAllocationBudget|ViewSwitchingPerformance)$' -count=3 -timeout=40s -v
+  GOFLAGS='-v -count=1' timeout --kill-after=10s 660s make test-stable
+  timeout 180s env CGO_CFLAGS=-DSQLITE_ENABLE_FTS5 go test ./pkg/ui -run '^TestViewSwitchingPerformance$' -count=3 -timeout=40s -v -cpuprofile "$ev/after.cpu" -memprofile "$ev/after.mem" -o "$ev/after.test"
+  go tool pprof -top -cum -nodecount=30 "$ev/before.test" "$ev/before.cpu"
+  go tool pprof -top -cum -nodecount=30 "$ev/after.test" "$ev/after.cpu"
+  go tool pprof -top -alloc_space -nodecount=25 "$ev/before.test" "$ev/before.mem"
+  go tool pprof -top -alloc_space -nodecount=25 "$ev/after.test" "$ev/after.mem"
+  timeout 240s go build ./...
+  timeout 180s go vet ./...
+  timeout 180s env CGO_CFLAGS=-DSQLITE_ENABLE_FTS5 go test ./tests/e2e -run '^(TestBoardNavigationRoutingE2E|TestBoardStatusKeysFillQueryBarE2E|TestDependencyGraphView)$' -count=1 -timeout=120s -v
+  gofmt -l /home/omnigent/workspace/b9s/pkg/ui/memory_view.go /home/omnigent/workspace/b9s/pkg/ui/model.go /home/omnigent/workspace/b9s/pkg/ui/model_test.go
+  git diff --check
+  git diff --exit-code HEAD -- /home/omnigent/workspace/b9s/pkg/ui/integration_test.go /home/omnigent/workspace/b9s/Makefile
+
+Results (pass/fail/skip, including subtests):
+  Before 1/0/0. Profiles 3/0/0 each. Red 0/1/0. Focused green 6/0/0.
+  Stable suite 5132/0/20. Skips are optional fixtures, service contracts and stress tests.
+  PTY 6/0/0. Build, vet, format, whitespace and original fixture diff checks clean.
+  Preview not_applicable. Implementation remains in an uncommitted delivery worktree.
