@@ -219,6 +219,8 @@ A `Checkout` value can only be built by `NewCheckout` from a folder that has a `
 
 Bulk actions act on the marked issues, or on the cursor row when nothing is marked. See [ADR 0011](adr/0011-bulk-actions-act-on-marks-else-cursor.md).
 
+A bulk close requests JSON output from `bd`. If `bd` reports a partial failure, the writer lists the closed IDs when the success and refusal records account for every target. Incomplete records leave the closed IDs unknown. The store remains the source of truth for issue status.
+
 ## Projects and the catalog
 
 The header lists recent projects from `config.yaml`, not folders discovered by scanning. A new project takes key `1`, a known project keeps its key, and `lock_recent` freezes the list. A recent project whose database denies the startup user is left out of the header for the session, and its counts always come from the checkout's configured source. See [ADR 0008](adr/0008-list-recent-projects-instead-of-discovered-folders.md) and [ADR 0015](adr/0015-hide-recent-projects-the-startup-user-cannot-read.md).
