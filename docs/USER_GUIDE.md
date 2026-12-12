@@ -664,6 +664,7 @@ Opening a graph workspace with plain `b9s` loads its Issues from the workspace's
 | `:layout` | | Stack the detail pane below the tree, or put it back to the right |
 | `:wrap` | | Wrap long titles onto extra lines, or truncate them again, as `v` does |
 | `:preview` | | Preview the selected issue, or choose one from the detail pane, as `Ctrl-P` does |
+| `:update` | | Ask for confirmation before installing an available b9s update |
 | `:branch <id>` | | Select the issue and show only its top-level branch, as the first `f` does. The short id shown on screen works too |
 
 ## Steering b9s from another program
