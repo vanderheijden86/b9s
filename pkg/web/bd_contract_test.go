@@ -114,6 +114,34 @@ func TestBDContract_EveryWriteB9sMakes(t *testing.T) {
 		}
 	}
 
+	t.Run("PartialClose", func(t *testing.T) {
+		first := contractCreate(t, w, map[string]string{"title": "First survivor"})
+		refused := contractCreate(t, w, map[string]string{"title": "Assigned elsewhere", "assignee": "alice"})
+		last := contractCreate(t, w, map[string]string{"title": "Second survivor"})
+		result := w.CloseIssues([]string{first, refused, last})().(ui.BdResultMsg)
+
+		for _, id := range []string{first, last} {
+			if got := contractIssue(t, projectDir, id); got.Status != model.StatusClosed {
+				t.Fatalf("%s has status %q, want closed", id, got.Status)
+			}
+		}
+		if got := contractIssue(t, projectDir, refused); got.Status != model.StatusOpen {
+			t.Fatalf("%s has status %q, want open", refused, got.Status)
+		}
+
+		const summary = "1 of 3 issues failed to close"
+		if result.Success && !strings.Contains(result.Output, summary) {
+			t.Skip("this bd release returns success after a partial close")
+		}
+		if result.Success || result.Error == nil || !strings.Contains(result.Output, summary) {
+			t.Fatalf("want a failed batch with %q in bd output, got %+v", summary, result)
+		}
+		want := "batch partly closed. Closed IDs: " + first + ", " + last
+		if !strings.HasPrefix(result.Error.Error(), want) {
+			t.Errorf("error = %q, want prefix %q", result.Error, want)
+		}
+	})
+
 	spare1 := contractCreate(t, w, map[string]string{"title": "Spare one"})
 	spare2 := contractCreate(t, w, map[string]string{"title": "Spare two"})
 	spare3 := contractCreate(t, w, map[string]string{"title": "Spare three"})

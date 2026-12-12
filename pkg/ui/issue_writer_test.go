@@ -275,6 +275,48 @@ func TestIssueWriter_RunBatch_TimeoutMessageWarnsOfPartialWrite(t *testing.T) {
 	}
 }
 
+func TestIssueWriter_RunBatch_PartialCloseReporting(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("fake bd script needs a POSIX shell")
+	}
+	const first = "✓ Closed bd-1 — First: Closed"
+	const last = "✓ Closed bd-3: Closed"
+	const summary = "Error: 1 of 3 issues failed to close"
+	ids := []string{"bd-1", "bd-2", "bd-3"}
+	for _, tc := range []struct {
+		name       string
+		op         BdOperation
+		output     string
+		wantPrefix string
+	}{
+		{"complete", BdOpClose, last + "\n" + first + "\n" + summary, "batch partly closed. Closed IDs: bd-1, bd-3:"},
+		{"incomplete", BdOpClose, first + "\n✓ Closed bd-30: Closed\n" + summary, "batch partly closed. Confirmed closed IDs: bd-1. Other outcomes are uncertain:"},
+		{"count only", BdOpClose, summary, "batch partly closed. Could not identify which IDs closed:"},
+		{"conflicting count", BdOpClose, first + "\n" + last + "\nError: 2 of 3 issues failed to close", "batch partly closed. Could not identify which IDs closed:"},
+		{"all refused", BdOpClose, "Error: 3 of 3 issues failed to close", "Error: 3 of 3 issues failed to close:"},
+		{"unrelated close error", BdOpClose, "Error: database unavailable", "Error: database unavailable:"},
+		{"other operation", BdOpDelete, first + "\n" + summary, first + "\n" + summary + ":"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "bd")
+			script := "#!/bin/sh\ncat <<'EOF'\n" + tc.output + "\nEOF\nexit 1\n"
+			if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			w := &IssueWriter{bdPath: path, available: true}
+			w.SetCheckout(testCheckout(t))
+
+			result := w.runBatch(tc.op, ids, nil)().(BdResultMsg)
+			if result.Success || result.Error == nil || result.Output != tc.output {
+				t.Fatalf("want failure and original CLI output, got %+v", result)
+			}
+			if !strings.HasPrefix(result.Error.Error(), tc.wantPrefix) {
+				t.Errorf("error = %q, want prefix %q", result.Error, tc.wantPrefix)
+			}
+		})
+	}
+}
+
 // TestIssueWriter_RunBatch_BudgetScalesWithBatchSize proves the scaled budget
 // actually buys a batch more time than a single write gets: a bd that takes
 // longer than bdRunTimeout alone, but less than bdRunTimeout plus
