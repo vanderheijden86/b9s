@@ -56,8 +56,9 @@ type Instance struct {
 }
 
 const (
-	ioTimeout  = 2 * time.Second
-	maxRequest = 4096
+	ioTimeout    = 2 * time.Second
+	probeTimeout = 100 * time.Millisecond
+	maxRequest   = 4096
 )
 
 // DefaultDir is where instances register: B9S_CONTROL_DIR when set, else
@@ -156,8 +157,8 @@ func (s *Server) Close() error {
 	return err
 }
 
-// List returns the registered instances whose process is alive, removing the
-// registrations that a crashed b9s left behind.
+// List returns instances with a live process and a listening socket. It removes
+// registrations for dead processes and sockets that are missing or refuse a connection.
 func List(dir string) ([]Instance, error) {
 	paths, err := filepath.Glob(filepath.Join(dir, "*.json"))
 	if err != nil {
@@ -174,14 +175,45 @@ func List(dir string) ([]Instance, error) {
 		if json.Unmarshal(data, &inst) != nil || inst.PID <= 0 {
 			continue
 		}
-		if !alive(inst.PID) {
-			_ = os.Remove(path)
-			_ = os.Remove(inst.Socket)
-			continue
+		if alive(inst.PID) {
+			conn, err := net.DialTimeout("unix", inst.Socket, probeTimeout)
+			if err == nil {
+				_ = conn.Close()
+				out = append(out, inst)
+				continue
+			}
+			// A timeout or permission error does not establish that the listener is gone.
+			if !errors.Is(err, syscall.ECONNREFUSED) && !errors.Is(err, os.ErrNotExist) {
+				continue
+			}
 		}
-		out = append(out, inst)
+		_ = os.Remove(path)
+		removeStaleSocket(dir, inst.Socket)
 	}
 	return out, nil
+}
+
+func removeStaleSocket(dir, socket string) {
+	absDir, err := filepath.Abs(dir)
+	if err != nil {
+		return
+	}
+	absSocket, err := filepath.Abs(socket)
+	if err != nil {
+		return
+	}
+	name, err := filepath.Rel(absDir, absSocket)
+	if err != nil || !filepath.IsLocal(name) {
+		return
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return
+	}
+	defer root.Close()
+	if info, err := root.Lstat(name); err == nil && info.Mode()&os.ModeSocket != 0 {
+		_ = root.Remove(name)
+	}
 }
 
 func alive(pid int) bool {

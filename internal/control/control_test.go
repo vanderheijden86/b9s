@@ -1,6 +1,8 @@
 package control
 
 import (
+	"encoding/json"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
@@ -87,20 +89,85 @@ func TestCloseRemovesTheSocketAndRegistration(t *testing.T) {
 
 func TestListDropsRegistrationsOfDeadProcesses(t *testing.T) {
 	dir := shortDir(t)
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		t.Fatal(err)
-	}
+	outside := closedSocket(t, shortDir(t))
 	stale := filepath.Join(dir, "999999.json")
-	if err := os.WriteFile(stale, []byte(`{"pid":999999,"socket":"/nowhere"}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	writeRegistration(t, stale, Instance{PID: 999999, Socket: outside})
 
 	instances, err := List(dir)
 	if err != nil || len(instances) != 0 {
 		t.Fatalf("List = %+v, %v; want no live instances", instances, err)
 	}
 	if _, err := os.Stat(stale); !os.IsNotExist(err) {
-		t.Fatal("stale registration was not removed")
+		t.Fatalf("stale registration still present: stat error = %v", err)
+	}
+	if _, err := os.Stat(outside); err != nil {
+		t.Fatalf("outside socket was not preserved: %v", err)
+	}
+}
+
+func closedSocket(t *testing.T, dir string) string {
+	t.Helper()
+	path := filepath.Join(dir, "stale.sock")
+	ln, err := net.ListenUnix("unix", &net.UnixAddr{Name: path, Net: "unix"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ln.SetUnlinkOnClose(false)
+	if err := ln.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func writeRegistration(t *testing.T, path string, inst Instance) {
+	t.Helper()
+	data, err := json.Marshal(inst)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestListRemovesStaleRegistrationForALivePID(t *testing.T) {
+	dir := shortDir(t)
+	socket := closedSocket(t, dir)
+	stale := filepath.Join(dir, "stale.json")
+	writeRegistration(t, stale, Instance{PID: os.Getpid(), Socket: socket})
+
+	instances, err := List(dir)
+	if err != nil || len(instances) != 0 {
+		t.Errorf("List = %+v, %v; want no live instances", instances, err)
+	}
+	for _, path := range []string{stale, socket} {
+		if _, err := os.Stat(path); !os.IsNotExist(err) {
+			t.Errorf("stale path %s still present: stat error = %v", path, err)
+		}
+	}
+}
+
+func TestPickChoosesTheOnlyListenerDespiteAStaleRegistration(t *testing.T) {
+	dir := shortDir(t)
+	srv, err := Serve(dir, Instance{PID: os.Getpid()}, func(Request) error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer srv.Close()
+
+	stale := filepath.Join(dir, "stale.json")
+	writeRegistration(t, stale, Instance{PID: os.Getpid(), Socket: filepath.Join(dir, "missing.sock")})
+
+	instances, err := List(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := Pick(instances, nil, Selector{})
+	if err != nil || got.Socket != srv.sockPath {
+		t.Fatalf("Pick = %+v, %v; want listener at %s", got, err, srv.sockPath)
+	}
+	if _, err := os.Stat(stale); !os.IsNotExist(err) {
+		t.Fatalf("registration for missing socket still present: stat error = %v", err)
 	}
 }
 
