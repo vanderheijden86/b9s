@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/vanderheijden86/b9s/pkg/model"
 )
@@ -69,6 +70,34 @@ func (m *Model) showInDetail(id string) bool {
 // graph keep their own cursor.
 func (m Model) detailSiblingNavAvailable() bool {
 	return m.treeViewActive && !m.isBoardView && !m.isGraphView
+}
+
+func (m *Model) stepDetailSibling(step int) {
+	node := m.tree.SelectedNode()
+	if node == nil {
+		return
+	}
+	if node.Parent == nil {
+		if step > 0 {
+			m.tree.NextSibling()
+		} else {
+			m.tree.PrevSibling()
+		}
+		return
+	}
+
+	ids := detailChildIDs(*node.Parent.Issue, m.issueMap)
+	current := slices.Index(ids, node.Issue.ID)
+	if current < 0 {
+		return
+	}
+	// Select only rows the tree already exposes under the active filter.
+	for i := current + step; i >= 0 && i < len(ids); i += step {
+		if m.tree.SelectByID(ids[i]) {
+			m.tree.ensureCursorVisible()
+			return
+		}
+	}
 }
 
 // The tree and the board can show issues the filtered list does not hold: a
