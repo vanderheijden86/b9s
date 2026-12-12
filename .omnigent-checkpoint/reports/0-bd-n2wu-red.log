@@ -1,0 +1,32 @@
+=== RUN   TestScopedHotkeyPrecedence
+    hotkeys_test.go:224: invalid hotkeys: line 6: hotkey "list": unknown field "view", want shortCut, description, command, override or keepHistory
+--- FAIL: TestScopedHotkeyPrecedence (0.00s)
+=== RUN   TestHotkeyUnbindConsumesKeyOnlyInItsView
+    hotkeys_test.go:264: invalid hotkeys: line 7: hotkey "free": unknown field "view", want shortCut, description, command, override or keepHistory
+--- FAIL: TestHotkeyUnbindConsumesKeyOnlyInItsView (0.00s)
+=== RUN   TestScopedHotkeyDoesNotConsumeQueryText
+    hotkeys_test.go:307: invalid hotkeys: line 3: hotkey "free": unknown field "view", want shortCut, description, command, override or keepHistory
+--- FAIL: TestScopedHotkeyDoesNotConsumeQueryText (0.00s)
+=== RUN   TestScopedHotkeyValidation
+=== RUN   TestScopedHotkeyValidation/unknown_view
+    hotkeys_test.go:334: invalid hotkeys: line 3: hotkey "first": unknown field "view", want shortCut, description, command, override or keepHistory
+=== RUN   TestScopedHotkeyValidation/both_actions
+    hotkeys_test.go:334: invalid hotkeys: line 3: hotkey "first": unknown field "view", want shortCut, description, command, override or keepHistory
+=== RUN   TestScopedHotkeyValidation/requires_override
+    hotkeys_test.go:334: invalid hotkeys: line 3: hotkey "first": unknown field "view", want shortCut, description, command, override or keepHistory
+=== RUN   TestScopedHotkeyValidation/free_key
+    hotkeys_test.go:334: invalid hotkeys: line 3: hotkey "first": unknown field "view", want shortCut, description, command, override or keepHistory
+=== RUN   TestScopedHotkeyValidation/reserved_key
+    hotkeys_test.go:334: invalid hotkeys: line 3: hotkey "first": unknown field "view", want shortCut, description, command, override or keepHistory
+=== RUN   TestScopedHotkeyValidation/same_view
+    hotkeys_test.go:334: invalid hotkeys: line 3: hotkey "first": unknown field "view", want shortCut, description, command, override or keepHistory
+--- FAIL: TestScopedHotkeyValidation (0.01s)
+    --- FAIL: TestScopedHotkeyValidation/unknown_view (0.00s)
+    --- FAIL: TestScopedHotkeyValidation/both_actions (0.00s)
+    --- FAIL: TestScopedHotkeyValidation/requires_override (0.00s)
+    --- FAIL: TestScopedHotkeyValidation/free_key (0.00s)
+    --- FAIL: TestScopedHotkeyValidation/reserved_key (0.00s)
+    --- FAIL: TestScopedHotkeyValidation/same_view (0.00s)
+FAIL
+FAIL	github.com/vanderheijden86/b9s/pkg/ui	0.143s
+FAIL
