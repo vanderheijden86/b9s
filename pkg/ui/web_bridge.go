@@ -39,7 +39,7 @@ type ProjectCounts struct {
 // ProbeProjects loads every project in parallel, as the header does, and
 // returns counts and reachability keyed by ProjectKey.
 func ProbeProjects(projects []config.Project, startupUser string) (map[string]ProjectCounts, map[string]datasource.Reachability) {
-	counts, reach := probeProjects(projects, startupUser)
+	counts, reach := probeProjects(projects, startupUser, false)
 	out := make(map[string]ProjectCounts, len(counts))
 	for key, c := range counts {
 		out[key] = ProjectCounts{Open: c.open, InProgress: c.inProgress, Ready: c.ready, Blocked: c.blocked}
@@ -50,10 +50,10 @@ func ProbeProjects(projects []config.Project, startupUser string) (map[string]Pr
 // ProjectOpenTarget is what the header opens for project: its checkout, or its
 // database read as the startup user when it has none.
 func ProjectOpenTarget(project config.Project, startupUser string) datasource.OpenTarget {
-	return openTargetFor(project, startupUser)
+	return openTargetFor(project, startupUser, false)
 }
 
 // AllProjectsDBs lists the databases the all-projects view combines.
 func AllProjectsDBs(projects []config.Project, startupUser string) []datasource.DoltDBInfo {
-	return allProjectsDBsFor(projects, startupUser)
+	return allProjectsDBsFor(projects, startupUser, false)
 }

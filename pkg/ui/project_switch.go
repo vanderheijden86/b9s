@@ -89,16 +89,16 @@ func (m Model) beginProjectSwitch(project config.Project) (Model, tea.Cmd) {
 // otherwise from its database as the startup project's Dolt user, the only
 // credential b9s holds for it.
 func (m Model) openTargetFor(project config.Project) datasource.OpenTarget {
-	return openTargetFor(project, m.startupDoltUser)
+	return openTargetFor(project, m.startupDoltUser, m.startupDoltPasswordless)
 }
 
-func openTargetFor(project config.Project, startupDoltUser string) datasource.OpenTarget {
+func openTargetFor(project config.Project, startupDoltUser string, startupPasswordless bool) datasource.OpenTarget {
 	path := project.ResolvedPath()
 	if _, ok := NewCheckout(path); ok {
 		return datasource.OpenTarget{Name: project.Name, Dir: path}
 	}
 	if project.Database != "" {
-		source := databaseSource(project, startupDoltUser)
+		source := databaseSource(project, startupDoltUser, startupPasswordless)
 		return datasource.OpenTarget{Name: project.Name, Dolt: &source}
 	}
 	return datasource.OpenTarget{Name: project.Name, Dir: path}

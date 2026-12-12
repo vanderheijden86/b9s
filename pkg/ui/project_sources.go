@@ -24,16 +24,17 @@ func (m Model) projectSources(project config.Project) ([]datasource.DataSource, 
 	if project.Database == "" {
 		return nil, nil
 	}
-	return []datasource.DataSource{databaseSource(project, m.startupDoltUser)}, nil
+	return []datasource.DataSource{databaseSource(project, m.startupDoltUser, m.startupDoltPasswordless)}, nil
 }
 
 // databaseSource reads project straight from its Dolt database as user.
-func databaseSource(project config.Project, user string) datasource.DataSource {
+func databaseSource(project config.Project, user string, passwordless bool) datasource.DataSource {
 	return datasource.DataSource{
-		Type:     datasource.SourceTypeDolt,
-		Path:     project.Host,
-		Database: project.Database,
-		User:     user,
+		Type:         datasource.SourceTypeDolt,
+		Path:         project.Host,
+		Database:     project.Database,
+		User:         user,
+		Passwordless: passwordless,
 	}
 }
 
@@ -106,10 +107,10 @@ func projectKey(project config.Project) string {
 // checkouts' metadata, and those of projects opened without a checkout, read
 // as the startup user.
 func (m Model) allProjectsDBs() []datasource.DoltDBInfo {
-	return allProjectsDBsFor(m.allProjects, m.startupDoltUser)
+	return allProjectsDBsFor(m.allProjects, m.startupDoltUser, m.startupDoltPasswordless)
 }
 
-func allProjectsDBsFor(projects []config.Project, startupDoltUser string) []datasource.DoltDBInfo {
+func allProjectsDBsFor(projects []config.Project, startupDoltUser string, startupPasswordless bool) []datasource.DoltDBInfo {
 	checkoutPaths := make(map[string]string, len(projects))
 	var withoutCheckout []datasource.DoltDBInfo
 	for _, p := range projects {
@@ -119,10 +120,11 @@ func allProjectsDBsFor(projects []config.Project, startupDoltUser string) []data
 		}
 		if p.Database != "" {
 			withoutCheckout = append(withoutCheckout, datasource.DoltDBInfo{
-				Name:     p.Name,
-				Host:     p.Host,
-				User:     startupDoltUser,
-				Database: p.Database,
+				Name:         p.Name,
+				Host:         p.Host,
+				User:         startupDoltUser,
+				Database:     p.Database,
+				Passwordless: startupPasswordless,
 			})
 		}
 	}

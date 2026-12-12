@@ -173,15 +173,16 @@ func (t ProjectTableModel) View() string {
 }
 
 // loadProjectTableCmd lists the databases on host readable by user.
-func loadProjectTableCmd(host, user string) tea.Cmd {
+func loadProjectTableCmd(host, user string, passwordless bool) tea.Cmd {
 	return func() tea.Msg {
 		if host == "" {
 			return projectTableLoadedMsg{err: errNoStartupServer}
 		}
 		databases, err := datasource.ListProjectDatabases(datasource.DataSource{
-			Type: datasource.SourceTypeDolt,
-			Path: host,
-			User: user,
+			Type:         datasource.SourceTypeDolt,
+			Path:         host,
+			User:         user,
+			Passwordless: passwordless,
 		})
 		return projectTableLoadedMsg{databases: databases, err: err}
 	}
@@ -192,7 +193,7 @@ func (m Model) openProjectTable() (Model, tea.Cmd) {
 	m.projectTable.SetSize(m.width, m.height-1)
 	m.projectTable.startLoading(m.startupDoltHost)
 	m.showProjectTable = true
-	return m, loadProjectTableCmd(m.startupDoltHost, m.startupDoltUser)
+	return m, loadProjectTableCmd(m.startupDoltHost, m.startupDoltUser, m.startupDoltPasswordless)
 }
 
 func (m Model) handleProjectTableLoaded(msg projectTableLoadedMsg) Model {
