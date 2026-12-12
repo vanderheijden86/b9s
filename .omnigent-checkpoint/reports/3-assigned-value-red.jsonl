@@ -1,0 +1,13 @@
+{"Time":"2026-12-12T16:53:56.178848881Z","Action":"start","Package":"github.com/vanderheijden86/b9s/tests/docs"}
+{"Time":"2026-12-12T16:53:56.18904579Z","Action":"run","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells"}
+{"Time":"2026-12-12T16:53:56.189210182Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells","Output":"=== RUN   TestGuideOptionCells\n"}
+{"Time":"2026-12-12T16:53:56.189805463Z","Action":"run","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/option_as_an_assigned_value"}
+{"Time":"2026-12-12T16:53:56.189822096Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/option_as_an_assigned_value","Output":"=== RUN   TestGuideOptionCells/option_as_an_assigned_value\n"}
+{"Time":"2026-12-12T16:53:56.190031837Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/option_as_an_assigned_value","Output":"    flags_test.go:50: counts --reprobe in main.go: got true, want false\n"}
+{"Time":"2026-12-12T16:53:56.190084312Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/option_as_an_assigned_value","Output":"--- FAIL: TestGuideOptionCells/option_as_an_assigned_value (0.00s)\n"}
+{"Time":"2026-12-12T16:53:56.190122108Z","Action":"fail","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/option_as_an_assigned_value","Elapsed":0}
+{"Time":"2026-12-12T16:53:56.190436863Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells","Output":"--- FAIL: TestGuideOptionCells (0.00s)\n"}
+{"Time":"2026-12-12T16:53:56.190485133Z","Action":"fail","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells","Elapsed":0}
+{"Time":"2026-12-12T16:53:56.190561771Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Output":"FAIL\n"}
+{"Time":"2026-12-12T16:53:56.191995789Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Output":"FAIL\tgithub.com/vanderheijden86/b9s/tests/docs\t0.013s\n"}
+{"Time":"2026-12-12T16:53:56.192040655Z","Action":"fail","Package":"github.com/vanderheijden86/b9s/tests/docs","Elapsed":0.013}

@@ -1,0 +1,96 @@
+{"Time":"2026-12-12T16:54:12.836446855Z","Action":"start","Package":"github.com/vanderheijden86/b9s/tests/docs"}
+{"Time":"2026-12-12T16:54:12.869069683Z","Action":"run","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells"}
+{"Time":"2026-12-12T16:54:12.870318879Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells","Output":"=== RUN   TestGuideOptionCells\n"}
+{"Time":"2026-12-12T16:54:12.87034506Z","Action":"run","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/documented"}
+{"Time":"2026-12-12T16:54:12.870351914Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/documented","Output":"=== RUN   TestGuideOptionCells/documented\n"}
+{"Time":"2026-12-12T16:54:12.870366737Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/documented","Output":"--- PASS: TestGuideOptionCells/documented (0.00s)\n"}
+{"Time":"2026-12-12T16:54:12.870372864Z","Action":"pass","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/documented","Elapsed":0}
+{"Time":"2026-12-12T16:54:12.870381393Z","Action":"run","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/row_deleted"}
+{"Time":"2026-12-12T16:54:12.870385845Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/row_deleted","Output":"=== RUN   TestGuideOptionCells/row_deleted\n"}
+{"Time":"2026-12-12T16:54:12.87039141Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/row_deleted","Output":"--- PASS: TestGuideOptionCells/row_deleted (0.00s)\n"}
+{"Time":"2026-12-12T16:54:12.870396916Z","Action":"pass","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/row_deleted","Elapsed":0}
+{"Time":"2026-12-12T16:54:12.870401944Z","Action":"run","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/effect_cell"}
+{"Time":"2026-12-12T16:54:12.870406208Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/effect_cell","Output":"=== RUN   TestGuideOptionCells/effect_cell\n"}
+{"Time":"2026-12-12T16:54:12.870411942Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/effect_cell","Output":"--- PASS: TestGuideOptionCells/effect_cell (0.00s)\n"}
+{"Time":"2026-12-12T16:54:12.870417144Z","Action":"pass","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/effect_cell","Elapsed":0}
+{"Time":"2026-12-12T16:54:12.870423017Z","Action":"run","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/dotted_name"}
+{"Time":"2026-12-12T16:54:12.87042778Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/dotted_name","Output":"=== RUN   TestGuideOptionCells/dotted_name\n"}
+{"Time":"2026-12-12T16:54:12.870433795Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/dotted_name","Output":"--- PASS: TestGuideOptionCells/dotted_name (0.00s)\n"}
+{"Time":"2026-12-12T16:54:12.870439287Z","Action":"pass","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/dotted_name","Elapsed":0}
+{"Time":"2026-12-12T16:54:12.8704442Z","Action":"run","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/dotted_name_intact"}
+{"Time":"2026-12-12T16:54:12.870449235Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/dotted_name_intact","Output":"=== RUN   TestGuideOptionCells/dotted_name_intact\n"}
+{"Time":"2026-12-12T16:54:12.870457946Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/dotted_name_intact","Output":"--- PASS: TestGuideOptionCells/dotted_name_intact (0.00s)\n"}
+{"Time":"2026-12-12T16:54:12.87046433Z","Action":"pass","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/dotted_name_intact","Elapsed":0}
+{"Time":"2026-12-12T16:54:12.87048642Z","Action":"run","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/assigned_value"}
+{"Time":"2026-12-12T16:54:12.870493058Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/assigned_value","Output":"=== RUN   TestGuideOptionCells/assigned_value\n"}
+{"Time":"2026-12-12T16:54:12.870499751Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/assigned_value","Output":"--- PASS: TestGuideOptionCells/assigned_value (0.00s)\n"}
+{"Time":"2026-12-12T16:54:12.870507036Z","Action":"pass","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/assigned_value","Elapsed":0}
+{"Time":"2026-12-12T16:54:12.870513195Z","Action":"run","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/option_as_an_assigned_value"}
+{"Time":"2026-12-12T16:54:12.870518214Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/option_as_an_assigned_value","Output":"=== RUN   TestGuideOptionCells/option_as_an_assigned_value\n"}
+{"Time":"2026-12-12T16:54:12.870525129Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/option_as_an_assigned_value","Output":"--- PASS: TestGuideOptionCells/option_as_an_assigned_value (0.00s)\n"}
+{"Time":"2026-12-12T16:54:12.870604766Z","Action":"pass","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/option_as_an_assigned_value","Elapsed":0}
+{"Time":"2026-12-12T16:54:12.870612592Z","Action":"run","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/paired_flags"}
+{"Time":"2026-12-12T16:54:12.870617154Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/paired_flags","Output":"=== RUN   TestGuideOptionCells/paired_flags\n"}
+{"Time":"2026-12-12T16:54:12.870623618Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/paired_flags","Output":"--- PASS: TestGuideOptionCells/paired_flags (0.00s)\n"}
+{"Time":"2026-12-12T16:54:12.870629203Z","Action":"pass","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/paired_flags","Elapsed":0}
+{"Time":"2026-12-12T16:54:12.870633899Z","Action":"run","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/optional_pipes_and_aligned_cells"}
+{"Time":"2026-12-12T16:54:12.870638122Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/optional_pipes_and_aligned_cells","Output":"=== RUN   TestGuideOptionCells/optional_pipes_and_aligned_cells\n"}
+{"Time":"2026-12-12T16:54:12.870649272Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/optional_pipes_and_aligned_cells","Output":"--- PASS: TestGuideOptionCells/optional_pipes_and_aligned_cells (0.00s)\n"}
+{"Time":"2026-12-12T16:54:12.870657804Z","Action":"pass","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/optional_pipes_and_aligned_cells","Elapsed":0}
+{"Time":"2026-12-12T16:54:12.870665851Z","Action":"run","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/web_options"}
+{"Time":"2026-12-12T16:54:12.870670645Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/web_options","Output":"=== RUN   TestGuideOptionCells/web_options\n"}
+{"Time":"2026-12-12T16:54:12.871327581Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/web_options","Output":"--- PASS: TestGuideOptionCells/web_options (0.00s)\n"}
+{"Time":"2026-12-12T16:54:12.871347674Z","Action":"pass","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/web_options","Elapsed":0}
+{"Time":"2026-12-12T16:54:12.871363546Z","Action":"run","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/web_flag_in_wrong_command"}
+{"Time":"2026-12-12T16:54:12.871369414Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/web_flag_in_wrong_command","Output":"=== RUN   TestGuideOptionCells/web_flag_in_wrong_command\n"}
+{"Time":"2026-12-12T16:54:12.871391013Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/web_flag_in_wrong_command","Output":"--- PASS: TestGuideOptionCells/web_flag_in_wrong_command (0.00s)\n"}
+{"Time":"2026-12-12T16:54:12.871398794Z","Action":"pass","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/web_flag_in_wrong_command","Elapsed":0}
+{"Time":"2026-12-12T16:54:12.871404747Z","Action":"run","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/ctl_synopsis"}
+{"Time":"2026-12-12T16:54:12.871409979Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/ctl_synopsis","Output":"=== RUN   TestGuideOptionCells/ctl_synopsis\n"}
+{"Time":"2026-12-12T16:54:12.871416186Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/ctl_synopsis","Output":"--- PASS: TestGuideOptionCells/ctl_synopsis (0.00s)\n"}
+{"Time":"2026-12-12T16:54:12.871421672Z","Action":"pass","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/ctl_synopsis","Elapsed":0}
+{"Time":"2026-12-12T16:54:12.87142694Z","Action":"run","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/ctl_synopsis_for_top-level_flag"}
+{"Time":"2026-12-12T16:54:12.871431912Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/ctl_synopsis_for_top-level_flag","Output":"=== RUN   TestGuideOptionCells/ctl_synopsis_for_top-level_flag\n"}
+{"Time":"2026-12-12T16:54:12.871438085Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/ctl_synopsis_for_top-level_flag","Output":"--- PASS: TestGuideOptionCells/ctl_synopsis_for_top-level_flag (0.00s)\n"}
+{"Time":"2026-12-12T16:54:12.871450146Z","Action":"pass","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/ctl_synopsis_for_top-level_flag","Elapsed":0}
+{"Time":"2026-12-12T16:54:12.871455789Z","Action":"run","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/unrelated_table"}
+{"Time":"2026-12-12T16:54:12.871460099Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/unrelated_table","Output":"=== RUN   TestGuideOptionCells/unrelated_table\n"}
+{"Time":"2026-12-12T16:54:12.871467243Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/unrelated_table","Output":"--- PASS: TestGuideOptionCells/unrelated_table (0.00s)\n"}
+{"Time":"2026-12-12T16:54:12.871473413Z","Action":"pass","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/unrelated_table","Elapsed":0}
+{"Time":"2026-12-12T16:54:12.871479262Z","Action":"run","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/fenced_example"}
+{"Time":"2026-12-12T16:54:12.871483732Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/fenced_example","Output":"=== RUN   TestGuideOptionCells/fenced_example\n"}
+{"Time":"2026-12-12T16:54:12.871489588Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/fenced_example","Output":"--- PASS: TestGuideOptionCells/fenced_example (0.00s)\n"}
+{"Time":"2026-12-12T16:54:12.871494808Z","Action":"pass","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells/fenced_example","Elapsed":0}
+{"Time":"2026-12-12T16:54:12.871501326Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells","Output":"--- PASS: TestGuideOptionCells (0.00s)\n"}
+{"Time":"2026-12-12T16:54:12.871515524Z","Action":"pass","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestGuideOptionCells","Elapsed":0}
+{"Time":"2026-12-12T16:54:12.871521613Z","Action":"run","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestCLIFlagsAreDocumented"}
+{"Time":"2026-12-12T16:54:12.871526Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestCLIFlagsAreDocumented","Output":"=== RUN   TestCLIFlagsAreDocumented\n"}
+{"Time":"2026-12-12T16:54:12.886988346Z","Action":"run","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestCLIFlagsAreDocumented/main.go"}
+{"Time":"2026-12-12T16:54:12.887024624Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestCLIFlagsAreDocumented/main.go","Output":"=== RUN   TestCLIFlagsAreDocumented/main.go\n"}
+{"Time":"2026-12-12T16:54:12.888256498Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestCLIFlagsAreDocumented/main.go","Output":"--- PASS: TestCLIFlagsAreDocumented/main.go (0.00s)\n"}
+{"Time":"2026-12-12T16:54:12.888279062Z","Action":"pass","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestCLIFlagsAreDocumented/main.go","Elapsed":0}
+{"Time":"2026-12-12T16:54:12.888287957Z","Action":"run","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestCLIFlagsAreDocumented/web.go"}
+{"Time":"2026-12-12T16:54:12.888292819Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestCLIFlagsAreDocumented/web.go","Output":"=== RUN   TestCLIFlagsAreDocumented/web.go\n"}
+{"Time":"2026-12-12T16:54:12.896272658Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestCLIFlagsAreDocumented/web.go","Output":"--- PASS: TestCLIFlagsAreDocumented/web.go (0.01s)\n"}
+{"Time":"2026-12-12T16:54:12.896588662Z","Action":"pass","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestCLIFlagsAreDocumented/web.go","Elapsed":0.01}
+{"Time":"2026-12-12T16:54:12.896816333Z","Action":"run","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestCLIFlagsAreDocumented/ctl.go"}
+{"Time":"2026-12-12T16:54:12.896827135Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestCLIFlagsAreDocumented/ctl.go","Output":"=== RUN   TestCLIFlagsAreDocumented/ctl.go\n"}
+{"Time":"2026-12-12T16:54:12.898111018Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestCLIFlagsAreDocumented/ctl.go","Output":"--- PASS: TestCLIFlagsAreDocumented/ctl.go (0.00s)\n"}
+{"Time":"2026-12-12T16:54:12.898179779Z","Action":"pass","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestCLIFlagsAreDocumented/ctl.go","Elapsed":0}
+{"Time":"2026-12-12T16:54:12.898220602Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestCLIFlagsAreDocumented","Output":"--- PASS: TestCLIFlagsAreDocumented (0.03s)\n"}
+{"Time":"2026-12-12T16:54:12.899254613Z","Action":"pass","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestCLIFlagsAreDocumented","Elapsed":0.03}
+{"Time":"2026-12-12T16:54:12.899275923Z","Action":"run","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestReadmeStaysAFrontPage"}
+{"Time":"2026-12-12T16:54:12.899283067Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestReadmeStaysAFrontPage","Output":"=== RUN   TestReadmeStaysAFrontPage\n"}
+{"Time":"2026-12-12T16:54:12.909646987Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestReadmeStaysAFrontPage","Output":"--- PASS: TestReadmeStaysAFrontPage (0.00s)\n"}
+{"Time":"2026-12-12T16:54:12.909734683Z","Action":"pass","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestReadmeStaysAFrontPage","Elapsed":0}
+{"Time":"2026-12-12T16:54:12.909762333Z","Action":"run","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestReadmeHasNoEmDashes"}
+{"Time":"2026-12-12T16:54:12.909805311Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestReadmeHasNoEmDashes","Output":"=== RUN   TestReadmeHasNoEmDashes\n"}
+{"Time":"2026-12-12T16:54:12.926123398Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestReadmeHasNoEmDashes","Output":"--- PASS: TestReadmeHasNoEmDashes (0.02s)\n"}
+{"Time":"2026-12-12T16:54:12.926160031Z","Action":"pass","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestReadmeHasNoEmDashes","Elapsed":0.02}
+{"Time":"2026-12-12T16:54:12.92617186Z","Action":"run","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestRelativeLinksResolve"}
+{"Time":"2026-12-12T16:54:12.926177552Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestRelativeLinksResolve","Output":"=== RUN   TestRelativeLinksResolve\n"}
+{"Time":"2026-12-12T16:54:13.270872614Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestRelativeLinksResolve","Output":"--- PASS: TestRelativeLinksResolve (0.34s)\n"}
+{"Time":"2026-12-12T16:54:13.270984217Z","Action":"pass","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestRelativeLinksResolve","Elapsed":0.34}
+{"Time":"2026-12-12T16:54:13.271405847Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Output":"PASS\n"}
+{"Time":"2026-12-12T16:54:13.273617678Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Output":"ok  \tgithub.com/vanderheijden86/b9s/tests/docs\t0.415s\n"}
+{"Time":"2026-12-12T16:54:13.273650125Z","Action":"pass","Package":"github.com/vanderheijden86/b9s/tests/docs","Elapsed":0.437}

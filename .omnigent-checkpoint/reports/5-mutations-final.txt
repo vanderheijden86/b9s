@@ -1,0 +1,47 @@
+completed-guide: exit 0
+=== RUN   TestCLIFlagsAreDocumented
+=== RUN   TestCLIFlagsAreDocumented/main.go
+=== RUN   TestCLIFlagsAreDocumented/web.go
+=== RUN   TestCLIFlagsAreDocumented/ctl.go
+--- PASS: TestCLIFlagsAreDocumented (0.01s)
+    --- PASS: TestCLIFlagsAreDocumented/main.go (0.00s)
+    --- PASS: TestCLIFlagsAreDocumented/web.go (0.00s)
+    --- PASS: TestCLIFlagsAreDocumented/ctl.go (0.00s)
+PASS
+
+row-deleted: exit 1
+=== RUN   TestCLIFlagsAreDocumented
+=== RUN   TestCLIFlagsAreDocumented/main.go
+    flags_test.go:101: cmd/b9s/main.go:57: document --reprobe in the command's Option column in docs/USER_GUIDE.md
+=== RUN   TestCLIFlagsAreDocumented/web.go
+=== RUN   TestCLIFlagsAreDocumented/ctl.go
+--- FAIL: TestCLIFlagsAreDocumented (0.03s)
+    --- FAIL: TestCLIFlagsAreDocumented/main.go (0.02s)
+    --- PASS: TestCLIFlagsAreDocumented/web.go (0.01s)
+    --- PASS: TestCLIFlagsAreDocumented/ctl.go (0.00s)
+FAIL
+
+effect-cell-only: exit 1
+=== RUN   TestCLIFlagsAreDocumented
+=== RUN   TestCLIFlagsAreDocumented/main.go
+    flags_test.go:101: cmd/b9s/main.go:57: document --reprobe in the command's Option column in docs/USER_GUIDE.md
+=== RUN   TestCLIFlagsAreDocumented/web.go
+=== RUN   TestCLIFlagsAreDocumented/ctl.go
+--- FAIL: TestCLIFlagsAreDocumented (0.02s)
+    --- FAIL: TestCLIFlagsAreDocumented/main.go (0.01s)
+    --- PASS: TestCLIFlagsAreDocumented/web.go (0.01s)
+    --- PASS: TestCLIFlagsAreDocumented/ctl.go (0.00s)
+FAIL
+
+dotted-option-only: exit 1
+=== RUN   TestCLIFlagsAreDocumented
+=== RUN   TestCLIFlagsAreDocumented/main.go
+    flags_test.go:101: cmd/b9s/main.go:57: document --reprobe in the command's Option column in docs/USER_GUIDE.md
+=== RUN   TestCLIFlagsAreDocumented/web.go
+=== RUN   TestCLIFlagsAreDocumented/ctl.go
+--- FAIL: TestCLIFlagsAreDocumented (0.02s)
+    --- FAIL: TestCLIFlagsAreDocumented/main.go (0.00s)
+    --- PASS: TestCLIFlagsAreDocumented/web.go (0.00s)
+    --- PASS: TestCLIFlagsAreDocumented/ctl.go (0.00s)
+FAIL
+
