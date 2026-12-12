@@ -1,0 +1,24 @@
+=== RUN   TestHotkeyReviewFlatListHelpUsesListScope
+    hotkeys_test.go:370: after [? t ?]: sort hint visible = true, want false
+    hotkeys_test.go:370: after [? t f1 ?]: sort hint visible = true, want false
+--- FAIL: TestHotkeyReviewFlatListHelpUsesListScope (0.08s)
+=== RUN   TestHotkeyReviewGlobalUnbindOverDBHealth
+    hotkeys_test.go:388: unbound F1 changed query to "type:epic" or closed the popup
+--- FAIL: TestHotkeyReviewGlobalUnbindOverDBHealth (0.02s)
+=== RUN   TestHotkeyReviewPickerHeadersKeepTypeLegend
+=== RUN   TestHotkeyReviewPickerHeadersKeepTypeLegend/labels/empty
+    hotkeys_test.go:418: header clips the Epic legend with P unbound: [" <0> all                                                                                                                                                                    o Open            Types     " "  No labels found                                                                                                                                                           C Closed   L Labels  F1 ♦ Ep"]
+=== RUN   TestHotkeyReviewPickerHeadersKeepTypeLegend/labels/populated
+    hotkeys_test.go:418: header clips the Epic legend with P unbound: ["      Label               Count                                                                                                                                             o Open            Types     " " <1> test-label             0                                                                                                                                               C Closed   L Labels  F1 ♦ Ep"]
+=== RUN   TestHotkeyReviewPickerHeadersKeepTypeLegend/assignees/empty
+    hotkeys_test.go:418: header clips the Epic legend with P unbound: [" <0> all                                                                                                                                                                    o Open            Types     " "  No assignees found                                                                                                                                                        C Closed   L Labels  F1 ♦ Ep"]
+=== RUN   TestHotkeyReviewPickerHeadersKeepTypeLegend/assignees/populated
+    hotkeys_test.go:418: header clips the Epic legend with P unbound: ["      Assignee            Count                                                                                                                                             o Open            Types     " " <1> test-assignee          0                                                                                                                                               C Closed   L Labels  F1 ♦ Ep"]
+--- FAIL: TestHotkeyReviewPickerHeadersKeepTypeLegend (0.04s)
+    --- FAIL: TestHotkeyReviewPickerHeadersKeepTypeLegend/labels/empty (0.01s)
+    --- FAIL: TestHotkeyReviewPickerHeadersKeepTypeLegend/labels/populated (0.01s)
+    --- FAIL: TestHotkeyReviewPickerHeadersKeepTypeLegend/assignees/empty (0.01s)
+    --- FAIL: TestHotkeyReviewPickerHeadersKeepTypeLegend/assignees/populated (0.01s)
+FAIL
+FAIL	github.com/vanderheijden86/b9s/pkg/ui	0.192s
+FAIL
