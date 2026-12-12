@@ -1,0 +1,32 @@
+{"Time":"2026-12-12T15:52:06.17654573Z","Action":"start","Package":"github.com/vanderheijden86/b9s/tests/docs"}
+{"Time":"2026-12-12T15:52:06.191074983Z","Action":"run","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestCLIFlagsAreDocumented"}
+{"Time":"2026-12-12T15:52:06.191124936Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestCLIFlagsAreDocumented","Output":"=== RUN   TestCLIFlagsAreDocumented\n"}
+{"Time":"2026-12-12T15:52:06.236584401Z","Action":"run","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestCLIFlagsAreDocumented/main.go"}
+{"Time":"2026-12-12T15:52:06.236620476Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestCLIFlagsAreDocumented/main.go","Output":"=== RUN   TestCLIFlagsAreDocumented/main.go\n"}
+{"Time":"2026-12-12T15:52:06.243277327Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestCLIFlagsAreDocumented/main.go","Output":"--- PASS: TestCLIFlagsAreDocumented/main.go (0.00s)\n"}
+{"Time":"2026-12-12T15:52:06.24590285Z","Action":"pass","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestCLIFlagsAreDocumented/main.go","Elapsed":0}
+{"Time":"2026-12-12T15:52:06.245948147Z","Action":"run","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestCLIFlagsAreDocumented/web.go"}
+{"Time":"2026-12-12T15:52:06.245956882Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestCLIFlagsAreDocumented/web.go","Output":"=== RUN   TestCLIFlagsAreDocumented/web.go\n"}
+{"Time":"2026-12-12T15:52:06.245968143Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestCLIFlagsAreDocumented/web.go","Output":"--- PASS: TestCLIFlagsAreDocumented/web.go (0.00s)\n"}
+{"Time":"2026-12-12T15:52:06.245974936Z","Action":"pass","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestCLIFlagsAreDocumented/web.go","Elapsed":0}
+{"Time":"2026-12-12T15:52:06.24598153Z","Action":"run","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestCLIFlagsAreDocumented/ctl.go"}
+{"Time":"2026-12-12T15:52:06.245986914Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestCLIFlagsAreDocumented/ctl.go","Output":"=== RUN   TestCLIFlagsAreDocumented/ctl.go\n"}
+{"Time":"2026-12-12T15:52:06.245993439Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestCLIFlagsAreDocumented/ctl.go","Output":"--- PASS: TestCLIFlagsAreDocumented/ctl.go (0.00s)\n"}
+{"Time":"2026-12-12T15:52:06.245999203Z","Action":"pass","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestCLIFlagsAreDocumented/ctl.go","Elapsed":0}
+{"Time":"2026-12-12T15:52:06.24600588Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestCLIFlagsAreDocumented","Output":"--- PASS: TestCLIFlagsAreDocumented (0.05s)\n"}
+{"Time":"2026-12-12T15:52:06.246011862Z","Action":"pass","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestCLIFlagsAreDocumented","Elapsed":0.05}
+{"Time":"2026-12-12T15:52:06.246028789Z","Action":"run","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestReadmeStaysAFrontPage"}
+{"Time":"2026-12-12T15:52:06.246034357Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestReadmeStaysAFrontPage","Output":"=== RUN   TestReadmeStaysAFrontPage\n"}
+{"Time":"2026-12-12T15:52:06.247760587Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestReadmeStaysAFrontPage","Output":"--- PASS: TestReadmeStaysAFrontPage (0.00s)\n"}
+{"Time":"2026-12-12T15:52:06.253652896Z","Action":"pass","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestReadmeStaysAFrontPage","Elapsed":0}
+{"Time":"2026-12-12T15:52:06.253979789Z","Action":"run","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestReadmeHasNoEmDashes"}
+{"Time":"2026-12-12T15:52:06.2540069Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestReadmeHasNoEmDashes","Output":"=== RUN   TestReadmeHasNoEmDashes\n"}
+{"Time":"2026-12-12T15:52:06.259103176Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestReadmeHasNoEmDashes","Output":"--- PASS: TestReadmeHasNoEmDashes (0.00s)\n"}
+{"Time":"2026-12-12T15:52:06.259838234Z","Action":"pass","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestReadmeHasNoEmDashes","Elapsed":0}
+{"Time":"2026-12-12T15:52:06.25985612Z","Action":"run","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestRelativeLinksResolve"}
+{"Time":"2026-12-12T15:52:06.25986932Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestRelativeLinksResolve","Output":"=== RUN   TestRelativeLinksResolve\n"}
+{"Time":"2026-12-12T15:52:06.616008542Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestRelativeLinksResolve","Output":"--- PASS: TestRelativeLinksResolve (0.36s)\n"}
+{"Time":"2026-12-12T15:52:06.617466496Z","Action":"pass","Package":"github.com/vanderheijden86/b9s/tests/docs","Test":"TestRelativeLinksResolve","Elapsed":0.36}
+{"Time":"2026-12-12T15:52:06.617739449Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Output":"PASS\n"}
+{"Time":"2026-12-12T15:52:06.618924922Z","Action":"output","Package":"github.com/vanderheijden86/b9s/tests/docs","Output":"ok  \tgithub.com/vanderheijden86/b9s/tests/docs\t0.442s\n"}
+{"Time":"2026-12-12T15:52:06.618973658Z","Action":"pass","Package":"github.com/vanderheijden86/b9s/tests/docs","Elapsed":0.442}
