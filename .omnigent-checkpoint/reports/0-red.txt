@@ -1,0 +1,18 @@
+=== RUN   TestListRemovesRefusedLegacyRelativeSocket
+    control_test.go:164: stale path /tmp/b9sctl1447531844/24347.json remains: lstat error = <nil>
+    control_test.go:164: stale path /tmp/b9sctl1447531844/24347.sock remains: lstat error = <nil>
+--- FAIL: TestListRemovesRefusedLegacyRelativeSocket (0.00s)
+=== RUN   TestServeBindsThroughShortRegistryAlias
+    control_test.go:188: Serve through a short alias: listen unix /tmp/b9sctl430428370/dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd/24347.sock: bind: invalid argument
+--- FAIL: TestServeBindsThroughShortRegistryAlias (0.00s)
+=== RUN   TestListDialsRecordedShortAliasFromCanonicalRegistry
+    control_test.go:224: List = [], <nil>; want one listener at /tmp/b9sctl4162104111/registry/24347.sock
+--- FAIL: TestListDialsRecordedShortAliasFromCanonicalRegistry (0.00s)
+=== RUN   TestListKeepsListenerWhenProbeIsInconclusive
+    control_test.go:240: List after probe timeout = [], <nil>; want one listener
+--- FAIL: TestListKeepsListenerWhenProbeIsInconclusive (0.00s)
+FAIL
+FAIL	github.com/vanderheijden86/b9s/internal/control	0.006s
+FAIL
+
+exit=1

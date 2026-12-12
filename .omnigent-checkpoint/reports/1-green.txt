@@ -1,0 +1,12 @@
+=== RUN   TestListRemovesRefusedLegacyRelativeSocket
+--- PASS: TestListRemovesRefusedLegacyRelativeSocket (0.00s)
+=== RUN   TestServeBindsThroughShortRegistryAlias
+--- PASS: TestServeBindsThroughShortRegistryAlias (0.00s)
+=== RUN   TestListDialsRecordedShortAliasFromCanonicalRegistry
+--- PASS: TestListDialsRecordedShortAliasFromCanonicalRegistry (0.00s)
+=== RUN   TestListKeepsListenerWhenProbeIsInconclusive
+--- PASS: TestListKeepsListenerWhenProbeIsInconclusive (0.00s)
+PASS
+ok  	github.com/vanderheijden86/b9s/internal/control	0.028s
+
+exit=0
