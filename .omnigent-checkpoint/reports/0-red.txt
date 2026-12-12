@@ -1,0 +1,25 @@
+=== RUN   TestListCleanupDoesNotRemoveAConcurrentReplacement
+    control_test.go:222: replacement listener was lost after stale cleanup: dial unix /tmp/b9sctl677163047/26530.sock: connect: no such file or directory
+    control_test.go:225: Serve replaced the registration before stale cleanup finished
+--- FAIL: TestListCleanupDoesNotRemoveAConcurrentReplacement (0.00s)
+=== RUN   TestClosePreservesAReplacementRegistration
+    control_test.go:247: List after closing the old listener = [], <nil>; want the replacement
+--- FAIL: TestClosePreservesAReplacementRegistration (0.00s)
+=== RUN   TestListPreservesSocketBehindLexicalPathAlias
+    control_test.go:271: an invalid path removed the live socket: dial unix /tmp/b9sctl2587638771/26530.sock: connect: no such file or directory
+--- FAIL: TestListPreservesSocketBehindLexicalPathAlias (0.00s)
+=== RUN   TestListFindsRegistrationsFromAnotherWorkingDirectory
+=== RUN   TestListFindsRegistrationsFromAnotherWorkingDirectory/absolute
+    control_test.go:307: List from another working directory = [], <nil>; want an absolute endpoint
+    control_test.go:312: live registration was lost: stat /tmp/b9sctl4145788109/registry/26530.json: no such file or directory
+=== RUN   TestListFindsRegistrationsFromAnotherWorkingDirectory/legacy_relative
+    control_test.go:307: List from another working directory = [], <nil>; want an absolute endpoint
+    control_test.go:312: live registration was lost: stat /tmp/b9sctl3818497486/registry/26530.json: no such file or directory
+--- FAIL: TestListFindsRegistrationsFromAnotherWorkingDirectory (0.00s)
+    --- FAIL: TestListFindsRegistrationsFromAnotherWorkingDirectory/absolute (0.00s)
+    --- FAIL: TestListFindsRegistrationsFromAnotherWorkingDirectory/legacy_relative (0.00s)
+FAIL
+FAIL	github.com/vanderheijden86/b9s/internal/control	0.017s
+FAIL
+
+RED exit: 1

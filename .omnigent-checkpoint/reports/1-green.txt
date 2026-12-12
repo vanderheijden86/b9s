@@ -1,0 +1,16 @@
+=== RUN   TestListCleanupDoesNotRemoveAConcurrentReplacement
+--- PASS: TestListCleanupDoesNotRemoveAConcurrentReplacement (0.21s)
+=== RUN   TestClosePreservesAReplacementRegistration
+--- PASS: TestClosePreservesAReplacementRegistration (0.00s)
+=== RUN   TestListPreservesSocketBehindLexicalPathAlias
+--- PASS: TestListPreservesSocketBehindLexicalPathAlias (0.00s)
+=== RUN   TestListFindsRegistrationsFromAnotherWorkingDirectory
+=== RUN   TestListFindsRegistrationsFromAnotherWorkingDirectory/absolute
+=== RUN   TestListFindsRegistrationsFromAnotherWorkingDirectory/legacy_relative
+--- PASS: TestListFindsRegistrationsFromAnotherWorkingDirectory (0.00s)
+    --- PASS: TestListFindsRegistrationsFromAnotherWorkingDirectory/absolute (0.00s)
+    --- PASS: TestListFindsRegistrationsFromAnotherWorkingDirectory/legacy_relative (0.00s)
+PASS
+ok  	github.com/vanderheijden86/b9s/internal/control	0.218s
+
+GREEN exit: 0
