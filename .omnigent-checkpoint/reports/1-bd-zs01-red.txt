@@ -1,0 +1,31 @@
+=== RUN   TestProjectWithoutCheckoutKeepsPasswordlessSource
+=== RUN   TestProjectWithoutCheckoutKeepsPasswordlessSource/open
+    project_sources_test.go:58: open source = 127.0.0.1:51869 (dolt, priority=0, mod=0001-01-01T00:00:00Z, issues=0, invalid: ), want 127.0.0.1:51869 (dolt, priority=0, mod=0001-01-01T00:00:00Z, issues=0, invalid: )
+=== RUN   TestProjectWithoutCheckoutKeepsPasswordlessSource/reload
+    project_sources_test.go:64: reload sources = [127.0.0.1:51869 (dolt, priority=0, mod=0001-01-01T00:00:00Z, issues=0, invalid: )], <nil>, want only 127.0.0.1:51869 (dolt, priority=0, mod=0001-01-01T00:00:00Z, issues=0, invalid: )
+=== RUN   TestProjectWithoutCheckoutKeepsPasswordlessSource/combined_view
+    project_sources_test.go:74: combined databases = [{Name:other Host:127.0.0.1:51869 Port:0 User:startup Database:other_db Passwordless:false}], want only {Name:other Host:127.0.0.1:51869 Port:0 User:startup Database:other_db Passwordless:true}
+--- FAIL: TestProjectWithoutCheckoutKeepsPasswordlessSource (0.01s)
+    --- FAIL: TestProjectWithoutCheckoutKeepsPasswordlessSource/open (0.00s)
+    --- FAIL: TestProjectWithoutCheckoutKeepsPasswordlessSource/reload (0.00s)
+    --- FAIL: TestProjectWithoutCheckoutKeepsPasswordlessSource/combined_view (0.00s)
+=== RUN   TestProjectStartupAuthentication
+=== RUN   TestProjectStartupAuthentication/proxy
+=== RUN   TestProjectStartupAuthentication/proxy/catalog
+    project_table_test.go:55: MySQL authentication payload = 20 bytes, want 0
+=== RUN   TestProjectStartupAuthentication/proxy/recent_counts
+    project_table_test.go:55: MySQL authentication payload = 20 bytes, want 0
+=== RUN   TestProjectStartupAuthentication/password
+=== RUN   TestProjectStartupAuthentication/password/catalog
+=== RUN   TestProjectStartupAuthentication/password/recent_counts
+--- FAIL: TestProjectStartupAuthentication (0.03s)
+    --- FAIL: TestProjectStartupAuthentication/proxy (0.02s)
+        --- FAIL: TestProjectStartupAuthentication/proxy/catalog (0.01s)
+        --- FAIL: TestProjectStartupAuthentication/proxy/recent_counts (0.00s)
+    --- PASS: TestProjectStartupAuthentication/password (0.01s)
+        --- PASS: TestProjectStartupAuthentication/password/catalog (0.01s)
+        --- PASS: TestProjectStartupAuthentication/password/recent_counts (0.00s)
+FAIL
+FAIL	github.com/vanderheijden86/b9s/pkg/ui	0.181s
+FAIL
+exit=1

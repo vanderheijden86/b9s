@@ -1,0 +1,1 @@
+    integration_test.go:333: View switching too slow: 3.215549592s for 600 switches

@@ -1,0 +1,53 @@
+GOFLAGS="-v -count=1" timeout --kill-after=10s 660s make test-stable
+exit=2
+Top-level: passed=2244 failed=1 skipped=18
+Subtests: passed=2897 failed=0 skipped=2
+ok  	github.com/vanderheijden86/b9s/cmd/b9s	1.700s
+ok  	github.com/vanderheijden86/b9s/internal/attach	0.407s
+ok  	github.com/vanderheijden86/b9s/internal/attachref	0.045s
+--- SKIP: TestProbeMemory_RealBinaries (0.00s)
+ok  	github.com/vanderheijden86/b9s/internal/bdrun	9.064s
+ok  	github.com/vanderheijden86/b9s/internal/bdrun/bdruntest	0.026s
+--- SKIP: TestS3StoreContract (0.00s)
+--- SKIP: TestS3PutRejectsShortRead (0.00s)
+--- SKIP: TestS3PutRejectsLongRead (0.00s)
+ok  	github.com/vanderheijden86/b9s/internal/blobstore	1.264s
+ok  	github.com/vanderheijden86/b9s/internal/control	0.037s
+--- SKIP: TestDoltReader_NewAndClose (0.00s)
+--- SKIP: TestDoltReader_LoadIssues (0.00s)
+--- SKIP: TestDoltReader_GetHeadHash (0.00s)
+--- SKIP: TestDoltWatcher_NewAndStop (0.00s)
+--- SKIP: TestDoltWatcher_StartIsIdempotent (0.00s)
+--- SKIP: TestDoltWatcher_DetectsNoChangeOnPoll (0.00s)
+--- SKIP: TestDoltWatcher_SetOnChangeNotCalledOnQuiescentDB (0.00s)
+--- SKIP: TestMemoryPreviewGraphReadTiming (0.00s)
+--- SKIP: TestMemoryReadResearchStages (0.00s)
+--- SKIP: TestMemoryReadResearchTransportParity (0.00s)
+--- SKIP: TestMemoryReadResearchConcurrentWriter (0.00s)
+ok  	github.com/vanderheijden86/b9s/internal/datasource	8.344s
+ok  	github.com/vanderheijden86/b9s/pkg/clipboard	0.009s
+ok  	github.com/vanderheijden86/b9s/pkg/config	0.134s
+ok  	github.com/vanderheijden86/b9s/pkg/debug	0.012s
+ok  	github.com/vanderheijden86/b9s/pkg/identity	0.010s
+    --- SKIP: TestLoadRealIssues/../../tests/testdata/srps_issues.jsonl (0.00s)
+    --- SKIP: TestLoadRealIssues/../../tests/testdata/cass_issues.jsonl (0.00s)
+ok  	github.com/vanderheijden86/b9s/pkg/loader	20.330s
+ok  	github.com/vanderheijden86/b9s/pkg/model	0.027s
+ok  	github.com/vanderheijden86/b9s/pkg/testutil	0.025s
+ok  	github.com/vanderheijden86/b9s/pkg/testutil/proptest	0.016s
+--- SKIP: TestStress_SustainedWrites (0.00s)
+--- SKIP: TestStress_BurstWrites (0.00s)
+--- SKIP: TestStress_MemoryPressure (0.00s)
+--- FAIL: TestViewSwitchingPerformance (3.22s)
+FAIL	github.com/vanderheijden86/b9s/pkg/ui	111.480s
+ok  	github.com/vanderheijden86/b9s/pkg/updater	1.966s
+ok  	github.com/vanderheijden86/b9s/pkg/util/topk	0.050s
+ok  	github.com/vanderheijden86/b9s/pkg/version	0.021s
+ok  	github.com/vanderheijden86/b9s/pkg/watcher	1.600s
+ok  	github.com/vanderheijden86/b9s/pkg/web	4.914s
+ok  	github.com/vanderheijden86/b9s/scripts/preview	0.274s
+ok  	github.com/vanderheijden86/b9s/scripts/refresh-sample	0.363s
+ok  	github.com/vanderheijden86/b9s/scripts/web	0.358s
+ok  	github.com/vanderheijden86/b9s/scripts/wt-image	4.670s
+ok  	github.com/vanderheijden86/b9s/tests/docs	0.335s
+make: *** [Makefile:41: test-stable] Error 1

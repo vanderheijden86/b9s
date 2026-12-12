@@ -1,0 +1,4 @@
+Branch: omnigent/bd-zs01
+HEAD: 5d6e027cdbc0e725f95c99a07f045e1844b11184
+Fetched base: 5d6e027cdbc0e725f95c99a07f045e1844b11184
+Origin delivery ref absent (ls-remote exit 2). Fetched base is an ancestor of HEAD (exit 0). Required commits: none.
