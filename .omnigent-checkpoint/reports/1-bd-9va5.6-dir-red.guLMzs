@@ -1,0 +1,8 @@
+timeout --kill-after=10s 240s go test -v -count=1 -timeout=60s ./pkg/web -run '^TestLoadOrCreateSecretPreservesDirectoryMode$'
+=== RUN   TestLoadOrCreateSecretPreservesDirectoryMode
+    server_test.go:560: directory mode changed from drwxr-xr-x to drw-------
+--- FAIL: TestLoadOrCreateSecretPreservesDirectoryMode (0.00s)
+FAIL
+FAIL	github.com/vanderheijden86/b9s/pkg/web	0.173s
+FAIL
+Exit: 1
