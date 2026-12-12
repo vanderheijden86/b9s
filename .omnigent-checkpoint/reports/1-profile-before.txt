@@ -1,0 +1,37 @@
+=== RUN   TestViewSwitchingPerformance
+--- PASS: TestViewSwitchingPerformance (0.90s)
+PASS
+Profile test exit: 0
+File: ui-before.test
+Build ID: 88fa300ea33acb66da6e5384bf3867a880b7f3b9
+Type: cpu
+Time: 2026-12-12 09:11:20 UTC
+Duration: 1.07s, Total samples = 880ms (82.45%)
+Showing nodes accounting for 460ms, 52.27% of 880ms total
+Showing top 25 nodes out of 115
+      flat  flat%   sum%        cum   cum%
+      20ms  2.27%  2.27%      820ms 93.18%  github.com/vanderheijden86/b9s/pkg/ui_test.TestViewSwitchingPerformance
+         0     0%  2.27%      820ms 93.18%  testing.tRunner
+      40ms  4.55%  6.82%      790ms 89.77%  github.com/vanderheijden86/b9s/pkg/ui.Model.Update
+         0     0%  6.82%      500ms 56.82%  runtime.mallocgc
+         0     0%  6.82%      450ms 51.14%  runtime.systemstack
+         0     0%  6.82%      430ms 48.86%  runtime.newobject
+         0     0%  6.82%      310ms 35.23%  runtime.deductAssistCredit
+         0     0%  6.82%      310ms 35.23%  runtime.gcAssistAlloc
+         0     0%  6.82%      310ms 35.23%  runtime.gcAssistAlloc.func2
+         0     0%  6.82%      310ms 35.23%  runtime.gcAssistAlloc1
+      20ms  2.27%  9.09%      300ms 34.09%  github.com/vanderheijden86/b9s/pkg/ui.Model.update
+         0     0%  9.09%      300ms 34.09%  runtime.gcDrainN
+     160ms 18.18% 27.27%      290ms 32.95%  runtime.scanobject
+         0     0% 27.27%      190ms 21.59%  runtime.mallocgcLarge
+      20ms  2.27% 29.55%      180ms 20.45%  github.com/vanderheijden86/b9s/pkg/ui.(*Model).syncTreeSize
+      40ms  4.55% 34.09%      170ms 19.32%  github.com/vanderheijden86/b9s/pkg/ui.Model.dispatchMsg
+      20ms  2.27% 36.36%      160ms 18.18%  github.com/vanderheijden86/b9s/pkg/ui.Model.treeLayoutSize
+      10ms  1.14% 37.50%      140ms 15.91%  github.com/vanderheijden86/b9s/pkg/ui.Model.bodyHeight
+      20ms  2.27% 39.77%      110ms 12.50%  runtime.bulkBarrierPreWrite
+      10ms  1.14% 40.91%      100ms 11.36%  github.com/vanderheijden86/b9s/pkg/ui.(*Model).requestMemoryGraph
+     100ms 11.36% 52.27%      100ms 11.36%  runtime.memclrNoHeapPointers
+         0     0% 52.27%      100ms 11.36%  runtime.memclrNoHeapPointersChunked
+         0     0% 52.27%       90ms 10.23%  runtime.convT
+         0     0% 52.27%       80ms  9.09%  runtime.(*mcache).allocLarge
+         0     0% 52.27%       80ms  9.09%  runtime.wbMove

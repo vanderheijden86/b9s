@@ -1,0 +1,1 @@
+timeout --kill-after=5s 240s go vet ./...: exit 0

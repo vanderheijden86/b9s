@@ -1,0 +1,12 @@
+goos: linux
+goarch: amd64
+pkg: github.com/vanderheijden86/b9s/pkg/ui
+cpu: Intel(R) Xeon(R) CPU E5-1650 v3 @ 3.50GHz
+BenchmarkViewSwitching-4   	     310	   4468909 ns/op	 6442198 B/op	     261 allocs/op
+BenchmarkViewSwitching-4   	     242	   4658769 ns/op	 6442172 B/op	     261 allocs/op
+BenchmarkViewSwitching-4   	     280	   4117057 ns/op	 6442180 B/op	     261 allocs/op
+BenchmarkViewSwitching-4   	     254	   5289690 ns/op	 6442175 B/op	     261 allocs/op
+BenchmarkViewSwitching-4   	     200	   5359666 ns/op	 6442174 B/op	     261 allocs/op
+PASS
+ok  	github.com/vanderheijden86/b9s/pkg/ui	6.127s
+Benchmark exit: 0 (5 samples)

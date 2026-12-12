@@ -1,0 +1,17 @@
+CPU affinity for test and competitors: 0; GOMAXPROCS=1
+0 competing yes processes; command: ['taskset', '-c', '0', '/tmp/bd-2n69.apvZNo/ui-before.test', '-test.run', '^TestViewSwitchingPerformance$', '-test.v', '-test.count=1', '-test.timeout=30s']
+=== RUN   TestViewSwitchingPerformance
+--- PASS: TestViewSwitchingPerformance (0.78s)
+PASS
+exit=0 wall=0.867s child CPU=0.820s
+16 competing yes processes; command: ['taskset', '-c', '0', '/tmp/bd-2n69.apvZNo/ui-before.test', '-test.run', '^TestViewSwitchingPerformance$', '-test.v', '-test.count=1', '-test.timeout=30s']
+=== RUN   TestViewSwitchingPerformance
+    integration_test.go:333: View switching too slow: 17.626282985s for 600 switches
+--- FAIL: TestViewSwitchingPerformance (17.68s)
+FAIL
+exit=1 wall=18.358s child CPU=1.102s
+0 competing yes processes; command: ['taskset', '-c', '0', '/tmp/bd-2n69.apvZNo/ui-before.test', '-test.run', '^TestViewSwitchingPerformance$', '-test.v', '-test.count=1', '-test.timeout=30s']
+=== RUN   TestViewSwitchingPerformance
+--- PASS: TestViewSwitchingPerformance (0.93s)
+PASS
+exit=0 wall=1.026s child CPU=0.964s

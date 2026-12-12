@@ -1,0 +1,29 @@
+=== RUN   TestTreeViewPermanent
+--- PASS: TestTreeViewPermanent (0.01s)
+=== RUN   TestViewTransitionTreeToBoard
+--- PASS: TestViewTransitionTreeToBoard (0.00s)
+=== RUN   TestViewTransitionBoardCycle
+--- PASS: TestViewTransitionBoardCycle (0.00s)
+=== RUN   TestViewTransitionClearsOtherViews
+--- PASS: TestViewTransitionClearsOtherViews (0.00s)
+=== RUN   TestViewTransitionFilterPreserved
+--- PASS: TestViewTransitionFilterPreserved (0.00s)
+=== RUN   TestViewTransitionEmptyIssues
+--- PASS: TestViewTransitionEmptyIssues (0.01s)
+=== RUN   TestViewTransitionEscBehavior
+=== RUN   TestViewTransitionEscBehavior/tree_is_permanent
+=== RUN   TestViewTransitionEscBehavior/board_toggle_exits_board
+=== RUN   TestViewTransitionEscBehavior/esc_from_board_returns_to_tree
+--- PASS: TestViewTransitionEscBehavior (0.01s)
+    --- PASS: TestViewTransitionEscBehavior/tree_is_permanent (0.00s)
+    --- PASS: TestViewTransitionEscBehavior/board_toggle_exits_board (0.00s)
+    --- PASS: TestViewTransitionEscBehavior/esc_from_board_returns_to_tree (0.00s)
+=== RUN   TestRapidViewSwitching
+--- PASS: TestRapidViewSwitching (1.21s)
+=== RUN   TestRapidViewSwitchingWithNavigation
+--- PASS: TestRapidViewSwitchingWithNavigation (0.65s)
+=== RUN   TestViewSwitchingCycle
+--- PASS: TestViewSwitchingCycle (0.02s)
+PASS
+ok  	github.com/vanderheijden86/b9s/pkg/ui	1.955s
+Focused test exit: 0 (pass=13 fail=0 skip=0)
