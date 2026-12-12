@@ -4853,6 +4853,23 @@ func (m *Model) renderHelpOverlay() string {
 		return panelStyle.Render(content.String())
 	}
 
+	commandSection := []struct{ key, desc string }{
+		{":branch", "Show branch by issue ID"},
+		{":bug", "Show bugs"},
+		{":chore", "Show chores"},
+		{":epic", "Show epics"},
+		{":feature", "Show features"},
+		{":forget N", "Forget recent project N"},
+		{":issues", "Show all issue types"},
+		{":layout", "Toggle split layout"},
+		{":mouse", "Toggle mouse capture"},
+		{":preview", "Preview an issue"},
+		{":project", "List projects"},
+		{":task", "Show tasks"},
+		{":update", "Open update confirmation"},
+		{":wrap", "Toggle title wrapping"},
+	}
+
 	statusSection := []struct{ key, desc string }{
 		{"◌ metrics", "Phase 2 metrics computing"},
 		{"⚠ age", "Snapshot getting stale"},
@@ -4906,6 +4923,17 @@ func (m *Model) renderHelpOverlay() string {
 		columns = append(columns, lipgloss.JoinVertical(lipgloss.Left, colPanels...))
 	}
 
+	// Keep the first-screen positions of the shortcut panels when listing commands.
+	if rows := filterHelpShortcuts(commandSection, query); len(rows) > 0 {
+		commands := renderPanel("Commands", ":", 1, rows)
+		if len(columns) == 0 {
+			columns = append(columns, commands)
+		} else {
+			last := len(columns) - 1
+			columns[last] = lipgloss.JoinVertical(lipgloss.Left, columns[last], commands)
+		}
+	}
+
 	// Join columns horizontally
 	body := lipgloss.JoinHorizontal(lipgloss.Top, columns...)
 
@@ -4919,7 +4947,7 @@ func (m *Model) renderHelpOverlay() string {
 		Foreground(t.Secondary).
 		Italic(true)
 
-	if len(panels) == 0 {
+	if len(columns) == 0 {
 		body = subtitleStyle.Render(fmt.Sprintf("No shortcuts match %q", strings.TrimSpace(query)))
 	}
 
