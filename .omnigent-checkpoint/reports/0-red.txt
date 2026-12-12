@@ -1,0 +1,42 @@
+=== RUN   TestRKeyInAllProjectsModeRefusesWithoutOpeningPicker
+    attachments_test.go:200: picker status ("attachments: not available in all-projects mode; switch to one project (0 or :project) first", error=false) and open status ("attachments: not available in all-projects mode; switch to one project (0 or :project) first", error=true) must report the same error
+--- FAIL: TestRKeyInAllProjectsModeRefusesWithoutOpeningPicker (0.01s)
+=== RUN   TestBdResultAfterAttachmentLinkDropsStaleHyperlink
+--- PASS: TestBdResultAfterAttachmentLinkDropsStaleHyperlink (0.01s)
+=== RUN   TestAttachmentLinkDoesNotReturnWhenStatusTextRepeats
+=== RUN   TestAttachmentLinkDoesNotReturnWhenStatusTextRepeats/immediate_duplicate
+    attachments_test.go:414: footer = " ERR: diagram.png: \x1b]8;;https://example.com/presigned/diagram.png\x1b\\open diagram.png\x1b]8;;\x1b\\                                                              ", want the bd error "diagram.png:" without the attachment link
+=== RUN   TestAttachmentLinkDoesNotReturnWhenStatusTextRepeats/duplicate_after_a_different_status
+    attachments_test.go:414: footer = " ERR: diagram.png: \x1b]8;;https://example.com/presigned/diagram.png\x1b\\open diagram.png\x1b]8;;\x1b\\                                                              ", want the bd error "diagram.png:" without the attachment link
+--- FAIL: TestAttachmentLinkDoesNotReturnWhenStatusTextRepeats (0.01s)
+    --- FAIL: TestAttachmentLinkDoesNotReturnWhenStatusTextRepeats/immediate_duplicate (0.01s)
+    --- FAIL: TestAttachmentLinkDoesNotReturnWhenStatusTextRepeats/duplicate_after_a_different_status (0.01s)
+=== RUN   TestContainsControlByte
+=== RUN   TestContainsControlByte/ordinary_url
+=== RUN   TestContainsControlByte/newline
+=== RUN   TestContainsControlByte/escape
+=== RUN   TestContainsControlByte/del
+=== RUN   TestContainsControlByte/C1_string_terminator
+    attachments_test.go:472: containsControlByte("https://example.com/\x9c") = false, want true
+=== RUN   TestContainsControlByte/non-ASCII_byte_above_C1
+    attachments_test.go:472: containsControlByte("https://example.com/\xa0") = false, want true
+=== RUN   TestContainsControlByte/UTF-8_path
+    attachments_test.go:472: containsControlByte("https://example.com/café") = false, want true
+=== RUN   TestContainsControlByte/percent-encoded_path
+=== RUN   TestContainsControlByte/tab
+=== RUN   TestContainsControlByte/space_is_not_a_control_byte
+--- FAIL: TestContainsControlByte (0.00s)
+    --- PASS: TestContainsControlByte/ordinary_url (0.00s)
+    --- PASS: TestContainsControlByte/newline (0.00s)
+    --- PASS: TestContainsControlByte/escape (0.00s)
+    --- PASS: TestContainsControlByte/del (0.00s)
+    --- FAIL: TestContainsControlByte/C1_string_terminator (0.00s)
+    --- FAIL: TestContainsControlByte/non-ASCII_byte_above_C1 (0.00s)
+    --- FAIL: TestContainsControlByte/UTF-8_path (0.00s)
+    --- PASS: TestContainsControlByte/percent-encoded_path (0.00s)
+    --- PASS: TestContainsControlByte/tab (0.00s)
+    --- PASS: TestContainsControlByte/space_is_not_a_control_byte (0.00s)
+FAIL
+FAIL	github.com/vanderheijden86/b9s/pkg/ui	0.083s
+FAIL
+focused red exit=1
