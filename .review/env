@@ -1,0 +1,186 @@
+#!/usr/bin/env python3
+"""Human-review environment for b9s (contract: human-review references/env-contract.md).
+
+up builds b9s from the review worktree, copies the sample project into the run
+directory, and starts the terminal UI in a tmux session and b9s web on a free
+loopback port, both on that copy. b9s keeps its config, state and control sockets
+under the run directory, so a review never touches the operator's own b9s.
+"""
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import time
+import urllib.request
+
+
+def run(argv, timeout=30, **kwargs):
+    result = subprocess.run(argv, capture_output=True, text=True, timeout=timeout, **kwargs)
+    if result.returncode:
+        raise RuntimeError(f'{argv[0]} failed: {(result.stderr or result.stdout)[-2000:]}')
+    return result.stdout.strip()
+
+
+def save(path, value):
+    temporary = path.with_suffix('.tmp')
+    temporary.write_text(json.dumps(value, indent=2) + '\n')
+    temporary.replace(path)
+
+
+def process_stamp(pid):
+    # The start time tells our process from a later one that reused its pid.
+    try:
+        return run(['ps', '-p', str(pid), '-o', 'lstart='])
+    except RuntimeError:
+        return ''
+
+
+def alive(proc):
+    return bool(proc and proc['stamp'] and process_stamp(proc['pid']) == proc['stamp'])
+
+
+def served(state):
+    with urllib.request.urlopen(state['url'] + 'api/session', timeout=5) as response:
+        return json.load(response).get('commit') or None
+
+
+def tui_running(state):
+    return subprocess.run(['tmux', '-L', state['socket'], 'has-session', '-t', state['name']],
+                          capture_output=True, timeout=10).returncode == 0
+
+
+def inspect(state):
+    if not alive(state.get('web')):
+        raise RuntimeError('b9s web is not running: see web.log')
+    if not tui_running(state):
+        raise RuntimeError('the b9s terminal session is not running')
+    return {'version': 1, 'served_sha': served(state),
+            'surfaces': {
+                'board': {'kind': 'tui', 'tmux': {'session': state['name'], 'socket': state['socket']},
+                          'attach': ['tmux', '-L', state['socket'], 'attach', '-t', state['name']]},
+                'web': {'kind': 'web', 'url': state['url']}},
+            'data': {'kind': 'copy', 'of': 'examples/sample-project', 'at': state['data'],
+                     'note': 'The terminal and the browser share this copy; writes go through bd into it.'},
+            'hold': {'kind': 'process', 'name': state['name']}}
+
+
+def child_env(state):
+    home = Path(state['run_dir']) / 'home'
+    return {**os.environ, 'XDG_CONFIG_HOME': str(home / 'config'), 'XDG_STATE_HOME': str(home / 'state'),
+            'XDG_CACHE_HOME': str(home / 'cache'), 'B9S_CONTROL_DIR': str(home / 'control'),
+            'BEADS_DOLT_AUTO_START': '0'}
+
+
+def up(state, path, root):
+    folder = Path(state['run_dir'])
+    binary = folder / 'b9s'
+    if not binary.exists():
+        print('building b9s', file=sys.stderr)
+        run(['go', 'build', '-o', str(binary), './cmd/b9s'], timeout=900, cwd=root)
+    data = Path(state['data'])
+    if not (data / '.beads').exists():
+        # Copied once: the review's writes are its evidence, so up never re-seeds.
+        (data / '.beads').mkdir(parents=True)
+        shutil.copy(root / 'examples/sample-project/.beads/issues.jsonl', data / '.beads/issues.jsonl')
+    for sub in ('config', 'state', 'cache', 'control'):
+        (folder / 'home' / sub).mkdir(parents=True, exist_ok=True)
+    env = child_env(state)
+    if not alive(state.get('web')):
+        with socket.socket() as probe:
+            probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            probe.bind(('127.0.0.1', state['port']))
+        with (folder / 'web.log').open('a') as log:
+            child = subprocess.Popen([str(binary), 'web', '--no-token', '--listen', f"127.0.0.1:{state['port']}"],
+                                     cwd=data, env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=log,
+                                     start_new_session=True)
+        state['web'] = {'pid': child.pid, 'stamp': process_stamp(child.pid)}
+        save(path, state)
+        deadline = time.monotonic() + 60
+        while True:
+            if child.poll() is not None:
+                raise RuntimeError(f'b9s web exited: see {folder / "web.log"}')
+            try:
+                served(state)
+                break
+            except (OSError, ValueError):
+                if time.monotonic() > deadline:
+                    raise RuntimeError(f'b9s web did not answer within 60 seconds: see {folder / "web.log"}') from None
+                time.sleep(.25)
+    if not tui_running(state):
+        command = ' '.join(f"{k}='{v}'" for k, v in child_env(state).items()
+                           if k.startswith(('XDG_', 'B9S_', 'BEADS_'))) + f" exec '{binary}'"
+        run(['tmux', '-L', state['socket'], 'new-session', '-d', '-s', state['name'], '-x', '160', '-y', '45',
+             '-c', str(data), command], timeout=15)
+
+
+def down(state, path):
+    web = state.get('web')
+    if alive(web):
+        os.killpg(web['pid'], signal.SIGTERM)
+        deadline = time.monotonic() + 10
+        while alive(web):
+            if time.monotonic() > deadline:
+                os.killpg(web['pid'], signal.SIGKILL)
+                break
+            time.sleep(.1)
+    if tui_running(state):
+        run(['tmux', '-L', state['socket'], 'kill-session', '-t', state['name']], timeout=15)
+    state['released'] = True
+    save(path, state)
+
+
+def main():
+    args = sys.argv[1:]
+    if not args or args[0] not in ('up', 'status', 'down') or len(args) != (3 if args[0] == 'up' else 2):
+        raise RuntimeError('usage: env up SHA NAME | status NAME | down NAME')
+    verb, name = args[0], args[-1]
+    if not re.fullmatch(r'b9s-review-[a-z0-9-]{1,48}', name):
+        raise RuntimeError('invalid review name')
+    root = Path(__file__).resolve().parents[1]
+    if root == Path(os.environ['REVIEW_PRIMARY']).resolve():
+        raise RuntimeError('refusing the primary checkout')
+    if root != Path(os.environ['REVIEW_WORKTREE']).resolve():
+        raise RuntimeError('env must run from the selected review worktree')
+    folder = Path(os.environ['REVIEW_RUN_DIR']).resolve(strict=True)
+    if folder == root or root in folder.parents:
+        raise RuntimeError('review state must be outside the source worktree')
+    path = folder / 'b9s-env.json'
+    state = json.loads(path.read_text()) if path.exists() else None
+    if state and (state['name'] != name or (verb == 'up' and state['sha'] != args[1])):
+        raise RuntimeError('run identity mismatch')
+    if verb == 'status':
+        if not state or state['released']:
+            raise RuntimeError('no running review environment')
+        print(json.dumps(inspect(state)))
+        return
+    if verb == 'down':
+        if state and not state['released']:
+            down(state, path)
+        print('{}')
+        return
+    if state is None:
+        if not re.fullmatch(r'[0-9a-f]{40}', args[1]):
+            raise RuntimeError('expected a full lowercase commit SHA')
+        with socket.socket() as probe:
+            probe.bind(('127.0.0.1', 0))
+            port = probe.getsockname()[1]
+        state = {'name': name, 'sha': args[1], 'run_dir': str(folder), 'data': str(folder / 'sample'),
+                 'socket': name, 'port': port, 'url': f'http://127.0.0.1:{port}/', 'released': False}
+        save(path, state)
+    if state['released']:
+        raise RuntimeError('released environment cannot be restarted')
+    up(state, path, root)
+    print(json.dumps(inspect(state)))
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except (RuntimeError, OSError, ValueError, KeyError, subprocess.TimeoutExpired) as error:
+        print(f'review environment: {error}', file=sys.stderr)
+        sys.exit(1)

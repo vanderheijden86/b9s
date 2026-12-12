@@ -1,0 +1,49 @@
+project: b9s
+surfaces:
+  - name: board
+    kind: tui
+    paths: [cmd/**, pkg/**, internal/**]
+    exclude: [pkg/web/**, "**/*_test.go"]
+  - name: web
+    kind: web
+    paths: [web/**, pkg/web/**]
+    exclude: [web/tests/**, "**/*_test.go"]
+journeys:
+  - id: find-work
+    surface: board
+    needs: []
+    goal: >-
+      Open the sample web shop in the terminal. Walk the issue tree from an epic down
+      to a task, open it in the detail pane, then switch to the board and back. Find
+      what is ready, what is blocked and why, using search and the filter. The counts
+      in the tree, the board columns and the detail must agree.
+  - id: change-an-issue
+    surface: board
+    needs: [find-work]
+    goal: >-
+      Start a ready task, add a comment, change its priority and close it, all from the
+      terminal. Reload and check that every change stayed, that the board moved the card
+      and that the issue it blocked is now ready.
+  - id: same-project-in-the-browser
+    surface: web
+    needs: [change-an-issue]
+    goal: >-
+      Open the same project in the browser at desktop size. Find the task closed in the
+      terminal and check its comment, priority and state. Open the board, the dependency
+      graph and search. Mark two issues and change their priority together.
+  - id: phone
+    surface: web
+    needs: [same-project-in-the-browser]
+    goal: >-
+      Resize the same session to a phone viewport. Open an issue in its sheet, start a
+      ready task from the list, and move a card between board columns. Return to the
+      terminal and check that it shows both writes.
+notes: |
+  The data is a copy of examples/sample-project (a made-up web shop with epics,
+  features, tasks, two releases, blocked work and comments) under REVIEW_RUN_DIR,
+  read from its JSONL. Every write goes through bd into that copy only. The web
+  server listens on loopback without pairing, so the pairing flow, Dolt server
+  sources, Gas City rigs and the release DMG are out of scope. The terminal and the
+  browser serve the same copy, so a write in one must show in the other after a
+  reload. b9s keeps its config, state and control sockets under REVIEW_RUN_DIR, never
+  in the operator's home.
