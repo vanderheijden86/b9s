@@ -1,0 +1,5 @@
+timeout --kill-after=10s 240s go test ./pkg/ui -run Lane -count=1 -timeout=60s -json -covermode=set -coverprofile=/tmp/b9s-bd-9va5.4.V4Eu89/baseline.cover
+Baseline exit: 0
+Tests: 16 pass, 0 fail, 0 skip
+Packages: 1 pass, 0 fail, 0 skip
+384/445 statements (86.29%)
