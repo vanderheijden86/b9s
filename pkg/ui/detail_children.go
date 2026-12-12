@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/vanderheijden86/b9s/pkg/model"
 )
@@ -21,7 +22,7 @@ func (m *Model) detailChildKey(n int) {
 		m.statusMsg, m.statusIsError = fmt.Sprintf("No child %d", n), false
 		return
 	}
-	if !m.showInDetail(ids[n-1]) {
+	if !m.showInDetail(ids[n-1], shown.ID) {
 		m.statusMsg, m.statusIsError = fmt.Sprintf("Child %d is hidden by the filter", n), false
 		return
 	}
@@ -34,18 +35,23 @@ func (m *Model) detailBackKey() {
 	for len(m.detailBack) > 0 {
 		id := m.detailBack[len(m.detailBack)-1]
 		m.detailBack = m.detailBack[:len(m.detailBack)-1]
-		if m.showInDetail(id) {
+		if m.showInDetail(id, "") {
 			return
 		}
 	}
 }
 
 // showInDetail makes id the issue the detail renders. In the tree the cursor
-// is that selection, so it moves there and unfolds the ancestors on the way;
-// the board and graph keep their cursor and only the detail changes.
-func (m *Model) showInDetail(id string) bool {
-	if m.treeViewActive && !m.isBoardView && !m.isGraphView {
-		if _, ok := m.tree.ExpandPathTo(id); !ok || !m.tree.SelectByID(id) {
+// is that selection. A parentID confines a numbered jump to the selected
+// parent occurrence in the hierarchy. Board and graph keep their cursor.
+func (m *Model) showInDetail(id, parentID string) bool {
+	if m.detailSiblingNavAvailable() {
+		if parentID != "" && !m.tree.IsListView() {
+			parent := m.tree.SelectedNode()
+			if parent == nil || parent.Issue.ID != parentID || !m.tree.selectChildOf(parent, id) {
+				return false
+			}
+		} else if _, ok := m.tree.ExpandPathTo(id); !ok || !m.tree.SelectByID(id) {
 			return false
 		}
 		m.syncTreeToDetail()
@@ -69,6 +75,41 @@ func (m *Model) showInDetail(id string) bool {
 // graph keep their own cursor.
 func (m Model) detailSiblingNavAvailable() bool {
 	return m.treeViewActive && !m.isBoardView && !m.isGraphView
+}
+
+func (m *Model) stepDetailSibling(step int) {
+	node := m.tree.SelectedNode()
+	if node == nil {
+		return
+	}
+	if node.Parent == nil {
+		if step > 0 {
+			m.tree.NextSibling()
+		} else {
+			m.tree.PrevSibling()
+		}
+		return
+	}
+
+	ids := detailChildIDs(*node.Parent.Issue, m.issueMap)
+	current := slices.Index(ids, node.Issue.ID)
+	if current < 0 {
+		return
+	}
+	// A child with multiple parents can also be visible under another branch.
+	visibleSiblings := make(map[string]int)
+	for cursor, row := range m.tree.flatList {
+		if row.Parent == node.Parent {
+			visibleSiblings[row.Issue.ID] = cursor
+		}
+	}
+	for i := current + step; i >= 0 && i < len(ids); i += step {
+		if cursor, ok := visibleSiblings[ids[i]]; ok {
+			m.tree.cursor = cursor
+			m.tree.ensureCursorVisible()
+			return
+		}
+	}
 }
 
 // The tree and the board can show issues the filtered list does not hold: a

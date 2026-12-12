@@ -178,8 +178,8 @@ Mermaid code fences render as terminal diagrams for `graph` and `flowchart` with
 To reach any visible child from its parent's tree detail, press `1`-`9` to open
 a visible numbered child, then use `n` and `p` to move through its visible
 siblings. These keys skip hidden siblings without changing the filter.
-There is no nine-child limit. Siblings follow the tree's order, which can
-differ from the CHILDREN list's numbering.
+Siblings follow the order of the parent's CHILDREN list, including rows
+after the ninth child.
 `Backspace` returns to the parent even after moving through siblings.
 
 If all nine numbered children are hidden by the filter, press `Enter` to return
