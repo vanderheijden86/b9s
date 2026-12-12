@@ -826,21 +826,36 @@ hotKeys:
   preview:
     shortCut: Ctrl-O
     command: preview             # the issue preview; Ctrl-P keeps working
+  board-urgent:
+    view: board
+    shortCut: Shift-U
+    command: issues status:open label:urgent
+    override: true
+  free-list-f1:
+    view: list
+    shortCut: F1
+    unbind: true
+    override: true
 ```
 
 `command` is anything the `:` prompt accepts. A type command (`epic`, `feature`, `task`, `bug`, `chore`) or `issues` may carry query terms, and then the command replaces the whole query: `epic status:open` shows open epics, `issues label:ui` shows every type with that label. Without terms, a type command keeps the other terms of the query and swaps the type. The same terms work at the prompt, so `:task status:open` does what that hotkey does.
 
 `Shift-<digit>` names the character a US keyboard sends for it (`Shift-0` is `)`), because a terminal reports the character and not the shift. `keepHistory` is accepted for k9s compatibility and has no effect, since the `:` prompt keeps no history.
 
-Hotkeys lead the footer and fill the Hotkeys panel of the `?` overlay. They work in the list, tree and board, and stay quiet while a search bar, the `:` prompt, a popup or the help overlay owns the keys.
+Omit `view` for a global hotkey. Use `view: list`, `view: tree` or `view: board` to limit an entry to that view while its issue rows have focus. The flat layout selected by `t` or forced by a type query counts as `list`. Details and the dependency graph use global hotkeys only.
+
+A scoped entry takes priority over a global entry on the same key. If neither exists, b9s uses the built-in shortcut. In the example, `Shift-U` runs `board-urgent` in the board and `urgent` elsewhere. `F1` does nothing in the list and runs `chores` elsewhere.
+
+Active command bindings lead the footer and fill the Hotkeys panel of the `?` overlay for the view that opened it. Shortcut hints omit the built-in keys that the effective bindings replace or unbind. Hotkeys stay quiet while text inputs or the help overlay own the keys.
 
 b9s checks the file at startup and refuses to start when an entry breaks a rule, printing each problem with the entry's name and exiting with code 2. A misspelt field (`shortcut` for `shortCut`) or a file of the wrong shape stops startup the same way. The rules:
 
-- Every entry needs a `shortCut` and a `command`. A query term may use only the fields `id`, `title`, `status`, `priority`, `type`, `label`, `assignee` and `project`.
-- Each key once. A built-in key, such as `x` or `F1`, needs `override: true`, and then the hotkey replaces the built-in on that key.
+- Every entry needs a `shortCut` and either a `command` or `unbind: true`. A query term may use only the fields `id`, `title`, `status`, `priority`, `type`, `label`, `assignee` and `project`.
+- Each key can appear once per scope, including the global scope. A key that is built in anywhere needs `override: true` in every scope.
+- Use `unbind: true` with `override: true` on a built-in key to consume the key without an action. A scoped unbind also suppresses the global binding in that view.
 - Never rebindable: `Ctrl-C`, `Esc`, `Enter`, `Tab`, `Backspace`, `Space`, the arrow and paging keys, `j` `k` `h` `l` `G`, `/` `:` `?` and the backtick, and the digits.
 
-b9s reads the file once at startup. See [ADR 0035](adr/0035-take-hotkeys-from-a-k9s-style-hotkeys-file.md).
+b9s reads the file once at startup. See [ADR 0035](adr/0035-take-hotkeys-from-a-k9s-style-hotkeys-file.md) and [ADR 0067](adr/0067-scope-hotkeys-and-allow-unbinding.md).
 
 ### Environment variables
 

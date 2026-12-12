@@ -38,11 +38,11 @@ func TestResolveHotkeysRunsCommands(t *testing.T) {
 	if len(errs) != 0 {
 		t.Fatalf("unexpected errors: %v", errs)
 	}
-	h, ok := hk.Lookup("ctrl+t")
+	h, ok := hk.Lookup("ctrl+t", "")
 	if !ok || h.Label() != "Open epics" || h.command.Query != "status:open" || h.command.IssueType != model.TypeEpic {
 		t.Errorf("ctrl+t = %+v ok=%v", h, ok)
 	}
-	if h, _ := hk.Lookup("ctrl+g"); h.Label() != "layout" {
+	if h, _ := hk.Lookup("ctrl+g", ""); h.Label() != "layout" {
 		t.Errorf("a hotkey without a description is labelled by its command, got %q", h.Label())
 	}
 	if len(hk.All()) != 2 {
@@ -85,7 +85,7 @@ func TestResolveHotkeysOverrideShadowsBuiltIn(t *testing.T) {
 	if len(errs) != 0 {
 		t.Fatalf("unexpected errors: %v", errs)
 	}
-	if _, ok := hk.Lookup("f1"); !ok {
+	if _, ok := hk.Lookup("f1", ""); !ok {
 		t.Error("override hotkey missing")
 	}
 }
@@ -98,7 +98,7 @@ func TestResolveHotkeysRejectsTwoNamesOnOneKey(t *testing.T) {
 	if len(errs) != 1 || !strings.Contains(errs[0].Error(), `already bound by hotKeys.a`) {
 		t.Fatalf("errs = %v, want one duplicate error", errs)
 	}
-	if h, _ := hk.Lookup("ctrl+t"); h.Name != "a" {
+	if h, _ := hk.Lookup("ctrl+t", ""); h.Name != "a" {
 		t.Errorf("the first hotkey must win, got %+v", h)
 	}
 }
@@ -204,5 +204,150 @@ func TestHotkeysAppearInFooterAndHelp(t *testing.T) {
 	m = pressNamedKey(m, "?")
 	if help := m.View(); !strings.Contains(help, "Hotkeys") || !strings.Contains(help, "Open epics") || !strings.Contains(help, ":epic") {
 		t.Errorf("help overlay misses the hotkeys section:\n%s", stripANSI(help))
+	}
+}
+
+func hotkeyYAMLTestEntries(t *testing.T, body string) config.Hotkeys {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "hotkeys.yaml")
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := config.LoadHotkeysFrom(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return entries
+}
+
+func TestScopedHotkeyPrecedence(t *testing.T) {
+	entries := hotkeyYAMLTestEntries(t, `hotKeys:
+  global:
+    shortCut: Ctrl-T
+    command: issues title:global
+  list:
+    view: list
+    shortCut: Ctrl-T
+    command: issues title:list
+  board:
+    view: board
+    shortCut: Ctrl-T
+    command: issues title:board
+  tree:
+    view: tree
+    shortCut: Ctrl-T
+    command: issues title:tree
+`)
+	for _, tc := range []struct {
+		name string
+		keys []string
+		want string
+	}{
+		{"tree", nil, "title:tree"},
+		{"list", []string{"t"}, "title:list"},
+		{"query forces list", []string{"f1"}, "title:list"},
+		{"board", []string{"b"}, "title:board"},
+		{"detail", []string{"enter"}, "title:global"},
+		{"graph", []string{"g"}, "title:global"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := typeKeys(keybindingTestModel(t, entries), tc.keys...)
+			m = pressNamedKey(m, "ctrl+t")
+			if got := m.QueryText(); got != tc.want {
+				t.Fatalf("query = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestHotkeyUnbindConsumesKeyOnlyInItsView(t *testing.T) {
+	entries := hotkeyYAMLTestEntries(t, `hotKeys:
+  global:
+    shortCut: F1
+    command: bug
+    override: true
+  free:
+    view: board
+    shortCut: F1
+    unbind: true
+    override: true
+  board-sort:
+    view: board
+    shortCut: s
+    unbind: true
+    override: true
+`)
+	m := pressNamedKey(keybindingTestModel(t, entries), "b")
+	m.width = 200
+	swimMode := m.board.GetSwimLaneMode()
+	for _, key := range []string{"f1", "s"} {
+		m = pressNamedKey(m, key)
+	}
+	if m.QueryText() != "" || m.board.GetSwimLaneMode() != swimMode {
+		t.Fatalf("board unbind fell through: query %q, swim mode %v", m.QueryText(), m.board.GetSwimLaneMode())
+	}
+	if footer := stripANSI(m.renderFooter()); strings.Contains(footer, "s:swim") ||
+		strings.Contains(footer, "F1-4") || !strings.Contains(footer, "F2") {
+		t.Errorf("footer advertises a disabled key or hides remaining type keys: %q", footer)
+	}
+	legend := stripANSI(strings.Join(m.projectPicker.RenderTypeLegendColumn(m.hotkeyShadows()), "\n"))
+	if strings.Contains(legend, "F1") || !strings.Contains(legend, "F2") || !strings.Contains(legend, "Epic") {
+		t.Errorf("type legend should hide the disabled shortcut but retain the type: %q", legend)
+	}
+	m = typeKeys(m, "?")
+	if help := stripANSI(m.View()); strings.Contains(help, "Group columns") || strings.Contains(help, ":bug") {
+		t.Errorf("help advertises a disabled key:\n%s", help)
+	}
+	m = typeKeys(m, "?", "b")
+	if got := pressNamedKey(m, "f1").QueryText(); got != "type:bug" {
+		t.Errorf("tree F1 query = %q, want global type:bug", got)
+	}
+	if got := pressNamedKey(m, "f2").QueryText(); got != "type:feature" {
+		t.Errorf("unaffected F2 query = %q, want type:feature", got)
+	}
+}
+
+func TestScopedHotkeyDoesNotConsumeQueryText(t *testing.T) {
+	entries := hotkeyYAMLTestEntries(t, `hotKeys:
+  free:
+    view: tree
+    shortCut: b
+    unbind: true
+    override: true
+`)
+	m := typeKeys(keybindingTestModel(t, entries), "b", "/", "b")
+	if m.IsBoardView() || m.QueryText() != "b" {
+		t.Fatalf("board = %v, typed query = %q", m.IsBoardView(), m.QueryText())
+	}
+}
+
+func TestScopedHotkeyValidation(t *testing.T) {
+	for _, tc := range []struct{ name, fields, want string }{
+		{"unknown view", "    view: graph\n    command: bug\n", `unknown view "graph"`},
+		{"both actions", "    unbind: true\n    command: bug\n    override: true\n", "cannot combine command and unbind"},
+		{"requires override", "    unbind: true\n", "set override: true"},
+		{"free key", "    shortCut: F6\n    unbind: true\n    override: true\n", "can only unbind a built-in key"},
+		{"reserved key", "    shortCut: j\n    unbind: true\n    override: true\n", "is reserved"},
+		{"same view", "    view: tree\n    command: bug\n    override: true\n", "already bound by hotKeys.first"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fields := tc.fields
+			if !strings.HasPrefix(fields, "    shortCut:") {
+				fields = "    shortCut: F1\n" + fields
+			}
+			entries := hotkeyYAMLTestEntries(t, `hotKeys:
+  first:
+    view: tree
+    shortCut: f1
+    command: bug
+    override: true
+  invalid:
+`+fields)
+			_, errs := ResolveHotkeys(entries)
+			if len(errs) != 1 || !strings.Contains(errs[0].Error(), "hotKeys.invalid") ||
+				!strings.Contains(errs[0].Error(), tc.want) {
+				t.Fatalf("errors = %v, want one naming hotKeys.invalid and containing %q", errs, tc.want)
+			}
+		})
 	}
 }

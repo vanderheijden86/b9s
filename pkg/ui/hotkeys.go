@@ -7,6 +7,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/charmbracelet/bubbles/list"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/vanderheijden86/b9s/pkg/config"
 )
@@ -116,6 +117,8 @@ type Hotkey struct {
 	ShortCut    string // as the user wrote it
 	Description string
 	CommandText string
+	view        config.HotkeyView
+	unbind      bool
 	command     Command
 }
 
@@ -132,14 +135,36 @@ type Hotkeys struct {
 	keys []Hotkey
 }
 
-// Lookup returns the hotkey for a key name as tea.KeyMsg.String reports it.
-func (h Hotkeys) Lookup(key string) (Hotkey, bool) {
+// Lookup prefers the view's entry, then falls back to the global entry.
+// key uses the spelling reported by tea.KeyMsg.String.
+func (h Hotkeys) Lookup(key string, view config.HotkeyView) (Hotkey, bool) {
+	var global Hotkey
+	var found bool
 	for _, k := range h.keys {
-		if k.Key == key {
+		if k.Key != key {
+			continue
+		}
+		if k.view == view {
 			return k, true
 		}
+		if k.view == "" {
+			global, found = k, true
+		}
 	}
-	return Hotkey{}, false
+	return global, found
+}
+
+func (h Hotkeys) commands(view config.HotkeyView) []Hotkey {
+	var commands []Hotkey
+	for _, k := range h.keys {
+		if k.unbind || (k.view != "" && k.view != view) {
+			continue
+		}
+		if effective, _ := h.Lookup(k.Key, view); effective.view == k.view {
+			commands = append(commands, k)
+		}
+	}
+	return commands
 }
 
 // All returns the validated hotkeys in file order.
@@ -153,10 +178,20 @@ func (h Hotkeys) All() []Hotkey {
 func ResolveHotkeys(in config.Hotkeys) (Hotkeys, []error) {
 	var out Hotkeys
 	var errs []error
-	owner := map[string]string{}
+	type slot struct {
+		view config.HotkeyView
+		key  string
+	}
+	owner := map[slot]string{}
 	for _, entry := range in {
 		fail := func(format string, args ...any) {
 			errs = append(errs, fmt.Errorf("hotKeys.%s (shortCut %q): %s", entry.Name, entry.ShortCut, fmt.Sprintf(format, args...)))
+		}
+		switch entry.View {
+		case "", config.HotkeyViewList, config.HotkeyViewTree, config.HotkeyViewBoard:
+		default:
+			fail("unknown view %q: want list, tree or board", entry.View)
+			continue
 		}
 		if entry.ShortCut == "" {
 			fail("needs a shortCut")
@@ -171,30 +206,102 @@ func ResolveHotkeys(in config.Hotkeys) (Hotkeys, []error) {
 			fail("%s is reserved and cannot be rebound", key)
 			continue
 		}
-		if strings.TrimSpace(entry.Command) == "" {
-			fail("needs a command")
-			continue
+		builtIn := slices.Contains(builtinKeys, key)
+		var command Command
+		if entry.Unbind {
+			if strings.TrimSpace(entry.Command) != "" {
+				fail("cannot combine command and unbind: true")
+				continue
+			}
+			if !builtIn {
+				fail("can only unbind a built-in key")
+				continue
+			}
+		} else {
+			if strings.TrimSpace(entry.Command) == "" {
+				fail("needs a command or unbind: true")
+				continue
+			}
+			command, err = ResolveCommand(entry.Command)
+			if err != nil {
+				fail("%v", err)
+				continue
+			}
 		}
-		command, err := ResolveCommand(entry.Command)
-		if err != nil {
-			fail("%v", err)
-			continue
-		}
-		if slices.Contains(builtinKeys, key) && !entry.Override {
+		if builtIn && !entry.Override {
 			fail("%s is a built-in key: set override: true to replace it, or pick a free key such as Ctrl-<letter>", key)
 			continue
 		}
-		if first, taken := owner[key]; taken {
+		binding := slot{entry.View, key}
+		if first, taken := owner[binding]; taken {
 			fail("%s is already bound by hotKeys.%s", key, first)
 			continue
 		}
-		owner[key] = entry.Name
+		owner[binding] = entry.Name
 		out.keys = append(out.keys, Hotkey{
 			Name: entry.Name, Key: key, ShortCut: entry.ShortCut, Description: entry.Description,
 			CommandText: strings.Join(strings.Fields(entry.Command), " "), command: command,
+			view: entry.View, unbind: entry.Unbind,
 		})
 	}
 	return out, errs
+}
+
+// hotkeyView follows keyboard focus and the effective layout of the tree pane.
+func (m *Model) hotkeyView(focused focus) config.HotkeyView {
+	switch focused {
+	case focusList:
+		return config.HotkeyViewList
+	case focusTree:
+		if m.tree.IsListView() {
+			return config.HotkeyViewList
+		}
+		return config.HotkeyViewTree
+	case focusBoard:
+		return config.HotkeyViewBoard
+	default:
+		return ""
+	}
+}
+
+func (m *Model) hotkeyFor(msg tea.KeyMsg) (Hotkey, bool) {
+	if len(m.hotkeys.keys) == 0 || m.showHelp || m.showTutorial ||
+		m.focused == focusLabelPicker || m.tree.IsSortPopupOpen() || m.tree.IsColumnPopupOpen() ||
+		m.list.FilterState() == list.Filtering {
+		return Hotkey{}, false
+	}
+	if m.showDBHealth {
+		// Global commands also work over database health. Its local keys
+		// do not belong to an issue view and cannot be disabled by an unbind.
+		h, ok := m.hotkeys.Lookup(msg.String(), "")
+		return h, ok && !h.unbind
+	}
+	return m.hotkeys.Lookup(msg.String(), m.hotkeyView(m.focused))
+}
+
+func (h Hotkeys) shadows(view config.HotkeyView) func(string) bool {
+	return func(key string) bool {
+		_, found := h.Lookup(key, view)
+		return found
+	}
+}
+
+func (m *Model) hotkeyShadows() func(string) bool {
+	return m.hotkeys.shadows(m.hotkeyView(m.focused))
+}
+
+// hotkeyHelpRows lists the effective commands for the view that opened help.
+func (m *Model) hotkeyHelpRows() []struct{ key, desc string } {
+	commands := m.hotkeys.commands(m.hotkeyView(m.focusBeforeHelp))
+	rows := make([]struct{ key, desc string }, 0, len(commands))
+	for _, h := range commands {
+		desc := ":" + h.CommandText
+		if h.Description != "" {
+			desc = h.Description + " (" + desc + ")"
+		}
+		rows = append(rows, struct{ key, desc string }{h.ShortCut, desc})
+	}
+	return rows
 }
 
 var queryFields = []QueryField{
@@ -226,4 +333,45 @@ func unknownQueryField(query string) (string, bool) {
 // footerKeyLabel shortens a key name for the footer: ctrl+e becomes ^e.
 func footerKeyLabel(key string) string {
 	return strings.Replace(key, "ctrl+", "^", 1)
+}
+
+// visibleShortcut keeps the available alternatives in a compact key hint.
+func visibleShortcut(label string, shadowed func(string) bool) string {
+	switch label {
+	case "F1-4":
+		var keys []string
+		for _, tk := range typeFunctionKeys {
+			if !shadowed(tk.key) {
+				keys = append(keys, strings.ToUpper(tk.key))
+			}
+		}
+		if len(keys) == len(typeFunctionKeys) {
+			return label
+		}
+		return strings.Join(keys, "/")
+	case "[]":
+		var keys string
+		for _, key := range []string{"[", "]"} {
+			if !shadowed(key) {
+				keys += key
+			}
+		}
+		return keys
+	case "/":
+		return label
+	}
+
+	keys := slices.DeleteFunc(strings.Split(label, "/"), func(key string) bool {
+		switch key {
+		case "gg":
+			key = "g"
+		case "del":
+			key = "delete"
+		}
+		if strings.HasPrefix(key, "^") {
+			key = "ctrl+" + strings.ToLower(key[1:])
+		}
+		return shadowed(key)
+	})
+	return strings.Join(keys, "/")
 }
