@@ -1,0 +1,9 @@
+=== RUN   TestBDContract_EveryWriteB9sMakes
+=== RUN   TestBDContract_EveryWriteB9sMakes/PartialCloseMultilineTitle
+    bd_contract_test.go:133: error = "batch partly closed. Closed IDs: ct-w97, ct-d8y, ct-bo8: ✓ Closed ct-w97 — First survivor\n✓ Closed ct-d8y: Closed\nError: 1 of 4 issues failed to close\nEnd of title: Closed\ncannot close ct-d8y: assignee is \"alice\", actor is \"contract-bot\"; reclaim or use --force to override\ncannot close ct-0mf: assignee is \"alice\", actor is \"contract-bot\"; reclaim or use --force to override\n✓ Closed ct-bo8 — Second survivor: Closed\nError: 2 of 4 issues failed to close: exit status 1", want prefix "batch partly closed. Closed IDs: ct-w97, ct-bo8:"
+--- FAIL: TestBDContract_EveryWriteB9sMakes (16.96s)
+    --- FAIL: TestBDContract_EveryWriteB9sMakes/PartialCloseMultilineTitle (3.23s)
+FAIL
+FAIL	github.com/vanderheijden86/b9s/pkg/web	17.001s
+FAIL
+exit=1
