@@ -1,0 +1,19 @@
+Command: timeout --kill-after=10s 180s go test ./pkg/ui -run '^TestHelpOverlay(KeepsGraphShortcutVisibleWithHotkeys|SearchFindsForgetCommand|ListsEveryCommand|AdvertisesGraphView)$' -count=1 -timeout=60s -v
+=== RUN   TestHelpOverlayListsEveryCommand
+--- PASS: TestHelpOverlayListsEveryCommand (0.04s)
+=== RUN   TestHelpOverlayKeepsGraphShortcutVisibleWithHotkeys
+=== RUN   TestHelpOverlayKeepsGraphShortcutVisibleWithHotkeys/100x24
+    command_help_test.go:48: graph shortcut is missing from the first help screen
+=== RUN   TestHelpOverlayKeepsGraphShortcutVisibleWithHotkeys/100x40
+    command_help_test.go:48: graph shortcut is missing from the first help screen
+--- FAIL: TestHelpOverlayKeepsGraphShortcutVisibleWithHotkeys (0.05s)
+    --- FAIL: TestHelpOverlayKeepsGraphShortcutVisibleWithHotkeys/100x24 (0.02s)
+    --- FAIL: TestHelpOverlayKeepsGraphShortcutVisibleWithHotkeys/100x40 (0.03s)
+=== RUN   TestHelpOverlaySearchFindsForgetCommand
+--- PASS: TestHelpOverlaySearchFindsForgetCommand (0.05s)
+=== RUN   TestHelpOverlayAdvertisesGraphView
+--- PASS: TestHelpOverlayAdvertisesGraphView (0.01s)
+FAIL
+FAIL	github.com/vanderheijden86/b9s/pkg/ui	0.200s
+FAIL
+Exit: 1
