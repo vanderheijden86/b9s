@@ -44,6 +44,18 @@ in `make test` and CI. For an uncached run with a suite deadline and countable
 results, use `GOFLAGS='-v -count=1' timeout --kill-after=10s 660s make test-stable`.
 Run relevant PTY regressions separately with their declared subprocess deadlines.
 
+`TestViewSwitchingCycle` checks focus after each key in repeated tree, board and
+graph cycles. To measure the switch handlers, run the benchmark on an idle
+host and compare samples from the same host and Go version:
+
+```bash
+go test ./pkg/ui -run '^$' -bench '^BenchmarkViewSwitching$' -benchmem -count=5 -timeout=60s
+```
+
+Each operation sends `E`, `b`, and `g` to a model with 100 issues. It measures
+key handling without terminal rendering. The stable test has no performance
+budget.
+
 ## Layers
 
 | Layer | Where | Needs |
