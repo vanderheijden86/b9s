@@ -1,0 +1,4 @@
+=== RUN   TestBDContract_EveryWriteB9sMakes
+--- PASS: TestBDContract_EveryWriteB9sMakes (40.25s)
+PASS
+ok  	github.com/vanderheijden86/b9s/pkg/web	40.341s
