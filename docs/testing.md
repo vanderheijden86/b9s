@@ -313,7 +313,11 @@ tar -xzf /tmp/bd-v1.3.0/*.tar.gz -C /tmp/bd-v1.3.0
 PATH=/tmp/bd-v1.3.0:$PATH go test ./pkg/web -run BDContract -count=1 -v
 ```
 
-Change the version in the README's install section when a release passes or fails. bd 1.2.2 and 1.3.0 passed on 2026-09-28. bd prints a warning about duplicate binaries on `PATH`, which is harmless here.
+Change the version in the README's install section when a release passes or fails. bd prints a warning about duplicate binaries on `PATH`, which is harmless here.
+
+- 2026-09-28: bd 1.2.2 and 1.3.0 passed.
+- 2026-10-13: bd 1.3.1 and the 1.3.2-rc.2 release candidate passed (Beads issue `bd-xjim`).
+- 2026-12-12: The final [bd 1.3.2 release](https://github.com/gastownhall/beads/releases/tag/v1.3.2) passed on Linux amd64.
 
 ## Writing tests
 
