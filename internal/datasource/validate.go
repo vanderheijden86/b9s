@@ -311,23 +311,6 @@ func validateDolt(source *DataSource, opts ValidationOptions) error {
 	return nil
 }
 
-// IsSourceAccessible quickly checks if a source file is accessible
-func IsSourceAccessible(source *DataSource) bool {
-	_, err := os.Stat(source.Path)
-	return err == nil
-}
-
-// RefreshSourceInfo updates the ModTime and Size of a source from disk
-func RefreshSourceInfo(source *DataSource) error {
-	info, err := os.Stat(source.Path)
-	if err != nil {
-		return fmt.Errorf("cannot access file: %w", err)
-	}
-	source.ModTime = info.ModTime()
-	source.Size = info.Size()
-	return nil
-}
-
 // validateEmbedded checks that the store exists. Its issues are counted when
 // they load: validating by running bd export would read the store twice.
 func validateEmbedded(source *DataSource) error {
