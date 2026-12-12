@@ -3,6 +3,7 @@ package web
 import (
 	"bufio"
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -11,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -442,16 +444,25 @@ func TestNewHeaderAuthRejectsBadArguments(t *testing.T) {
 
 func TestPairTokenSurvivesRestartAndRenewUnpairs(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "web", "secret")
-	first, err := LoadOrCreateSecret(path, false)
+	first, regenerated, err := LoadOrCreateSecret(path, false)
+	if err != nil || regenerated {
+		t.Fatalf("creating secret: regenerated = %t, error = %v", regenerated, err)
+	}
+	info, err := os.Stat(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	info, err := os.Stat(path)
-	if err != nil || info.Mode().Perm() != 0o600 {
-		t.Fatalf("secret file mode %v (%v)", info.Mode(), err)
+	if runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
+		t.Fatalf("secret file mode = %04o, want 0600", info.Mode().Perm())
 	}
-	again, _ := LoadOrCreateSecret(path, false)
-	renewed, _ := LoadOrCreateSecret(path, true)
+	again, regenerated, err := LoadOrCreateSecret(path, false)
+	if err != nil || regenerated {
+		t.Fatalf("loading secret: regenerated = %t, error = %v", regenerated, err)
+	}
+	renewed, regenerated, err := LoadOrCreateSecret(path, true)
+	if err != nil || regenerated {
+		t.Fatalf("renewing secret: regenerated = %t, error = %v", regenerated, err)
+	}
 	a1, _ := NewAuth(first)
 	a2, _ := NewAuth(again)
 	a3, _ := NewAuth(renewed)
@@ -460,6 +471,75 @@ func TestPairTokenSurvivesRestartAndRenewUnpairs(t *testing.T) {
 	}
 	if a1.PairToken() == a3.PairToken() || a1.sessionValue() == a3.sessionValue() {
 		t.Error("renewing the secret must unpair every device")
+	}
+}
+
+func TestLoadOrCreateSecretTightensPermissions(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows chmod does not set Unix permissions")
+	}
+	path := filepath.Join(t.TempDir(), "secret")
+	const secret = "0123456789abcdef0123456789abcdef"
+	data := "\t" + hex.EncodeToString([]byte(secret)) + "\n\n"
+	if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(path, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	got, regenerated, err := LoadOrCreateSecret(path, false)
+	if err != nil || regenerated {
+		t.Fatalf("loading secret: regenerated = %t, error = %v", regenerated, err)
+	}
+	if string(got) != secret {
+		t.Fatal("loading changed the secret")
+	}
+	saved, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(saved) != data {
+		t.Fatal("loading rewrote the secret file")
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if perm := info.Mode().Perm(); perm != 0o600 {
+		t.Errorf("secret file mode = %04o, want 0600", perm)
+	}
+}
+
+func TestLoadOrCreateSecretRegeneratesInvalidFile(t *testing.T) {
+	for name, data := range map[string]string{
+		"corrupt": "not hex\n",
+		"short":   "abc123\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "secret")
+			if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
+				t.Fatal(err)
+			}
+
+			secret, regenerated, err := LoadOrCreateSecret(path, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !regenerated {
+				t.Error("replacement was not reported")
+			}
+			if len(secret) != secretBytes {
+				t.Fatalf("replacement length = %d, want %d", len(secret), secretBytes)
+			}
+			saved, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(saved) != hex.EncodeToString(secret)+"\n" {
+				t.Error("secret file does not contain the replacement")
+			}
+		})
 	}
 }
 

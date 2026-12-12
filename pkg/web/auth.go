@@ -16,9 +16,10 @@ import (
 )
 
 const (
-	sessionCookie = "b9s_session"
-	csrfHeader    = "X-B9s-CSRF"
-	secretBytes   = 32
+	sessionCookie  = "b9s_session"
+	csrfHeader     = "X-B9s-CSRF"
+	secretBytes    = 32
+	secretFileMode = 0o600
 )
 
 // Auth derives the pairing token, the session cookie and the CSRF value from
@@ -68,31 +69,43 @@ func NewHeaderAuth(secret []byte, header, owner string) (*Auth, error) {
 // TrustsHeader reports whether a login proxy's header pairs requests.
 func (a *Auth) TrustsHeader() bool { return a != nil && a.header != "" }
 
-// LoadOrCreateSecret reads the secret at path, or writes a new random one
-// readable only by the owner. renew replaces an existing secret.
-func LoadOrCreateSecret(path string, renew bool) ([]byte, error) {
+// LoadOrCreateSecret restricts the secret file to owner read and write permissions.
+// It returns true when it successfully replaces a corrupt or short secret without renew.
+func LoadOrCreateSecret(path string, renew bool) ([]byte, bool, error) {
+	info, err := os.Stat(path)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return nil, false, fmt.Errorf("checking secret file mode: %w", err)
+	}
+	if err == nil && info.Mode().Perm()&^secretFileMode != 0 {
+		if err := os.Chmod(path, secretFileMode); err != nil {
+			return nil, false, fmt.Errorf("restricting secret file mode: %w", err)
+		}
+	}
+
+	regenerated := false
 	if !renew {
 		data, err := os.ReadFile(path)
 		if err == nil {
 			secret, decErr := hex.DecodeString(strings.TrimSpace(string(data)))
 			if decErr == nil && len(secret) >= 16 {
-				return secret, nil
+				return secret, false, nil
 			}
+			regenerated = true
 		} else if !errors.Is(err, os.ErrNotExist) {
-			return nil, err
+			return nil, false, err
 		}
 	}
 	secret := make([]byte, secretBytes)
 	if _, err := rand.Read(secret); err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	if err := os.WriteFile(path, []byte(hex.EncodeToString(secret)+"\n"), 0o600); err != nil {
-		return nil, err
+	if err := os.WriteFile(path, []byte(hex.EncodeToString(secret)+"\n"), secretFileMode); err != nil {
+		return nil, false, err
 	}
-	return secret, nil
+	return secret, regenerated, nil
 }
 
 func (a *Auth) derive(purpose string) string {
