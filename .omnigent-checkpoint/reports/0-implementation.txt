@@ -1,0 +1,11 @@
+git diff --check: passed
+M	docs/ARCHITECTURE.md
+M	docs/data-io.md
+D	internal/datasource/diff.go
+M	internal/datasource/select.go
+M	internal/datasource/source_test.go
+M	internal/datasource/validate.go
+D	internal/datasource/watch.go
+Tracked symbol audit: git grep exited 1 with no matches for distinct removed names.
+internal/datasource/select.go:62:func SelectBestSourceWithOptions(sources []DataSource, opts SelectionOptions) (DataSource, error) {
+internal/datasource/validate.go:45:func ValidateSource(source *DataSource) error {
