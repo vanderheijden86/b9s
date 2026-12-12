@@ -1,0 +1,7 @@
+=== RUN   TestShowBranchMsgReplacesMatchingAttachmentStatus
+    attachments_test.go:450: branch status still carries the attachment link: " INFO: Branch bd-1: \x1b]8;;https://example.com/presigned/diagram.png\x1b\\open Branch bd-1\x1b]8;;\x1b\\                                                                                                     "
+--- FAIL: TestShowBranchMsgReplacesMatchingAttachmentStatus (0.02s)
+FAIL
+FAIL	github.com/vanderheijden86/b9s/pkg/ui	0.107s
+FAIL
+focused red exit=1
