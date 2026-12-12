@@ -40,6 +40,42 @@ func TestProjectSourcesWithoutCheckoutUseDatabaseAndStartupUser(t *testing.T) {
 	}
 }
 
+func TestProjectWithoutCheckoutKeepsPasswordlessSource(t *testing.T) {
+	project := config.Project{Name: "other", Database: "other_db", Host: "127.0.0.1:51869"}
+	m := NewModel(nil, "").WithDoltSource(datasource.DataSource{
+		Type: datasource.SourceTypeDolt, Path: project.Host, User: "startup",
+		Database: "startup_db", Passwordless: true,
+	})
+	m.allProjects = []config.Project{project}
+	want := datasource.DataSource{
+		Type: datasource.SourceTypeDolt, Path: project.Host, User: "startup",
+		Database: project.Database, Passwordless: true,
+	}
+
+	t.Run("open", func(t *testing.T) {
+		target := m.openTargetFor(project)
+		if target.Dolt == nil || *target.Dolt != want {
+			t.Errorf("open source = %#v, want %#v", target.Dolt, want)
+		}
+	})
+	t.Run("reload", func(t *testing.T) {
+		sources, err := m.projectSources(project)
+		if err != nil || len(sources) != 1 || sources[0] != want {
+			t.Errorf("reload sources = %#v, %v, want only %#v", sources, err, want)
+		}
+	})
+	t.Run("combined_view", func(t *testing.T) {
+		dbs := m.allProjectsDBs()
+		wantDB := datasource.DoltDBInfo{
+			Name: project.Name, Host: project.Host, User: want.User,
+			Database: want.Database, Passwordless: true,
+		}
+		if len(dbs) != 1 || dbs[0] != wantDB {
+			t.Errorf("combined databases = %+v, want only %+v", dbs, wantDB)
+		}
+	})
+}
+
 func TestProjectSourcesWithoutCheckoutOrDatabaseAreEmpty(t *testing.T) {
 	chdirIntoDoltCheckout(t)
 	m := NewModel(nil, "")

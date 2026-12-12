@@ -298,10 +298,10 @@ func pickerRefreshTickCmd() tea.Cmd {
 	})
 }
 
-func loadProjectCountsCmd(projects []config.Project, startupUser string) tea.Cmd {
+func loadProjectCountsCmd(projects []config.Project, startupUser string, startupPasswordless bool) tea.Cmd {
 	projects = append([]config.Project(nil), projects...)
 	return func() tea.Msg {
-		counts, reach := probeProjects(projects, startupUser)
+		counts, reach := probeProjects(projects, startupUser, startupPasswordless)
 		return projectCountsLoadedMsg{counts: counts, reach: reach}
 	}
 }
@@ -309,7 +309,7 @@ func loadProjectCountsCmd(projects []config.Project, startupUser string) tea.Cmd
 // probeProjects loads every project's issues in parallel and reports their
 // counts and how reachable each one is. A project with neither a checkout nor
 // a database has no entry in either map.
-func probeProjects(projects []config.Project, startupUser string) (map[string]projectCounts, map[string]datasource.Reachability) {
+func probeProjects(projects []config.Project, startupUser string, startupPasswordless bool) (map[string]projectCounts, map[string]datasource.Reachability) {
 	{
 		type result struct {
 			key    string
@@ -334,7 +334,7 @@ func probeProjects(projects []config.Project, startupUser string) (map[string]pr
 				}
 				// Never the working directory: a project without a checkout is
 				// counted from its own database.
-				issues, err := datasource.LoadLeanFromSource(databaseSource(project, startupUser))
+				issues, err := datasource.LoadLeanFromSource(databaseSource(project, startupUser, startupPasswordless))
 				results <- result{key: key, counts: summarizeProjectIssues(issues), err: err}
 			}(project)
 		}
@@ -491,12 +491,13 @@ type Model struct {
 	// a partial snapshot has loaded, so they do not share the tunnel with it.
 	projectCountsDeferred bool
 
-	actorLookup      actorLookup
-	doltFailure      *DoltFailure // Non-nil when Dolt was detected but connection failed
-	startupDoltUser  string       // User the startup project connects as; projects without a checkout reuse it
-	startupDoltHost  string       // Server the startup project connects to; :project lists its databases
-	showProjectTable bool
-	projectTable     ProjectTableModel
+	actorLookup             actorLookup
+	doltFailure             *DoltFailure // Non-nil when Dolt was detected but connection failed
+	startupDoltUser         string       // User the startup project connects as; projects without a checkout reuse it
+	startupDoltHost         string       // Server the startup project connects to; :project lists its databases
+	startupDoltPasswordless bool
+	showProjectTable        bool
+	projectTable            ProjectTableModel
 
 	openProject         projectOpenFunc
 	projectSwitch       projectSwitch
@@ -1371,6 +1372,7 @@ func (m Model) WithSourceInfo(info string) Model {
 // triggered by the Shift+D database health popup.
 func (m Model) WithDoltSource(s datasource.DataSource) Model {
 	m.doltSource = s
+	m.startupDoltPasswordless = s.Passwordless
 	m.tree.SetDecisionLookup(decisionLookupFor(s))
 	if s.User != "" {
 		m.startupDoltUser = s.User
@@ -1437,7 +1439,7 @@ func (m Model) Init() tea.Cmd {
 		cmds = append(cmds, func() tea.Msg { return firstPageShownMsg{} })
 	} else if len(m.allProjects) > 1 {
 		// Load picker counts outside the update loop, then schedule periodic refreshes.
-		cmds = append(cmds, loadProjectCountsCmd(m.allProjects, m.startupDoltUser))
+		cmds = append(cmds, loadProjectCountsCmd(m.allProjects, m.startupDoltUser, m.startupDoltPasswordless))
 	}
 	return tea.Batch(cmds...)
 }
@@ -1846,7 +1848,7 @@ func (m Model) dispatchMsg(msg tea.Msg) (Model, tea.Cmd) {
 	case PickerRefreshTickMsg:
 		// Periodic refresh of project picker counts (bd-8yc)
 		if len(m.allProjects) > 0 {
-			return m, loadProjectCountsCmd(m.allProjects, m.startupDoltUser)
+			return m, loadProjectCountsCmd(m.allProjects, m.startupDoltUser, m.startupDoltPasswordless)
 		}
 		return m, nil
 

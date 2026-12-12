@@ -74,7 +74,7 @@ func (m Model) projectCountsCmd() tea.Cmd {
 	if len(m.allProjects) <= 1 {
 		return nil
 	}
-	return loadProjectCountsCmd(m.allProjects, m.startupDoltUser)
+	return loadProjectCountsCmd(m.allProjects, m.startupDoltUser, m.startupDoltPasswordless)
 }
 
 // loadDoltSnapshot reads a lean snapshot, or what changed since req.since.
