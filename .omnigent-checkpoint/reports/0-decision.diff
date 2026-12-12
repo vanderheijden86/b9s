@@ -1,0 +1,34 @@
+diff --git a/docs/USER_GUIDE.md b/docs/USER_GUIDE.md
+index aa0c3cb2..c8be1743 100644
+--- a/docs/USER_GUIDE.md
++++ b/docs/USER_GUIDE.md
+@@ -207,12 +207,12 @@ preview on another key.
+ 
+ ## Search
+ 
+-Press `/` to query the loaded issues. The query field appears only while you type. Results update with every keystroke. Query letters never trigger actions.
++Press `/` to edit the query for the loaded issues. Results update with every keystroke. Query letters never trigger actions.
+ 
+ | Keys | Action |
+ |------|--------|
+ | `Enter` | Hide the field and keep the query |
+-| `/` | Edit the query again |
++| `/` | Open the query field in the current mode |
+ | `Left`, `Right` while editing | Move the caret through the query. Typed or pasted text inserts at the caret, and `Backspace` deletes the character before it |
+ | `Up`, `Down` with a typed query | Hide the field, keep the query and move to the previous or next result |
+ | `Up`, `Down` with an empty query or while browsing history | Recall the previous or next submitted query. Down past the newest restores your draft |
+@@ -220,10 +220,12 @@ Press `/` to query the loaded issues. The query field appears only while you typ
+ | `Esc` | Clear the query |
+ | `Tab` | Complete a field name, a value, a label or a word from the loaded issues |
+ | `n`, `N` | Go to the next or previous match |
+-| `Ctrl-F` | With no query, open the query field in find mode. With a query, switch it between filter and find. Find hides nothing: the hits are underlined in orange and the field reads `find /` |
++| `Ctrl-F` | With the field closed and no query, open it in find mode. With the field open or a query in use, switch between filter and find |
+ | `&` | Occur: show only the matches. Press again to show the tree |
+ 
+-`/` filters, as it does in a k9s table: issues without a hit leave the view. `Ctrl-F` makes the same query find, as `/` does in a k9s YAML view: every issue stays, `n` and `N` step through the hits and unfold the branch around each one. With no query, `Ctrl-F` opens the field in find mode, so you can type straight away. The mode lasts until you press `Ctrl-F` again, also through `Esc` and new queries. Status and type keys write into the query, so in find mode they mark issues instead of hiding the rest. `&` is the occur key from `less`. See [ADR 0057](adr/0057-find-with-ctrl-f-and-occur-on-ampersand.md).
++The query starts in filter mode. As in a k9s table, the filter hides issues without a hit. In find mode, every issue stays visible. The field reads `find /`, hits are underlined in orange, and `n` and `N` step through hits and unfold their branches. Status and type keys write into the same query, so they also mark hits in find mode. `&` is the occur key from `less`.
++
++The mode lasts through `Esc` and later queries. `/` keeps the current mode so you can clear a find query and start another with all rows still visible. With the field closed and the query empty in find mode, press `Ctrl-F` twice to return to filtering. The first press opens the field in find mode and the second switches it to filter. You can also press `/` to open the field, then `Ctrl-F` to switch. This preserves the mode persistence from [ADR 0057](adr/0057-find-with-ctrl-f-and-occur-on-ampersand.md).
+ 
+ Result navigation takes precedence over history for a nonblank typed query. A blank or whitespace-only query keeps the field open for history recall. After recall starts, plain `Up` and `Down` continue through history, even though a recalled query contains text. `Enter` keeps a recalled query and returns to the results. `Alt-Up` and `Alt-Down` provide history recall from any draft. After you return to the results, plain arrows continue moving through results and `/` edits the query again.
+ 
