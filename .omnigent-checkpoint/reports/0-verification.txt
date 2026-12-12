@@ -1,0 +1,28 @@
+bd-t8j5.19, attempt 1
+Repository: /home/omnigent/workspace/b9s
+Delivery branch: omnigent/bd-t8j5.19
+Base and PR target: main
+HEAD and fetched origin/main: 5d6e027cdbc0e725f95c99a07f045e1844b11184
+Required commits: none. Review reference 908566d is an ancestor of both refs.
+
+Changed files
+pkg/ui/attachments.go: reject raw C0, DEL, C1 and higher bytes in presigned URLs; mark both all-projects refusals as errors.
+pkg/ui/model.go: expire the attachment hyperlink on a status change or an error, even when the error has the same label.
+pkg/ui/attachments_test.go: pin raw-byte rejection, percent-encoded URL acceptance, refusal parity, and stale-link expiration.
+
+Commands run
+  timeout --kill-after=10s 180s go mod download
+  timeout --kill-after=10s 180s go test ./pkg/ui -run '^(TestContainsControlByte|TestRKeyInAllProjectsModeRefusesWithoutOpeningPicker|TestAttachmentLinkDoesNotReturnWhenStatusTextRepeats|TestBdResultAfterAttachmentLinkDropsStaleHyperlink)$' -count=1 -timeout=60s -v
+  timeout --kill-after=10s 180s go build ./...
+  timeout --kill-after=10s 180s go vet ./...
+  GOFLAGS='-v -count=1' timeout --kill-after=10s 660s make test-stable
+
+Focused command ran before and after the fixes.
+Red exit 1: 1 top-level pass, 3 fail, 0 skip. Subtests: 7 pass, 5 fail, 0 skip.
+Green exit 0: 4 top-level pass, 0 fail, 0 skip. Subtests: 12 pass, 0 fail, 0 skip.
+A real BdResultMsg error with the attachment label rendered the prior link on red both immediately and after an intervening status. Green rendered the error with no link in either case.
+Go build and vet each exited 0.
+Preview: not_applicable.
+Top-level pass=2244 fail=0 skip=18; subtests pass=2894 fail=0 skip=2
+make test-stable exit=0
+Stable suite skips are gated on external binaries, service or workspace configuration, optional fixtures, or PERF_TEST. The stable target also excludes PTY E2E and its Makefile skip list.
