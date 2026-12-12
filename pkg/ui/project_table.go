@@ -258,8 +258,7 @@ func (m *Model) rememberRecentProject(project config.Project) {
 		return
 	}
 	if err := config.SaveRecentTo(config.ConfigPath(), m.appConfig.RecentProjects, m.appConfig.LockRecent); err != nil {
-		m.statusMsg = fmt.Sprintf("Could not save recent projects: %v", err)
-		m.statusIsError = true
+		m.setStatus(fmt.Sprintf("Could not save recent projects: %v", err), true)
 	}
 	m.allProjects = headerProjects(m.appConfig.RecentProjects, m.activeRecent())
 	m.projectPicker = NewProjectPicker(m.buildProjectEntries(), m.theme)
@@ -268,35 +267,34 @@ func (m *Model) rememberRecentProject(project config.Project) {
 }
 
 func (m Model) forgetRecentProject(number string) Model {
-	m.statusIsError = true
 	slot, err := strconv.Atoi(number)
 	if err != nil || len(number) != 1 || slot < 1 || slot > config.MaxRecentProjects {
-		m.statusMsg = "Usage: forget <header number 1-9>"
+		m.setStatus("Usage: forget <header number 1-9>", true)
 		return m
 	}
 	if m.appConfig.LockRecent {
-		m.statusMsg = "Recent projects are locked (lock_recent: true)"
+		m.setStatus("Recent projects are locked (lock_recent: true)", true)
 		return m
 	}
 	projects := m.visibleProjects()
 	if slot > len(projects) {
-		m.statusMsg = fmt.Sprintf("No recent project on header key %d", slot)
+		m.setStatus(fmt.Sprintf("No recent project on header key %d", slot), true)
 		return m
 	}
 	project := projects[slot-1]
 	recent := config.RecentProject{Name: project.Name, Database: project.Database, Host: project.Host, Path: project.Path}
 	active := m.activeRecent()
 	if recent.SameProject(active) || (project.Name == m.activeProjectName && project.ResolvedPath() == m.activeProjectPath) {
-		m.statusMsg = "Switch to another project before forgetting the active project"
+		m.setStatus("Switch to another project before forgetting the active project", true)
 		return m
 	}
 	next := m.appConfig
 	if !next.ForgetRecent(recent) {
-		m.statusMsg = "Project is not in the recent list"
+		m.setStatus("Project is not in the recent list", true)
 		return m
 	}
 	if err := config.SaveRecentTo(config.ConfigPath(), next.RecentProjects, next.LockRecent, recent); err != nil {
-		m.statusMsg = fmt.Sprintf("Could not save recent projects: %v", err)
+		m.setStatus(fmt.Sprintf("Could not save recent projects: %v", err), true)
 		return m
 	}
 	m.appConfig = next
@@ -305,7 +303,6 @@ func (m Model) forgetRecentProject(number string) Model {
 	m.projectPicker.SetSourceInfo(m.sourceInfo)
 	m.projectPicker.SetSize(m.width, m.height)
 	m.projectPicker.SetAllProjectsMode(m.allProjectsMode)
-	m.statusMsg = fmt.Sprintf("Forgot recent project %s", project.Name)
-	m.statusIsError = false
+	m.setStatus(fmt.Sprintf("Forgot recent project %s", project.Name), false)
 	return m
 }

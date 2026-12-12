@@ -294,8 +294,7 @@ func (m *Model) openAttachAddModal() {
 		return
 	}
 	if m.allProjectsMode {
-		m.statusMsg = "attachments: not available in all-projects mode; switch to one project (0 or :project) first"
-		m.statusIsError = false
+		m.setStatus("attachments: not available in all-projects mode; switch to one project (0 or :project) first", false)
 		return
 	}
 	issue := m.getSelectedIssue()

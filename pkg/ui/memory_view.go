@@ -74,7 +74,7 @@ func (m Model) startMemories(visible bool) (Model, tea.Cmd) {
 	}
 	if project == "" {
 		if visible {
-			m.statusMsg, m.statusIsError = "Memories unavailable: this project has no local checkout", false
+			m.setStatus("Memories unavailable: this project has no local checkout", false)
 		}
 		m.memoryRefused = true
 		return m, nil
@@ -87,10 +87,10 @@ func (m Model) startMemories(visible bool) (Model, tea.Cmd) {
 		}
 		m.memoryVisible = false
 		if reason, ok := datasource.MemoryUnavailableReason(err); ok {
-			m.statusMsg, m.statusIsError = "Memories unavailable: "+reason, false
+			m.setStatus("Memories unavailable: "+reason, false)
 			return m, nil
 		}
-		m.statusMsg, m.statusIsError = strings.ReplaceAll(datasource.ExplainMemoryFailure(err), "\n", " "), true
+		m.setStatus(strings.ReplaceAll(datasource.ExplainMemoryFailure(err), "\n", " "), true)
 		return m, nil
 	}
 	browser := newMemoryBrowser(source, m.activeProjectName, m.theme)
