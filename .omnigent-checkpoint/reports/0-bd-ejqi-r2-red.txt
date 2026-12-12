@@ -1,0 +1,12 @@
+=== RUN   TestDetailDigitKeepsSharedChildInOriginatingBranch
+=== RUN   TestDetailDigitKeepsSharedChildInOriginatingBranch/folded=false
+    detail_child_keys_test.go:254: n from parent-a's numbered children selected "child-2-b" with focus "detail", want "child-3-a" in detail
+=== RUN   TestDetailDigitKeepsSharedChildInOriginatingBranch/folded=true
+    detail_child_keys_test.go:254: n from parent-a's numbered children selected "child-2-b" with focus "detail", want "child-3-a" in detail
+--- FAIL: TestDetailDigitKeepsSharedChildInOriginatingBranch (0.03s)
+    --- FAIL: TestDetailDigitKeepsSharedChildInOriginatingBranch/folded=false (0.02s)
+    --- FAIL: TestDetailDigitKeepsSharedChildInOriginatingBranch/folded=true (0.01s)
+FAIL
+FAIL	github.com/vanderheijden86/b9s/pkg/ui	0.074s
+FAIL
+exit=1

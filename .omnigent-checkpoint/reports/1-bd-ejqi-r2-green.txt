@@ -1,0 +1,31 @@
+=== RUN   TestDetailDigitReachesChildOfFoldedIssue
+--- PASS: TestDetailDigitReachesChildOfFoldedIssue (0.04s)
+=== RUN   TestDetailSiblingKeysFollowNumberedChildren
+--- PASS: TestDetailSiblingKeysFollowNumberedChildren (0.07s)
+=== RUN   TestDetailDigitKeepsSharedChildInOriginatingBranch
+=== RUN   TestDetailDigitKeepsSharedChildInOriginatingBranch/folded=false
+=== RUN   TestDetailDigitKeepsSharedChildInOriginatingBranch/folded=true
+--- PASS: TestDetailDigitKeepsSharedChildInOriginatingBranch (0.06s)
+    --- PASS: TestDetailDigitKeepsSharedChildInOriginatingBranch/folded=false (0.03s)
+    --- PASS: TestDetailDigitKeepsSharedChildInOriginatingBranch/folded=true (0.03s)
+=== RUN   TestDetailSiblingKeysSkipFilteredChildren
+=== RUN   TestDetailSiblingKeysSkipFilteredChildren/forward-gap
+=== RUN   TestDetailSiblingKeysSkipFilteredChildren/reverse-gap
+=== RUN   TestDetailSiblingKeysSkipFilteredChildren/forward-multiple
+=== RUN   TestDetailSiblingKeysSkipFilteredChildren/reverse-multiple
+=== RUN   TestDetailSiblingKeysSkipFilteredChildren/reordered-forward
+=== RUN   TestDetailSiblingKeysSkipFilteredChildren/reordered-reverse
+=== RUN   TestDetailSiblingKeysSkipFilteredChildren/first-visible
+=== RUN   TestDetailSiblingKeysSkipFilteredChildren/last-visible
+--- PASS: TestDetailSiblingKeysSkipFilteredChildren (0.26s)
+    --- PASS: TestDetailSiblingKeysSkipFilteredChildren/forward-gap (0.03s)
+    --- PASS: TestDetailSiblingKeysSkipFilteredChildren/reverse-gap (0.03s)
+    --- PASS: TestDetailSiblingKeysSkipFilteredChildren/forward-multiple (0.03s)
+    --- PASS: TestDetailSiblingKeysSkipFilteredChildren/reverse-multiple (0.02s)
+    --- PASS: TestDetailSiblingKeysSkipFilteredChildren/reordered-forward (0.04s)
+    --- PASS: TestDetailSiblingKeysSkipFilteredChildren/reordered-reverse (0.04s)
+    --- PASS: TestDetailSiblingKeysSkipFilteredChildren/first-visible (0.03s)
+    --- PASS: TestDetailSiblingKeysSkipFilteredChildren/last-visible (0.05s)
+PASS
+ok  	github.com/vanderheijden86/b9s/pkg/ui	0.527s
+exit=0
