@@ -1,0 +1,6 @@
+timeout 240s go build ./...
+build exit=0
+timeout 180s go vet ./...
+vet exit=0
+Formatting: gofmt -l identified no discrepancies in edited Go files.
+Whitespace: git diff --check exited 0.
