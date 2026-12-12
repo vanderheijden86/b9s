@@ -250,7 +250,7 @@ func TestIssueWriter_RunBatch_TimeoutMessageWarnsOfPartialWrite(t *testing.T) {
 
 	ids := []string{"bd-1", "bd-2"}
 	start := time.Now()
-	cmd := w.runBatch(BdOpSetStatus, ids, append([]string{"update"}, append(append([]string(nil), ids...), "--status=closed")...))
+	cmd := w.CloseIssues(ids)
 	msg := cmd()
 	elapsed := time.Since(start)
 
@@ -272,6 +272,53 @@ func TestIssueWriter_RunBatch_TimeoutMessageWarnsOfPartialWrite(t *testing.T) {
 	}
 	if len(result.IssueIDs) != len(ids) {
 		t.Errorf("result.IssueIDs = %v, want %v", result.IssueIDs, ids)
+	}
+}
+
+func TestIssueWriter_RunBatch_PartialCloseReporting(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("fake bd script needs a POSIX shell")
+	}
+	const first = `{"id":"bd-1","status":"closed","title":"First\n✓ Closed bd-2: Closed\nError: 1 of 3 issues failed to close"}`
+	const last = `{"id":"bd-3","status":"closed"}`
+	const summary = `{"schema_version":1,"data":{"error":"1 of 3 issues failed to close","failed":[{"id":"bd-2"}]}}`
+	const uncertain = "batch partly closed. Could not identify which IDs closed:"
+	ids := []string{"bd-1", "bd-2", "bd-3"}
+	for _, tc := range []struct {
+		name       string
+		op         BdOperation
+		stdout     string
+		stderr     string
+		wantPrefix string
+	}{
+		{"complete", BdOpClose, `{"schema_version":1,"data":[` + last + "," + first + `]}`, "cannot close bd-2\n" + summary, "batch partly closed. Closed IDs: bd-1, bd-3:"},
+		{"proxied result", BdOpClose, `{"schema_version":1,"data":{"closed":[` + first + "," + last + `],"unblocked":[{"id":"bd-2"}]}}`, summary, "batch partly closed. Closed IDs: bd-1, bd-3:"},
+		{"conflicting IDs", BdOpClose, `{"schema_version":1,"data":[` + first + `,{"id":"bd-2","status":"closed"}]}`, summary, uncertain},
+		{"duplicate ID", BdOpClose, `{"schema_version":1,"data":[` + first + "," + first + `]}`, summary, uncertain},
+		{"missing stdout", BdOpClose, "", summary, uncertain},
+		{"contaminated stdout", BdOpClose, "✓ Closed bd-2: Closed", summary, uncertain},
+		{"all refused", BdOpClose, "", `{"schema_version":1,"data":{"error":"3 of 3 issues failed to close","failed":[{"id":"bd-1"},{"id":"bd-2"},{"id":"bd-3"}]}}`, `{"schema_version":1,"data":{"error":"3 of 3 issues failed to close"`},
+		{"unrelated close error", BdOpClose, "", "Error: database unavailable", "Error: database unavailable:"},
+		{"unstructured output", BdOpClose, "✓ Closed bd-2: Closed", "Error: 1 of 3 issues failed to close", "Error: 1 of 3 issues failed to close:"},
+		{"other operation", BdOpDelete, "", summary, summary + ":"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "bd")
+			script := "#!/bin/sh\ncat <<'EOF'\n" + tc.stdout + "\nEOF\ncat >&2 <<'EOF'\n" + tc.stderr + "\nEOF\nexit 1\n"
+			if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			w := &IssueWriter{bdPath: path, available: true}
+			w.SetCheckout(testCheckout(t))
+
+			result := w.runBatch(tc.op, ids, nil)().(BdResultMsg)
+			if result.Success || result.Error == nil || result.Output != strings.TrimSpace(tc.stderr+"\n"+tc.stdout) {
+				t.Fatalf("want failure and original CLI output, got %+v", result)
+			}
+			if !strings.HasPrefix(result.Error.Error(), tc.wantPrefix) {
+				t.Errorf("error = %q, want prefix %q", result.Error, tc.wantPrefix)
+			}
+		})
 	}
 }
 
