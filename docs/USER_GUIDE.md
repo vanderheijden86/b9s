@@ -1020,7 +1020,7 @@ With a keyboard, the web UI takes the TUI's case-sensitive shortcuts. `?` shows 
 | `t` | Open the tree pane, or switch its saved tree/list layout. A `type:` predicate keeps the list visible |
 | `1`-`9`, `0`, `L` `A` `P` | Toggle a label or assignee filter, or open a project, all projects; `L` `A` `P` choose what the digits stand for |
 | `[` `]` | Move the nine numbered label or assignee slots back or forward by one |
-| `F1` `F2` `F3` `F4` | Show only epics, features, tasks or bugs; the same key again shows every type |
+| `F1` `F2` `F3` `F4` | Filter for epics, features, tasks or bugs. Each key replaces all `type:` terms and keeps the other query terms. Press the active type key again to clear the single type term |
 | `Ctrl-E` `H`, `D`, `Ctrl-R` `F5` | Hide the header chips, source health, reload |
 | Detail: `n` `p`, `c`, `d` | Next or previous sibling, copy as Markdown, close |
 | Detail: `1`-`9`, `Backspace` | Open the child with that number, instead of a project; go back to the issue before |

@@ -121,29 +121,43 @@ async function cursorTo(page: Page, id: string): Promise<void> {
   throw new Error("the cursor never reached " + id);
 }
 
-test.describe("tree filters", () => {
+test.describe("type shortcuts", () => {
+  test.use({ fixture: { issues: [
+    { id: "t-epic", title: "Epic", type: "epic" },
+    { id: "t-feature", title: "Feature", type: "feature", parent: "t-epic" },
+    { id: "t-task", title: "Task", type: "task", parent: "t-epic" },
+    { id: "t-bug", title: "Bug", type: "bug" },
+    { id: "t-progress", title: "Bug in progress", type: "bug", status: "in_progress" },
+    { id: "t-chore", title: "Chore", type: "chore" },
+  ] } });
+
   test("F1-F4 replace type terms, keep other terms, and toggle the active type", async ({ page, project }) => {
     await open(page, project);
     await page.keyboard.press("/");
     await page.locator("#sIn").fill("status:open !type:bug TYPE:chore");
     await page.locator("#sIn").press("Enter");
     const query = page.locator("#chips .chip.q");
+    const activeTypes = page.locator('#chips [data-chip^="type:"][aria-pressed="true"]');
+    const rows = page.locator("#treeRows .row[data-id]");
     for (const [key, type] of [["F1", "epic"], ["F2", "feature"], ["F3", "task"], ["F4", "bug"]]) {
       await page.keyboard.press(key);
       await expect(query).toHaveText("⌕ status:open type:" + type);
-      if (type === "task") {
-        // A type: term shows a flat list with no parent context (bd-2z6r), so the epic above the tasks is gone.
-        await expect(row(page, "t-2")).toBeVisible();
-        await expect(row(page, "t-epic")).toHaveCount(0);
-        await expect(row(page, "t-5")).toHaveCount(0);
-      }
+      await expect(activeTypes).toHaveAttribute("data-chip", "type:" + type);
+      await expect(row(page, "t-" + type)).toBeVisible();
+      await expect(rows).toHaveCount(1);
     }
     await page.keyboard.press("F4");
     await expect(query).toHaveText("⌕ status:open");
+    await expect(activeTypes).toHaveCount(0);
+    await expect(row(page, "t-chore")).toBeVisible();
+    await expect(row(page, "t-progress")).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(query).toHaveCount(0);
+    await expect(row(page, "t-progress")).toBeVisible();
   });
+});
 
+test.describe("tree filters", () => {
   test("& toggles the ancestors of search matches", async ({ page, project }) => {
     await open(page, project);
     await page.keyboard.press("/");
