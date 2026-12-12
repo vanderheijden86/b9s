@@ -212,10 +212,13 @@ func runWeb(args []string, stdout, stderr io.Writer) int {
 
 	var auth *web.Auth
 	if !*noToken && !*public {
-		secret, err := web.LoadOrCreateSecret(webSecretPath(), *newToken)
+		secret, regenerated, err := web.LoadOrCreateSecret(webSecretPath(), *newToken)
 		if err != nil {
 			fmt.Fprintf(stderr, "b9s web: pairing secret: %v\n", err)
 			return 1
+		}
+		if regenerated {
+			fmt.Fprintln(stderr, "pairing secret was unreadable and was replaced; pair browsers again")
 		}
 		if *trustHeader != "" {
 			auth, err = web.NewHeaderAuth(secret, *trustHeader, *owner)

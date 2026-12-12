@@ -277,6 +277,30 @@ func TestWebTrustHeaderNeedsOwnerAndAToken(t *testing.T) {
 	}
 }
 
+func TestWebWarnsWhenPairingSecretRegenerates(t *testing.T) {
+	t.Setenv("B9S_TEST_MODE", "1")
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	path := webSecretPath()
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("not hex\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	// Header validation stops startup after loading the secret.
+	args := []string{"--trust-header", "invalid header", "--owner", "owner@example.com"}
+	var out, errOut bytes.Buffer
+	if code := runWeb(args, &out, &errOut); code != 1 {
+		t.Fatalf("exit %d, stderr %q", code, errOut.String())
+	}
+	warning, _, _ := strings.Cut(errOut.String(), "\n")
+	const want = "pairing secret was unreadable and was replaced; pair browsers again"
+	if warning != want {
+		t.Errorf("first stderr line = %q, want %q", warning, want)
+	}
+}
+
 func TestWebHelpExitsCleanly(t *testing.T) {
 	var out, errOut bytes.Buffer
 	if code := runWeb([]string{"--help"}, &out, &errOut); code != 0 || !strings.Contains(errOut.String(), "pairing link") {
