@@ -1,0 +1,31 @@
+=== RUN   TestTreeViewPermanent
+--- PASS: TestTreeViewPermanent (0.01s)
+=== RUN   TestViewTransitionTreeToBoard
+--- PASS: TestViewTransitionTreeToBoard (0.02s)
+=== RUN   TestViewTransitionBoardCycle
+--- PASS: TestViewTransitionBoardCycle (0.01s)
+=== RUN   TestViewTransitionClearsOtherViews
+--- PASS: TestViewTransitionClearsOtherViews (0.01s)
+=== RUN   TestViewTransitionFilterPreserved
+--- PASS: TestViewTransitionFilterPreserved (0.01s)
+=== RUN   TestViewTransitionEmptyIssues
+--- PASS: TestViewTransitionEmptyIssues (0.01s)
+=== RUN   TestViewTransitionEscBehavior
+=== RUN   TestViewTransitionEscBehavior/tree_is_permanent
+=== RUN   TestViewTransitionEscBehavior/board_toggle_exits_board
+=== RUN   TestViewTransitionEscBehavior/esc_from_board_returns_to_tree
+--- PASS: TestViewTransitionEscBehavior (0.02s)
+    --- PASS: TestViewTransitionEscBehavior/tree_is_permanent (0.00s)
+    --- PASS: TestViewTransitionEscBehavior/board_toggle_exits_board (0.01s)
+    --- PASS: TestViewTransitionEscBehavior/esc_from_board_returns_to_tree (0.01s)
+=== RUN   TestRapidViewSwitching
+--- PASS: TestRapidViewSwitching (1.64s)
+=== RUN   TestRapidViewSwitchingWithNavigation
+--- PASS: TestRapidViewSwitchingWithNavigation (0.85s)
+=== RUN   TestViewSwitchingCycle
+    integration_test.go:328: cycle 1, key "g": focus = "board", want "graph"
+--- FAIL: TestViewSwitchingCycle (0.01s)
+FAIL
+FAIL	github.com/vanderheijden86/b9s/pkg/ui	2.698s
+FAIL
+Focused test exit: 1
