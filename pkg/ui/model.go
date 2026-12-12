@@ -764,7 +764,7 @@ type labelCount struct {
 
 // bodyHeight returns the available height for the main content area,
 // accounting for the picker header and footer (bd-ey3, bd-ylz, bd-2me).
-func (m Model) bodyHeight() int {
+func (m *Model) bodyHeight() int {
 	headerH := 0
 	if len(m.allProjects) > 0 && m.pickerVisible {
 		headerH += panelRows
@@ -784,7 +784,7 @@ func (m Model) bodyHeight() int {
 // treeLayoutSize returns the width and height the tree is drawn with. Cursor
 // scrolling runs in Update and drawing in View, so both size the tree from
 // here; otherwise the cursor scrolls against a height that is not on screen.
-func (m Model) treeLayoutSize() (width, height int) {
+func (m *Model) treeLayoutSize() (width, height int) {
 	if m.isSplitView && !m.treeDetailHidden {
 		if m.splitStacked {
 			top, _ := m.stackedPaneHeights()
@@ -1494,46 +1494,44 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	}
 	m.syncTreeSize()
-	var next tea.Model
+	// All message handlers work on the copy owned by this value receiver.
+	// The Bubble Tea interface only needs the final model.
 	var cmd tea.Cmd
 	switch msg := msg.(type) {
 	case ShowBranchMsg:
-		next, cmd = m.handleShowBranch(msg.ID)
+		m, cmd = m.handleShowBranch(msg.ID)
 	case ShowKnownBranchMsg:
-		next = m.handleShowKnownBranch(msg.IDs)
+		m = m.handleShowKnownBranch(msg.IDs)
 	case showBranchDeadlineMsg:
-		next = m.expireShowBranch(msg.ID)
+		m = m.expireShowBranch(msg.ID)
 	default:
-		next, cmd = m.update(msg)
+		cmd = m.update(msg)
 	}
-	if updated, ok := next.(Model); ok {
-		updated.retryPendingBranch()
-		updated.syncTreeSize()
-		if snapshot, ok := msg.(SnapshotReadyMsg); ok && snapshot.Snapshot != nil {
-			cmd = tea.Batch(cmd, updated.refreshMemoryGraph())
-		}
-		if read := updated.requestMemoryGraph(); read != nil {
-			cmd = tea.Batch(cmd, read)
-			updated.updateViewportContent()
-		}
-		if updated.detailStale && updated.detailVisible() {
-			updated.updateViewportContent()
-		}
-		switch msg.(type) {
-		case tea.KeyMsg, tea.MouseMsg:
-		default:
-			updated.refreshQuickView()
-		}
-		if updated.pendingCmd != nil {
-			cmd = tea.Batch(cmd, updated.pendingCmd)
-			updated.pendingCmd = nil
-		}
-		next = updated
+	m.retryPendingBranch()
+	m.syncTreeSize()
+	if snapshot, ok := msg.(SnapshotReadyMsg); ok && snapshot.Snapshot != nil {
+		cmd = tea.Batch(cmd, m.refreshMemoryGraph())
 	}
-	return next, cmd
+	if read := m.requestMemoryGraph(); read != nil {
+		cmd = tea.Batch(cmd, read)
+		m.updateViewportContent()
+	}
+	if m.detailStale && m.detailVisible() {
+		m.updateViewportContent()
+	}
+	switch msg.(type) {
+	case tea.KeyMsg, tea.MouseMsg:
+	default:
+		m.refreshQuickView()
+	}
+	if m.pendingCmd != nil {
+		cmd = tea.Batch(cmd, m.pendingCmd)
+		m.pendingCmd = nil
+	}
+	return m, cmd
 }
 
-func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
+func (m *Model) update(msg tea.Msg) tea.Cmd {
 	var cmd tea.Cmd
 	var cmds []tea.Cmd
 
@@ -1548,12 +1546,13 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if m.quickView != nil {
 		switch msg := msg.(type) {
 		case tea.KeyMsg:
-			return m.handleQuickViewKey(msg)
+			*m, cmd = m.handleQuickViewKey(msg)
+			return cmd
 		case tea.MouseMsg:
 			if m.quickView.mode == quickViewReading {
 				m.quickView.viewport, _ = m.quickView.viewport.Update(msg)
 			}
-			return m, nil
+			return nil
 		}
 	}
 
@@ -1573,7 +1572,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				if m.focused == focusEditModal {
 					m.focused = focusList
 				}
-				return m, tea.Batch(cmds...)
+				return tea.Batch(cmds...)
 			}
 			if m.editModal.IsSaveRequested() {
 				m.showEditModal = false
@@ -1581,7 +1580,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					m.focused = focusList
 				}
 				if !m.writeAllowedForGeneration(m.editModalGeneration) {
-					return m, tea.Batch(cmds...)
+					return tea.Batch(cmds...)
 				}
 				if m.editModal.isCreateMode {
 					args := m.editModal.BuildCreateArgs()
@@ -1607,9 +1606,9 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 						debug.Log("edit-modal: UPDATE skipped (no changes)")
 					}
 				}
-				return m, tea.Batch(cmds...)
+				return tea.Batch(cmds...)
 			}
-			return m, tea.Batch(cmds...)
+			return tea.Batch(cmds...)
 		}
 	}
 
@@ -1622,24 +1621,24 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if _, isKey := msg.(tea.KeyMsg); isKey {
 			if m.attachAddModal.IsCancelRequested() {
 				m.showAttachAddModal = false
-				return m, tea.Batch(cmds...)
+				return tea.Batch(cmds...)
 			}
 			if m.attachAddModal.IsSubmitRequested() {
 				m.showAttachAddModal = false
 				if !m.writeAllowedForGeneration(m.attachAddGeneration) {
-					return m, tea.Batch(cmds...)
+					return tea.Batch(cmds...)
 				}
 				issueID := m.attachAddModal.issueID
 				paths, err := parseAttachPaths(m.attachAddModal.RawPaths())
 				if err != nil {
 					m.statusMsg = fmt.Sprintf("attach: %v", err)
 					m.statusIsError = true
-					return m, tea.Batch(cmds...)
+					return tea.Batch(cmds...)
 				}
 				if len(paths) == 0 {
 					m.statusMsg = "attach: no file paths given"
 					m.statusIsError = false
-					return m, tea.Batch(cmds...)
+					return tea.Batch(cmds...)
 				}
 				var checkoutDir string
 				if m.issueWriter != nil {
@@ -1649,14 +1648,14 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.statusMsg = fmt.Sprintf("attaching %d file(s)...", len(paths))
 				m.statusIsError = false
 				cmds = append(cmds, m.attachAddCmd(issueID, paths))
-				return m, tea.Batch(cmds...)
+				return tea.Batch(cmds...)
 			}
-			return m, tea.Batch(cmds...)
+			return tea.Batch(cmds...)
 		}
 	}
 
-	m, dispatchCmd := m.dispatchMsg(msg)
-	return m, tea.Batch(append(cmds, dispatchCmd)...)
+	*m, cmd = m.dispatchMsg(msg)
+	return tea.Batch(append(cmds, cmd)...)
 }
 
 // dispatchMsg runs the main message switch and the trailing list/viewport
@@ -6325,7 +6324,7 @@ func (m Model) TreeIsSearchMode() bool {
 
 // isTreeSearchActive reports whether the tree's free-text search bar is open and
 // should receive raw key input instead of the global shortcuts (bd-oe1y).
-func (m Model) isTreeSearchActive() bool {
+func (m *Model) isTreeSearchActive() bool {
 	if m.isBoardView {
 		return false
 	}
@@ -6334,7 +6333,7 @@ func (m Model) isTreeSearchActive() bool {
 
 // isBoardSearchActive reports whether the board's search bar is open and should
 // receive raw key input instead of the global shortcuts (bd-oe1y).
-func (m Model) isBoardSearchActive() bool {
+func (m *Model) isBoardSearchActive() bool {
 	return m.isBoardView && m.focused == focusBoard && m.board.IsSearchMode()
 }
 
@@ -7036,7 +7035,7 @@ var unifiedQueryBorder = lipgloss.AdaptiveColor{Light: "#285B35", Dark: "#1F5E3B
 // queryBarVisible reports whether the title bar is shown: while typing a query
 // or a ':' command, and while an accepted query still filters the view, so an
 // active filter is never invisible.
-func (m Model) queryBarVisible() bool {
+func (m *Model) queryBarVisible() bool {
 	return m.queryState.Mode() == QueryEditing ||
 		m.commandPrompt.Mode() == PromptEditing ||
 		m.queryState.Text() != ""

@@ -10,6 +10,26 @@ import (
 	"github.com/vanderheijden86/b9s/pkg/ui"
 )
 
+func TestTreeKeyAllocationBudget(t *testing.T) {
+	m := ui.NewModel(createTestIssues(100), "")
+	key := integrationKeyMsg("E")
+	result := testing.Benchmark(func(b *testing.B) {
+		for b.Loop() {
+			next, _ := m.Update(key)
+			m = next.(ui.Model)
+		}
+	})
+	if m.FocusState() != "tree" {
+		t.Fatalf("E in the tree left focus at %q", m.FocusState())
+	}
+	const bytesPerKey = 512 * 1024
+	allocated := result.AllocedBytesPerOp()
+	t.Logf("%d bytes allocated per key", allocated)
+	if allocated > bytesPerKey {
+		t.Fatalf("E in the tree allocates %d bytes per key, limit %d: check for Model copies along Update", allocated, bytesPerKey)
+	}
+}
+
 func TestModelFiltering(t *testing.T) {
 	issues := []model.Issue{
 		{ID: "1", Title: "Open Issue", Status: model.StatusOpen, Priority: 1},
@@ -218,7 +238,6 @@ func TestFocusTransitionBoard(t *testing.T) {
 		t.Error("IsBoardView should be false after second 'b'")
 	}
 }
-
 
 // TestFocusTransitionTree verifies tree is permanent (bd-8hw.4: no list view)
 func TestFocusTransitionTree(t *testing.T) {

@@ -156,7 +156,7 @@ func (m *Model) refreshMemoryGraph() tea.Cmd {
 }
 
 // issueDetailShown reports whether an Issue detail is on screen.
-func (m Model) issueDetailShown() bool {
+func (m *Model) issueDetailShown() bool {
 	return (m.isSplitView && !m.treeDetailHidden) || m.showDetails
 }
 
