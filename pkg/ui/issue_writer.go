@@ -4,10 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/vanderheijden86/b9s/internal/bdrun"
 	"github.com/vanderheijden86/b9s/pkg/debug"
@@ -198,8 +201,53 @@ func (w *IssueWriter) runBatch(op BdOperation, ids []string, args []string) tea.
 		result.IssueIDs = ids
 		if result.Error != nil && errors.Is(result.Error, bdrun.ErrTimeout) {
 			result.Error = fmt.Errorf("%w; the batch may be partly written", result.Error)
+		} else if result.Error != nil && op == BdOpClose {
+			if report := partialCloseReport(ids, result.Output); report != "" {
+				result.Error = fmt.Errorf("%s: %w", report, result.Error)
+			}
 		}
 		return result
+	}
+}
+
+var (
+	closeFailureSummary = regexp.MustCompile(`(?m)^Error: ([0-9]+) of ([0-9]+) issues failed to close\r?$`)
+	closeSuccessLine    = regexp.MustCompile(`(?m)^✓ Closed ([^:\s]+)(?::| — )`)
+)
+
+// bd 1.3.1+ counts refusals in its summary. The success lines identify
+// issues settled as closed, including idempotent closes of already-closed IDs.
+func partialCloseReport(ids []string, output string) string {
+	output = ansi.Strip(output)
+	summary := closeFailureSummary.FindStringSubmatch(output)
+	if summary == nil {
+		return ""
+	}
+	failed, failedErr := strconv.Atoi(summary[1])
+	total, totalErr := strconv.Atoi(summary[2])
+	if failedErr != nil || totalErr != nil || failed <= 0 || failed >= total {
+		return ""
+	}
+
+	reported := make(map[string]bool)
+	for _, line := range closeSuccessLine.FindAllStringSubmatch(output, -1) {
+		reported[line[1]] = true
+	}
+	var closed []string
+	for _, id := range ids {
+		if reported[id] {
+			closed = append(closed, id)
+			delete(reported, id)
+		}
+	}
+
+	switch {
+	case len(closed) == 0 || len(closed) > total-failed:
+		return "batch partly closed. Could not identify which IDs closed"
+	case len(closed) == total-failed && total == len(ids):
+		return "batch partly closed. Closed IDs: " + strings.Join(closed, ", ")
+	default:
+		return "batch partly closed. Confirmed closed IDs: " + strings.Join(closed, ", ") + ". Other outcomes are uncertain"
 	}
 }
 
