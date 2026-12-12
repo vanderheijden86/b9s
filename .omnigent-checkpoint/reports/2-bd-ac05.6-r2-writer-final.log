@@ -1,0 +1,29 @@
+=== RUN   TestIssueWriter_RunBatch_TimeoutMessageWarnsOfPartialWrite
+--- PASS: TestIssueWriter_RunBatch_TimeoutMessageWarnsOfPartialWrite (0.15s)
+=== RUN   TestIssueWriter_RunBatch_PartialCloseReporting
+=== RUN   TestIssueWriter_RunBatch_PartialCloseReporting/complete
+=== RUN   TestIssueWriter_RunBatch_PartialCloseReporting/proxied_result
+=== RUN   TestIssueWriter_RunBatch_PartialCloseReporting/conflicting_IDs
+=== RUN   TestIssueWriter_RunBatch_PartialCloseReporting/duplicate_ID
+=== RUN   TestIssueWriter_RunBatch_PartialCloseReporting/missing_stdout
+=== RUN   TestIssueWriter_RunBatch_PartialCloseReporting/contaminated_stdout
+=== RUN   TestIssueWriter_RunBatch_PartialCloseReporting/all_refused
+=== RUN   TestIssueWriter_RunBatch_PartialCloseReporting/unrelated_close_error
+=== RUN   TestIssueWriter_RunBatch_PartialCloseReporting/unstructured_output
+=== RUN   TestIssueWriter_RunBatch_PartialCloseReporting/other_operation
+--- PASS: TestIssueWriter_RunBatch_PartialCloseReporting (0.07s)
+    --- PASS: TestIssueWriter_RunBatch_PartialCloseReporting/complete (0.01s)
+    --- PASS: TestIssueWriter_RunBatch_PartialCloseReporting/proxied_result (0.01s)
+    --- PASS: TestIssueWriter_RunBatch_PartialCloseReporting/conflicting_IDs (0.01s)
+    --- PASS: TestIssueWriter_RunBatch_PartialCloseReporting/duplicate_ID (0.01s)
+    --- PASS: TestIssueWriter_RunBatch_PartialCloseReporting/missing_stdout (0.01s)
+    --- PASS: TestIssueWriter_RunBatch_PartialCloseReporting/contaminated_stdout (0.01s)
+    --- PASS: TestIssueWriter_RunBatch_PartialCloseReporting/all_refused (0.01s)
+    --- PASS: TestIssueWriter_RunBatch_PartialCloseReporting/unrelated_close_error (0.01s)
+    --- PASS: TestIssueWriter_RunBatch_PartialCloseReporting/unstructured_output (0.01s)
+    --- PASS: TestIssueWriter_RunBatch_PartialCloseReporting/other_operation (0.01s)
+=== RUN   TestIssueWriter_RunBatch_BudgetScalesWithBatchSize
+--- PASS: TestIssueWriter_RunBatch_BudgetScalesWithBatchSize (0.50s)
+PASS
+ok  	github.com/vanderheijden86/b9s/pkg/ui	0.780s
+exit=0
