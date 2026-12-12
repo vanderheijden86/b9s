@@ -106,7 +106,7 @@ func TestShiftKConfirmsCloseOfAllMarkedIssues(t *testing.T) {
 		t.Fatalf("result must carry every closed ID, got %v", result.IssueIDs)
 	}
 	// /bin/echo prints its argv, proving a single bd invocation carried both IDs.
-	if result.Output != "close bd-1 bd-3" {
+	if result.Output != "close bd-1 bd-3 --json" {
 		t.Fatalf("expected one bd close call with both IDs, got %q", result.Output)
 	}
 	if got := m.tree.MarkedCount(); got != 0 {

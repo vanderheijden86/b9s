@@ -77,7 +77,7 @@ func TestWritesRunBdInTheCheckout(t *testing.T) {
 		{`{"op":"status","ids":["t-1"],"status":"in_progress"}`, "update t-1 --status=in_progress"},
 		{`{"op":"status","ids":["t-1","t-2"],"status":"open"}`, "update t-1 t-2 --status=open"},
 		{`{"op":"status","ids":["t-3"],"status":"closed","reason":"done"}`, "close t-3 --reason=done"},
-		{`{"op":"close","ids":["t-1","t-3"]}`, "close t-1 t-3"},
+		{`{"op":"close","ids":["t-1","t-3"]}`, "close t-1 t-3 --json"},
 		{`{"op":"delete","ids":["t-5"]}`, "delete t-5 --force"},
 		{`{"op":"update","ids":["t-2"],"fields":{"priority":"P1"}}`, "update t-2 --priority=1"},
 		{`{"op":"update","ids":["t-2"],"fields":{"title":"--status=closed"}}`, "update t-2 --title=--status=closed"},
@@ -237,9 +237,9 @@ func TestCloseWithTextCommentsThenCloses(t *testing.T) {
 		{`{"op":"status","ids":["t-3"],"status":"closed","text":"shipped in v2"}`,
 			[]string{"comments add t-3 -- shipped in v2", "close t-3"}},
 		{`{"op":"close","ids":["t-1","t-3"],"text":"done"}`,
-			[]string{"comments add t-1 -- done", "comments add t-3 -- done", "close t-1 t-3"}},
+			[]string{"comments add t-1 -- done", "comments add t-3 -- done", "close t-1 t-3 --json"}},
 		{`{"op":"status","ids":["t-1","t-3"],"status":"closed","text":"  "}`,
-			[]string{"close t-1 t-3"}},
+			[]string{"close t-1 t-3 --json"}},
 	}
 	for _, tc := range cases {
 		writer, log := fakeBd(t)
