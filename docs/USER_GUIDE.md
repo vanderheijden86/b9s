@@ -852,7 +852,12 @@ b9s reads the file once at startup. See [ADR 0035](adr/0035-take-hotkeys-from-a-
 | `B9S_TRUSTED_DOLT_ENDPOINTS` | Comma-separated `host:port` entries that may receive that password, besides loopback |
 | `B9S_ATTACHMENTS_S3_ACCESS_KEY_ID`, `B9S_ATTACHMENTS_S3_SECRET_ACCESS_KEY` | Credentials for the `s3` [attachments](#attachments) backend |
 | `B9S_DEBUG` | `1` writes debug messages to stderr |
+| `B9S_FORCE_POLLING` (alias `B9S_FORCE_POLL`) | Set either name to `1` to make the file watcher poll for changes and bypass filesystem notifications |
+| `B9S_FRESHNESS_WARN_S` | Reserved TUI freshness warning threshold in seconds. Default: 30 seconds |
+| `B9S_FRESHNESS_STALE_S` | Reserved TUI stale threshold in seconds. Default: 2 minutes (`120`) |
 | `XDG_CONFIG_HOME` | Where `b9s/config.yaml` and `b9s/hotkeys.yaml` live; the default is `~/.config` |
+
+The TUI does not currently use the reserved freshness thresholds.
 
 ## Help and tutorial
 
@@ -897,6 +902,13 @@ Every browser pairs once, by opening the link `b9s web` printed at start. The li
 | `--listen <addr>` | Address to serve on, default `127.0.0.1:7979`. Anything but loopback needs pairing |
 | `--new-token` | Replace the pairing secret, which unpairs every browser |
 | `--no-token` | Serve without pairing, loopback only |
+| `--trust-header <header>` | Use the login proxy's identity header for pairing |
+| `--owner <email>` | Email address the trusted header must carry |
+| `--projects-root <dir>` | List Beads checkouts directly under `dir` after recent projects |
+| `--discover-dolt` | Refresh readable Dolt databases when the project sheet opens. Requires `--projects-root` |
+| `--public` | Serve a disposable demo to anyone without pairing. Visitors can write |
+| `--banner <text>` | Show a banner above the board |
+| `--banner-link <url>` | Link the banner to an HTTP or HTTPS URL |
 | `--filter '<query>'` | Open browsers with this [query](#search) applied |
 | `--dev-assets <dir>` | Serve the web UI from `dir` and reload open browsers when it changes. Loopback only, for development with `make web-dev` |
 | `--debug` | Write a debug log to `.b9s/debug.log` |
@@ -1058,11 +1070,13 @@ bind-key B new-window -c '#{pane_current_path}' "b9s --filter 'status:open label
 | `--filter '<query>'` | Start with a [query](#search) applied |
 | `--repo <prefix>` | Show only issues whose ID starts with the prefix, for example `api` |
 | `--no-fallback` | Exit with status 1 when the current folder cannot be opened |
+| `--reprobe` | Clear the cached Memory Beads capability result and check `bd` again |
 | `--debug` | Write a debug log to `.b9s/debug.log` |
 | `--cpu-profile <file>` | Write a CPU profile |
 | `--background-mode`, `--no-background-mode` | Turn the experimental background loader on or off for this run |
 | `--check-update` | Report whether a newer release exists |
-| `--update` | Install the latest release after verifying its checksum and its build provenance ([ADR 0028](adr/0028-verify-release-provenance-in-the-updater.md)); `--yes` skips the prompt |
+| `--update` | Install the latest release after verifying its checksum and its build provenance ([ADR 0028](adr/0028-verify-release-provenance-in-the-updater.md)) |
+| `--yes` | Skip the confirmation prompt for `--update` |
 | `--rollback` | Go back to the version before the last update |
 | `--version` | Print the version and the GitHub link of the commit it was built from |
 | `--help` | List the options |
