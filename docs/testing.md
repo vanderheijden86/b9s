@@ -44,6 +44,13 @@ in `make test` and CI. For an uncached run with a suite deadline and countable
 results, use `GOFLAGS='-v -count=1' timeout --kill-after=10s 660s make test-stable`.
 Run relevant PTY regressions separately with their declared subprocess deadlines.
 
+`TestViewSwitchingPerformance` sends the original 600 key messages through
+`Model.Update` and limits the loop to two seconds. `TestTreeKeyAllocationBudget`
+also caps heap allocation at 512 KiB per `E` key with tree focus. This key leaves
+the view in place, so the guard detects copies in the update path without
+depending on the runner’s speed. Keep the model concrete inside `Update` and
+use pointer receivers for read-only layout and routing checks on this path.
+
 ## Layers
 
 | Layer | Where | Needs |
