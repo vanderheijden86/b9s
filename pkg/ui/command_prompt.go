@@ -71,8 +71,7 @@ func (m Model) handleCommandPromptKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		}
 		command, err := ResolveCommand(text)
 		if err != nil {
-			m.statusMsg = err.Error()
-			m.statusIsError = true
+			m.setStatus(err.Error(), true)
 			return m, nil
 		}
 		return m.executeCommand(command)
@@ -133,8 +132,7 @@ func (m Model) executeCommand(command Command) (Model, tea.Cmd) {
 			m.openQuickView()
 		}
 		if m.quickView == nil {
-			m.statusMsg = "preview needs a selected issue in the tree, list, board or detail"
-			m.statusIsError = true
+			m.setStatus("preview needs a selected issue in the tree, list, board or detail", true)
 		}
 	}
 	return m, nil
@@ -150,17 +148,15 @@ func (m Model) toggleMouseCapture() (Model, tea.Cmd) {
 	m.mouseReleased = !m.mouseReleased
 	m.appConfig.UI.Mouse = m.MouseCaptured()
 	cmd := tea.EnableMouseCellMotion
-	m.statusIsError = false
 	if m.mouseReleased {
-		m.statusMsg = "Mouse released: drag to select text, :mouse to restore wheel scroll"
+		m.setStatus("Mouse released: drag to select text, :mouse to restore wheel scroll", false)
 		cmd = tea.DisableMouse
 	} else {
-		m.statusMsg = "Mouse captured: wheel scrolls b9s, :mouse to select text"
+		m.setStatus("Mouse captured: wheel scrolls b9s, :mouse to select text", false)
 	}
 	if m.preferenceConfigPath != "" {
 		if err := config.SaveMousePreference(m.preferenceConfigPath, m.MouseCaptured()); err != nil {
-			m.statusMsg = "Saving mouse: " + err.Error()
-			m.statusIsError = true
+			m.setStatus("Saving mouse: "+err.Error(), true)
 		}
 	}
 	return m, cmd
@@ -176,11 +172,10 @@ func (m Model) toggleSplitLayout() Model {
 		m.syncTreeToDetail()
 	}
 	if m.splitStacked {
-		m.statusMsg = "Layout stacked: detail below the list, \\ for side by side"
+		m.setStatus("Layout stacked: detail below the list, \\ for side by side", false)
 	} else {
-		m.statusMsg = "Layout side by side: detail right of the list, \\ to stack"
+		m.setStatus("Layout side by side: detail right of the list, \\ to stack", false)
 	}
-	m.statusIsError = false
 	return m
 }
 
@@ -189,10 +184,9 @@ func (m Model) toggleSplitLayout() Model {
 func (m Model) toggleTitleWrap() Model {
 	m.tree.ToggleWrapTitles()
 	if m.tree.WrapTitles() {
-		m.statusMsg = "Titles wrapped: v or :wrap for one line per issue"
+		m.setStatus("Titles wrapped: v or :wrap for one line per issue", false)
 	} else {
-		m.statusMsg = "Titles truncated: v or :wrap to show full titles"
+		m.setStatus("Titles truncated: v or :wrap to show full titles", false)
 	}
-	m.statusIsError = false
 	return m
 }

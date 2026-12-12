@@ -656,17 +656,10 @@ type Model struct {
 	// Status message (for temporary feedback)
 	statusMsg     string
 	statusIsError bool
-	// statusHyperlink is an OSC 8 escape sequence renderFooter writes raw,
-	// after the sanitized statusMsg label: sanitizeTerminalLine would strip
-	// the escape codes as control characters if it ran over this too
-	// (bd-t8j5.9 review). statusHyperlinkFor holds the exact statusMsg it was
-	// set for: statusMsg changes on many paths that never touch the
-	// hyperlink (BdResultMsg, a reload, the Dolt watcher), so renderFooter
-	// only writes the link while statusMsg still matches, rather than
-	// attaching a stale attachment link to an unrelated message.
-	statusHyperlink    string
-	statusHyperlinkFor string
-	clipboardWrite     func(string) error
+	// The OSC 8 link is stored separately so the footer can sanitize its
+	// status label without stripping the escape sequence.
+	statusHyperlink string
+	clipboardWrite  func(string) error
 
 	// Text loads queued during rendering must reach the event loop.
 	pendingCmd tea.Cmd
@@ -1395,8 +1388,7 @@ func (m Model) WithPartialSnapshot(partial bool) Model {
 func (m Model) WithCommentsLoadErr(err error) Model {
 	m.commentsLoadErr = err
 	if err != nil {
-		m.statusMsg = "comments could not be loaded: " + err.Error()
-		m.statusIsError = true
+		m.setStatus("comments could not be loaded: "+err.Error(), true)
 	}
 	return m
 }
@@ -1632,13 +1624,11 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				issueID := m.attachAddModal.issueID
 				paths, err := parseAttachPaths(m.attachAddModal.RawPaths())
 				if err != nil {
-					m.statusMsg = fmt.Sprintf("attach: %v", err)
-					m.statusIsError = true
+					m.setStatus(fmt.Sprintf("attach: %v", err), true)
 					return m, tea.Batch(cmds...)
 				}
 				if len(paths) == 0 {
-					m.statusMsg = "attach: no file paths given"
-					m.statusIsError = false
+					m.setStatus("attach: no file paths given", false)
 					return m, tea.Batch(cmds...)
 				}
 				var checkoutDir string
@@ -1646,8 +1636,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					checkoutDir = m.issueWriter.checkout.Dir()
 				}
 				paths = resolveAttachPaths(paths, checkoutDir)
-				m.statusMsg = fmt.Sprintf("attaching %d file(s)...", len(paths))
-				m.statusIsError = false
+				m.setStatus(fmt.Sprintf("attaching %d file(s)...", len(paths)), false)
 				cmds = append(cmds, m.attachAddCmd(issueID, paths))
 				return m, tea.Batch(cmds...)
 			}
@@ -1695,27 +1684,27 @@ func (m Model) dispatchMsg(msg tea.Msg) (Model, tea.Cmd) {
 		// Handle bd CLI operation results (bd-a83)
 		debug.Log("BdResultMsg: op=%d id=%q success=%v output=%q err=%v", msg.Operation, msg.IssueID, msg.Success, msg.Output, msg.Error)
 		if msg.Success {
-			m.statusMsg = fmt.Sprintf("Updated %s", msg.IssueID)
+			status := fmt.Sprintf("Updated %s", msg.IssueID)
 			if msg.Operation == BdOpCreate {
-				m.statusMsg = fmt.Sprintf("Created %s", msg.IssueID)
+				status = fmt.Sprintf("Created %s", msg.IssueID)
 			} else if msg.Operation == BdOpClose {
-				m.statusMsg = fmt.Sprintf("Closed %s", msg.IssueID)
+				status = fmt.Sprintf("Closed %s", msg.IssueID)
 			} else if msg.Operation == BdOpDelete {
-				m.statusMsg = fmt.Sprintf("Deleted %s", msg.IssueID)
+				status = fmt.Sprintf("Deleted %s", msg.IssueID)
 			} else if msg.Operation == BdOpDefer {
-				m.statusMsg = fmt.Sprintf("Deferred %s", msg.IssueID)
+				status = fmt.Sprintf("Deferred %s", msg.IssueID)
 			}
 			if n := len(msg.IssueIDs); n > 1 {
 				switch msg.Operation {
 				case BdOpClose:
-					m.statusMsg = fmt.Sprintf("Closed %d issues", n)
+					status = fmt.Sprintf("Closed %d issues", n)
 				case BdOpDelete:
-					m.statusMsg = fmt.Sprintf("Deleted %d issues", n)
+					status = fmt.Sprintf("Deleted %d issues", n)
 				case BdOpSetStatus:
-					m.statusMsg = fmt.Sprintf("Updated %d issues", n)
+					status = fmt.Sprintf("Updated %d issues", n)
 				}
 			}
-			m.statusIsError = false
+			m.setStatus(status, false)
 			// Trigger reload to pick up changes
 			debug.Log("BdResultMsg: triggering FileChangedMsg for reload (sourceType=%s)", m.sourceType)
 			cmds = append(cmds, func() tea.Msg { return FileChangedMsg{} })
@@ -1724,8 +1713,7 @@ func (m Model) dispatchMsg(msg tea.Msg) (Model, tea.Cmd) {
 			if msg.Error != nil {
 				errMsg = msg.Error.Error()
 			}
-			m.statusMsg = errMsg
-			m.statusIsError = true
+			m.setStatus(errMsg, true)
 		}
 
 	case attachmentOpenResultMsg:
@@ -1738,10 +1726,8 @@ func (m Model) dispatchMsg(msg tea.Msg) (Model, tea.Cmd) {
 				m.attachHandle = msg.handle
 				m.attachHandleProject = msg.projectPath
 			}
-			m.statusMsg = msg.statusMsg
-			m.statusIsError = msg.isError
+			m.setStatus(msg.statusMsg, msg.isError)
 			m.statusHyperlink = msg.hyperlink
-			m.statusHyperlinkFor = msg.statusMsg
 			m.lastAttachmentOpen = &attachmentOpenRecord{
 				AttachmentName: msg.attachmentName,
 				OpenerCmd:      msg.openerCmd,
@@ -1760,8 +1746,7 @@ func (m Model) dispatchMsg(msg tea.Msg) (Model, tea.Cmd) {
 				m.attachHandle = msg.handle
 				m.attachHandleProject = msg.projectPath
 			}
-			m.statusMsg = msg.statusMsg
-			m.statusIsError = msg.isError
+			m.setStatus(msg.statusMsg, msg.isError)
 			if msg.reload {
 				debug.Log("attachAddResultMsg: triggering FileChangedMsg for reload (issue=%s)", msg.issueID)
 				cmds = append(cmds, func() tea.Msg { return FileChangedMsg{} })
@@ -1776,8 +1761,7 @@ func (m Model) dispatchMsg(msg tea.Msg) (Model, tea.Cmd) {
 		debug.Log("AllProjectsLoadMsg: loading from multi-reader")
 		allIssues, err := m.multiDoltReader.LoadAllIssues()
 		if err != nil && !errors.Is(err, datasource.ErrCommentsUnavailable) {
-			m.statusMsg = fmt.Sprintf("All-projects load error: %v", err)
-			m.statusIsError = true
+			m.setStatus(fmt.Sprintf("All-projects load error: %v", err), true)
 		} else {
 			// A comments-only failure still has a complete issue list from
 			// every reachable database: keep it and surface the error via
@@ -1817,11 +1801,9 @@ func (m Model) dispatchMsg(msg tea.Msg) (Model, tea.Cmd) {
 			m.tree.SetGlobalIssueMap(m.issueMap)
 			if err != nil {
 				debug.Log("AllProjectsLoadMsg: comments unavailable: %v", err)
-				m.statusMsg = fmt.Sprintf("All projects: %d issues (comments unavailable)", len(allIssues))
-				m.statusIsError = true
+				m.setStatus(fmt.Sprintf("All projects: %d issues (comments unavailable)", len(allIssues)), true)
 			} else {
-				m.statusMsg = fmt.Sprintf("All projects: %d issues", len(allIssues))
-				m.statusIsError = false
+				m.setStatus(fmt.Sprintf("All projects: %d issues", len(allIssues)), false)
 			}
 			debug.Log("AllProjectsLoadMsg: %d issues loaded, rebuilding views", len(allIssues))
 		}
@@ -2077,16 +2059,15 @@ func (m Model) dispatchMsg(msg tea.Msg) (Model, tea.Cmd) {
 
 		if firstSnapshot {
 			if msg.Snapshot.LoadWarningCount > 0 {
-				m.statusMsg = fmt.Sprintf("Loaded %d issues (%d warnings)", len(m.issues), msg.Snapshot.LoadWarningCount)
+				m.setStatus(fmt.Sprintf("Loaded %d issues (%d warnings)", len(m.issues), msg.Snapshot.LoadWarningCount), false)
 			} else {
-				m.statusMsg = ""
+				m.setStatus("", false)
 			}
 		} else if msg.Snapshot.LoadWarningCount > 0 {
-			m.statusMsg = fmt.Sprintf("Reloaded %d issues (%d warnings)", len(m.issues), msg.Snapshot.LoadWarningCount)
+			m.setStatus(fmt.Sprintf("Reloaded %d issues (%d warnings)", len(m.issues), msg.Snapshot.LoadWarningCount), false)
 		} else {
-			m.statusMsg = fmt.Sprintf("Reloaded %d issues", len(m.issues))
+			m.setStatus(fmt.Sprintf("Reloaded %d issues", len(m.issues)), false)
 		}
-		m.statusIsError = false
 
 		if m.backgroundWorker != nil {
 			cmds = append(cmds, WaitForBackgroundWorkerMsgCmd(m.backgroundWorker))
@@ -2102,11 +2083,10 @@ func (m Model) dispatchMsg(msg tea.Msg) (Model, tea.Cmd) {
 		}
 		if msg.Err != nil {
 			if msg.Recoverable {
-				m.statusMsg = fmt.Sprintf("Background reload error (will retry): %v", msg.Err)
+				m.setStatus(fmt.Sprintf("Background reload error (will retry): %v", msg.Err), true)
 			} else {
-				m.statusMsg = fmt.Sprintf("Background reload error: %v", msg.Err)
+				m.setStatus(fmt.Sprintf("Background reload error: %v", msg.Err), true)
 			}
-			m.statusIsError = true
 		}
 		if m.backgroundWorker != nil {
 			cmds = append(cmds, WaitForBackgroundWorkerMsgCmd(m.backgroundWorker))
@@ -2195,10 +2175,7 @@ func (m Model) dispatchMsg(msg tea.Msg) (Model, tea.Cmd) {
 
 	case tea.KeyMsg:
 		// Clear status message on any keypress
-		m.statusMsg = ""
-		m.statusIsError = false
-		m.statusHyperlink = ""
-		m.statusHyperlinkFor = ""
+		m.setStatus("", false)
 
 		// The help search owns every key while editing, ahead of the global
 		// single-key bindings (?, :, `) that would otherwise close help.
@@ -2252,8 +2229,7 @@ func (m Model) dispatchMsg(msg tea.Msg) (Model, tea.Cmd) {
 				if att, ok := m.attachmentPicker.Selected(); ok {
 					dir, err := m.ensureAttachTempDir()
 					if err != nil {
-						m.statusMsg = fmt.Sprintf("attachments: %v", err)
-						m.statusIsError = true
+						m.setStatus(fmt.Sprintf("attachments: %v", err), true)
 					} else {
 						cmds = append(cmds, m.attachmentOpenCmd(att, dir))
 					}
@@ -2541,8 +2517,7 @@ func (m Model) dispatchMsg(msg tea.Msg) (Model, tea.Cmd) {
 			m.lastForceRefresh = now
 			m.doltForceFull = true
 
-			m.statusMsg = "Refreshing…"
-			m.statusIsError = false
+			m.setStatus("Refreshing…", false)
 
 			if m.backgroundWorker != nil {
 				m.backgroundWorker.ForceRefresh()
@@ -2551,8 +2526,7 @@ func (m Model) dispatchMsg(msg tea.Msg) (Model, tea.Cmd) {
 			}
 
 			if m.beadsPath == "" && m.watcher == nil && m.doltWatcher == nil {
-				m.statusMsg = "Refresh unavailable"
-				m.statusIsError = true
+				m.setStatus("Refresh unavailable", true)
 				return m, nil
 			}
 
@@ -2605,11 +2579,9 @@ func (m Model) dispatchMsg(msg tea.Msg) (Model, tea.Cmd) {
 				}
 				if copyText != "" {
 					if err := m.writeClipboard(copyText); err != nil {
-						m.statusMsg = fmt.Sprintf("Copy failed: %v", err)
-						m.statusIsError = true
+						m.setStatus(fmt.Sprintf("Copy failed: %v", err), true)
 					} else {
-						m.statusMsg = "Copied to clipboard"
-						m.statusIsError = false
+						m.setStatus("Copied to clipboard", false)
 					}
 				}
 				m.showDBHealth = false
@@ -2720,11 +2692,10 @@ func (m Model) dispatchMsg(msg tea.Msg) (Model, tea.Cmd) {
 						m.tree.SetLabelFilter(m.labelFilter)
 						m.syncTreeToDetail()
 						if m.labelFilter != "" {
-							m.statusMsg = fmt.Sprintf("Label: %s", m.labelFilter)
+							m.setStatus(fmt.Sprintf("Label: %s", m.labelFilter), false)
 						} else {
-							m.statusMsg = "Label filter cleared"
+							m.setStatus("Label filter cleared", false)
 						}
-						m.statusIsError = false
 						return m, nil
 					}
 				}
@@ -2744,11 +2715,10 @@ func (m Model) dispatchMsg(msg tea.Msg) (Model, tea.Cmd) {
 						m.tree.SetAssigneeFilter(m.assigneeFilter)
 						m.syncTreeToDetail()
 						if m.assigneeFilter != "" {
-							m.statusMsg = fmt.Sprintf("Assignee: %s", m.assigneeFilter)
+							m.setStatus(fmt.Sprintf("Assignee: %s", m.assigneeFilter), false)
 						} else {
-							m.statusMsg = "Assignee filter cleared"
+							m.setStatus("Assignee filter cleared", false)
 						}
-						m.statusIsError = false
 						return m, nil
 					}
 				}
@@ -2774,8 +2744,7 @@ func (m Model) dispatchMsg(msg tea.Msg) (Model, tea.Cmd) {
 				m.applyFilter()
 				m.tree.SetLabelFilter("")
 				m.syncTreeToDetail()
-				m.statusMsg = "Label filter cleared"
-				m.statusIsError = false
+				m.setStatus("Label filter cleared", false)
 				return m, nil
 			}
 			if m.pickerMode == pickerModeAssignees {
@@ -2785,8 +2754,7 @@ func (m Model) dispatchMsg(msg tea.Msg) (Model, tea.Cmd) {
 				m.applyFilter()
 				m.tree.SetAssigneeFilter("")
 				m.syncTreeToDetail()
-				m.statusMsg = "Assignee filter cleared"
-				m.statusIsError = false
+				m.setStatus("Assignee filter cleared", false)
 				return m, nil
 			}
 			if m.allProjectsMode {
@@ -2983,8 +2951,7 @@ func (m Model) dispatchMsg(msg tea.Msg) (Model, tea.Cmd) {
 					m.tree.SetAssigneeFilter("")
 					m.tree.ApplyFilter("all")
 					m.syncTreeToDetail()
-					m.statusMsg = "Filters cleared"
-					m.statusIsError = false
+					m.setStatus("Filters cleared", false)
 					return m, nil
 				}
 				if m.focused == focusTree {
@@ -3014,8 +2981,7 @@ func (m Model) dispatchMsg(msg tea.Msg) (Model, tea.Cmd) {
 
 			case "e":
 				if m.allProjectsMode {
-					m.statusMsg = "Editing disabled in all-projects view (press 1-9 to select a project)"
-					m.statusIsError = false
+					m.setStatus("Editing disabled in all-projects view (press 1-9 to select a project)", false)
 					return m, nil
 				}
 				if m.modalRefusedBySwitch() {
@@ -3034,8 +3000,7 @@ func (m Model) dispatchMsg(msg tea.Msg) (Model, tea.Cmd) {
 
 			case "ctrl+n":
 				if m.allProjectsMode {
-					m.statusMsg = "Creating disabled in all-projects view"
-					m.statusIsError = false
+					m.setStatus("Creating disabled in all-projects view", false)
 					return m, nil
 				}
 				if m.modalRefusedBySwitch() {
@@ -3047,8 +3012,7 @@ func (m Model) dispatchMsg(msg tea.Msg) (Model, tea.Cmd) {
 
 			case "K":
 				if m.allProjectsMode {
-					m.statusMsg = "Closing disabled in all-projects view"
-					m.statusIsError = false
+					m.setStatus("Closing disabled in all-projects view", false)
 					return m, nil
 				}
 				if m.modalRefusedBySwitch() {
@@ -3061,8 +3025,7 @@ func (m Model) dispatchMsg(msg tea.Msg) (Model, tea.Cmd) {
 
 			case "delete":
 				if m.allProjectsMode {
-					m.statusMsg = "Deleting disabled in all-projects view"
-					m.statusIsError = false
+					m.setStatus("Deleting disabled in all-projects view", false)
 					return m, nil
 				}
 				if m.modalRefusedBySwitch() {
@@ -3076,8 +3039,7 @@ func (m Model) dispatchMsg(msg tea.Msg) (Model, tea.Cmd) {
 			case "w":
 				// Toggle repo picker overlay (workspace mode)
 				if !m.workspaceMode || len(m.availableRepos) == 0 {
-					m.statusMsg = "Repo filter available only in workspace mode"
-					m.statusIsError = false
+					m.setStatus("Repo filter available only in workspace mode", false)
 					return m, nil
 				}
 				m.showRepoPicker = !m.showRepoPicker
@@ -3363,11 +3325,9 @@ func (m Model) handleBoardKeys(msg tea.KeyMsg) Model {
 	case "y":
 		if selected := m.board.SelectedIssue(); selected != nil {
 			if err := m.writeClipboard(selected.ID); err != nil {
-				m.statusMsg = fmt.Sprintf("❌ Clipboard error: %v", err)
-				m.statusIsError = true
+				m.setStatus(fmt.Sprintf("❌ Clipboard error: %v", err), true)
 			} else {
-				m.statusMsg = fmt.Sprintf("📋 Copied %s to clipboard", selected.ID)
-				m.statusIsError = false
+				m.setStatus(fmt.Sprintf("📋 Copied %s to clipboard", selected.ID), false)
 			}
 		}
 
@@ -3381,55 +3341,50 @@ func (m Model) handleBoardKeys(msg tea.KeyMsg) Model {
 		m.toggleBoardStatusFilter(model.StatusClosed)
 	case "c":
 		if m.board.GetSwimLaneMode() != SwimByStatus {
-			m.statusMsg = "c shows the closed column when the board groups by status"
-			m.statusIsError = false
+			m.setStatus("c shows the closed column when the board groups by status", false)
 			break
 		}
 		m.board.ToggleClosedColumn()
-		m.statusMsg = "Closed column hidden"
+		status := "Closed column hidden"
 		if m.board.ShowsClosedColumn() {
-			m.statusMsg = "Closed column shown"
+			status = "Closed column shown"
 			// The tree's o and r filters carry over to the board and hide
 			// closed work, which would leave the column c just showed empty.
 			if m.currentFilter == "open" || m.currentFilter == "ready" {
 				m.currentFilter = "all"
 				m.applyFilter()
 				m.tree.ApplyFilter(m.currentFilter)
-				m.statusMsg = "Closed column shown, tree status filter cleared"
+				status = "Closed column shown, tree status filter cleared"
 			}
 		}
-		m.statusIsError = false
+		m.setStatus(status, false)
 		m.syncBoardToDetail()
 	case "r":
 		m.currentFilter = "ready"
 		m.applyFilter()
-		m.statusMsg = "Filter: Ready (no blockers)"
-		m.statusIsError = false
+		m.setStatus("Filter: Ready (no blockers)", false)
 
 	// Swimlane mode cycling (bv-wjs0)
 	case "s":
 		m.board.CycleSwimLaneMode()
 		modeName := m.board.GetSwimLaneModeName()
-		m.statusMsg = fmt.Sprintf("🔀 Swimlane: %s", modeName)
-		m.statusIsError = false
+		m.setStatus(fmt.Sprintf("🔀 Swimlane: %s", modeName), false)
 
 	// z folds the focused column into a rail, Z unfolds every folded one.
 	case "z":
 		if name := m.board.FoldFocusedColumn(); name != "" {
-			m.statusMsg = fmt.Sprintf("Folded %s · Z unfolds", strings.ToLower(name))
+			m.setStatus(fmt.Sprintf("Folded %s · Z unfolds", strings.ToLower(name)), false)
 		} else {
-			m.statusMsg = "z folds a status column, and one column stays shown"
+			m.setStatus("z folds a status column, and one column stays shown", false)
 		}
-		m.statusIsError = false
 		m.syncBoardToDetail()
 	case "Z":
 		if m.board.FoldedColumnCount() > 0 {
 			m.board.UnfoldColumns()
-			m.statusMsg = "Columns unfolded"
+			m.setStatus("Columns unfolded", false)
 		} else {
-			m.statusMsg = "No folded columns"
+			m.setStatus("No folded columns", false)
 		}
-		m.statusIsError = false
 		m.syncBoardToDetail()
 
 	// Empty column visibility toggle (bv-tf6j)
@@ -3438,17 +3393,15 @@ func (m Model) handleBoardKeys(msg tea.KeyMsg) Model {
 		visMode := m.board.GetEmptyColumnVisibilityMode()
 		hidden := m.board.HiddenColumnCount()
 		if hidden > 0 {
-			m.statusMsg = fmt.Sprintf("👁 Empty columns: %s (%d hidden)", visMode, hidden)
+			m.setStatus(fmt.Sprintf("👁 Empty columns: %s (%d hidden)", visMode, hidden), false)
 		} else {
-			m.statusMsg = fmt.Sprintf("👁 Empty columns: %s", visMode)
+			m.setStatus(fmt.Sprintf("👁 Empty columns: %s", visMode), false)
 		}
-		m.statusIsError = false
 
 	// v cycles the three epic designs (docs/adr/0017).
 	case "v":
 		m.board.CycleEpicView()
-		m.statusMsg = "Board: " + m.board.EpicView().Label()
-		m.statusIsError = false
+		m.setStatus("Board: "+m.board.EpicView().Label(), false)
 		m.syncBoardToDetail()
 
 	// { and } step between the epic lanes.
@@ -3463,18 +3416,16 @@ func (m Model) handleBoardKeys(msg tea.KeyMsg) Model {
 	// the tree.
 	case "f":
 		if root := m.board.ToggleBranch(); root != "" {
-			m.statusMsg = "Branch " + root + " · f shows the whole board"
+			m.setStatus("Branch "+root+" · f shows the whole board", false)
 		} else {
-			m.statusMsg = "Whole board"
+			m.setStatus("Whole board", false)
 		}
-		m.statusIsError = false
 		m.syncBoardToDetail()
 
 	// Tab folds the selected issue's epic lane.
 	case "tab":
 		if !m.board.ToggleEpicFold() {
-			m.statusMsg = "Nothing to fold: this issue has no epic on the board"
-			m.statusIsError = false
+			m.setStatus("Nothing to fold: this issue has no epic on the board", false)
 		}
 		m.syncBoardToDetail()
 	case "shift+tab":
@@ -3515,11 +3466,11 @@ func (m *Model) toggleBoardStatusFilter(status model.Status) {
 		m.board.GetSwimLaneMode() == SwimByStatus {
 		m.board.ToggleClosedColumn()
 	}
-	m.statusMsg = "Filter: " + m.queryState.Text()
-	if m.queryState.Text() == "" {
-		m.statusMsg = "Filter cleared"
+	if text := m.queryState.Text(); text != "" {
+		m.setStatus("Filter: "+text, false)
+	} else {
+		m.setStatus("Filter cleared", false)
 	}
-	m.statusIsError = false
 	m.syncBoardToDetail()
 }
 
@@ -3548,8 +3499,7 @@ func (m Model) handleTreeKeys(msg tea.KeyMsg) Model {
 				column := TreeColumn(m.tree.columnPopupCursor)
 				preference := strings.ToLower(m.tree.ColumnPreference(column).String())
 				if err := config.SaveColumnPreference(m.preferenceConfigPath, column.ConfigKey(), preference); err != nil {
-					m.statusMsg = "Saving columns: " + err.Error()
-					m.statusIsError = true
+					m.setStatus("Saving columns: "+err.Error(), true)
 				}
 			}
 		case "esc", "|":
@@ -3718,8 +3668,7 @@ func (m Model) handleTreeKeys(msg tea.KeyMsg) Model {
 	// 1-9 are handled by Model.Update for project switching
 	case "S":
 		if m.allProjectsMode {
-			m.statusMsg = "Editing disabled in all-projects view (press 1-9 to select a project)"
-			m.statusIsError = false
+			m.setStatus("Editing disabled in all-projects view (press 1-9 to select a project)", false)
 			break
 		}
 		if m.modalRefusedBySwitch() {
@@ -3777,8 +3726,7 @@ func (m Model) handleTreeKeys(msg tea.KeyMsg) Model {
 			m.tree.EnterOccurMode(m.tree.SearchQuery())
 			m.syncTreeToDetail()
 		} else {
-			m.statusMsg = "Search with / first, then & for occur mode"
-			m.statusIsError = false
+			m.setStatus("Search with / first, then & for occur mode", false)
 		}
 	case "d":
 		// Toggle detail panel visibility (bd-80u)
@@ -3853,12 +3801,11 @@ func (m Model) handleRepoPickerKeys(msg tea.KeyMsg) Model {
 		// Normalize: nil means "all repos" (no filter). Also treat empty as "all" to avoid hiding everything.
 		if len(selected) == 0 || len(selected) == len(m.availableRepos) {
 			m.activeRepos = nil
-			m.statusMsg = "Repo filter: all repos"
+			m.setStatus("Repo filter: all repos", false)
 		} else {
 			m.activeRepos = selected
-			m.statusMsg = fmt.Sprintf("Repo filter: %s", formatRepoList(sortedRepoKeys(selected), 3))
+			m.setStatus(fmt.Sprintf("Repo filter: %s", formatRepoList(sortedRepoKeys(selected), 3)), false)
 		}
-		m.statusIsError = false
 
 		// Apply filter to views
 		m.applyFilter()
@@ -3898,8 +3845,7 @@ func (m Model) handleLabelPickerKeys(msg tea.KeyMsg) Model {
 			} else if m.labelPickerReturnFocus == focusTree {
 				m.syncTreeToDetail()
 			}
-			m.statusMsg = fmt.Sprintf("Filtered by label: %s", selected)
-			m.statusIsError = false
+			m.setStatus(fmt.Sprintf("Filtered by label: %s", selected), false)
 		}
 		m.showLabelPicker = false
 		m.focused = m.labelPickerReturnFocus
@@ -4993,6 +4939,13 @@ func (m *Model) renderHelpOverlay() string {
 	)
 }
 
+// A hyperlink belongs to one status write, even if its replacement has the same text.
+func (m *Model) setStatus(text string, isError bool) {
+	m.statusMsg = text
+	m.statusIsError = isError
+	m.statusHyperlink = ""
+}
+
 func (m *Model) renderFooter() string {
 	// k9s-style single-line status/shortcut bar.
 	if m.statusMsg != "" {
@@ -5011,13 +4964,10 @@ func (m *Model) renderFooter() string {
 		}
 		filler := lipgloss.NewStyle().Width(remaining).Render("")
 		line := msgSection
-		if m.statusHyperlink != "" && m.statusHyperlinkFor == m.statusMsg {
+		if m.statusHyperlink != "" {
 			// Written raw, after remaining/filler is sized from the
 			// sanitized label alone: sanitizeTerminalLine would strip the
 			// OSC 8 escape codes as control characters (bd-t8j5.9 review).
-			// The statusHyperlinkFor check drops the link once statusMsg
-			// has moved on to an unrelated message set by one of the many
-			// paths that never touch the hyperlink fields.
 			line += " " + m.statusHyperlink
 		}
 		return lipgloss.JoinHorizontal(lipgloss.Bottom, line, filler)
@@ -5430,8 +5380,7 @@ func (m *Model) startFindOrToggle() {
 	}
 	m.queryState.StartEditing()
 	m.setQueryText("")
-	m.statusMsg = "Find: type to mark hits, Enter keeps them, n/N steps through them"
-	m.statusIsError = false
+	m.setStatus("Find: type to mark hits, Enter keeps them, n/N steps through them", false)
 }
 
 // toggleQueryFind switches the shared query between filtering the views and
@@ -5440,11 +5389,10 @@ func (m *Model) toggleQueryFind() {
 	m.queryState.ToggleFind()
 	m.setQueryText(m.queryState.Text())
 	if m.queryState.Find() {
-		m.statusMsg = "Find: / marks hits, n/N steps through them, nothing is hidden"
+		m.setStatus("Find: / marks hits, n/N steps through them, nothing is hidden", false)
 	} else {
-		m.statusMsg = "Filter: / hides issues without a hit"
+		m.setStatus("Filter: / hides issues without a hit", false)
 	}
-	m.statusIsError = false
 }
 
 func (m *Model) completeQuery() {
@@ -6422,20 +6370,17 @@ func (m *Model) copyIssueToClipboard() {
 		}
 	}
 	if selected == nil {
-		m.statusMsg = "❌ No issue selected"
-		m.statusIsError = true
+		m.setStatus("❌ No issue selected", true)
 		return
 	}
 	issue := *selected
 	err := m.writeClipboard(formatIssueMarkdown(issue, m.issueMap))
 	if err != nil {
-		m.statusMsg = fmt.Sprintf("❌ Clipboard error: %v", err)
-		m.statusIsError = true
+		m.setStatus(fmt.Sprintf("❌ Clipboard error: %v", err), true)
 		return
 	}
 
-	m.statusMsg = fmt.Sprintf("📋 Copied %s to clipboard", issue.ID)
-	m.statusIsError = false
+	m.setStatus(fmt.Sprintf("📋 Copied %s to clipboard", issue.ID), false)
 }
 
 // copyTreeIssueIDAndTitle copies the highlighted tree row as "<id> <title>",
@@ -6443,25 +6388,21 @@ func (m *Model) copyIssueToClipboard() {
 func (m *Model) copyTreeIssueIDAndTitle() {
 	issue := m.tree.SelectedIssue()
 	if issue == nil {
-		m.statusMsg = "❌ No issue selected"
-		m.statusIsError = true
+		m.setStatus("❌ No issue selected", true)
 		return
 	}
 	if err := m.writeClipboard(issue.ID + " " + issue.Title); err != nil {
-		m.statusMsg = fmt.Sprintf("❌ Clipboard error: %v", err)
-		m.statusIsError = true
+		m.setStatus(fmt.Sprintf("❌ Clipboard error: %v", err), true)
 		return
 	}
-	m.statusMsg = fmt.Sprintf("📋 Copied %s and title to clipboard", issue.ID)
-	m.statusIsError = false
+	m.setStatus(fmt.Sprintf("📋 Copied %s and title to clipboard", issue.ID), false)
 }
 
 // showSelfUpdateModal shows the self-update modal (bv-182)
 func (m *Model) showSelfUpdateModal() {
 	// Check if an update is available
 	if !m.updateAvailable || m.updateTag == "" {
-		m.statusMsg = "No update available - you're running the latest version"
-		m.statusIsError = false
+		m.setStatus("No update available - you're running the latest version", false)
 		return
 	}
 
@@ -6515,8 +6456,7 @@ func (m *Model) RenderDebugView(viewName string, width, height int) string {
 func (m *Model) enterAllProjectsMode() tea.Cmd {
 	dbs := m.allProjectsDBs()
 	if len(dbs) == 0 {
-		m.statusMsg = "No Dolt-backed projects found"
-		m.statusIsError = true
+		m.setStatus("No Dolt-backed projects found", true)
 		return nil
 	}
 
@@ -6524,8 +6464,7 @@ func (m *Model) enterAllProjectsMode() tea.Cmd {
 
 	reader, err := datasource.NewMultiDoltReader(dbs)
 	if err != nil {
-		m.statusMsg = fmt.Sprintf("All-projects: %v", err)
-		m.statusIsError = true
+		m.setStatus(fmt.Sprintf("All-projects: %v", err), true)
 		return nil
 	}
 
@@ -6613,8 +6552,7 @@ func (m *Model) exitAllProjectsMode() {
 	// The all-projects comments error must not leak into the single project
 	// this returns to; the next load sets its own value.
 	m.commentsLoadErr = nil
-	m.statusMsg = fmt.Sprintf("Returned to %s", m.activeProjectName)
-	m.statusIsError = false
+	m.setStatus(fmt.Sprintf("Returned to %s", m.activeProjectName), false)
 
 	// Re-discover datasource for current project
 	if sources, err := m.projectSources(m.activeProject()); err == nil {
@@ -7478,8 +7416,7 @@ func (m Model) applyReload(newIssues []model.Issue, err error, reloadWarnings []
 	recordTiming("load_issues", loadDuration)
 	if err != nil && !errors.Is(err, datasource.ErrCommentsUnavailable) {
 		m.isLoading = false
-		m.statusMsg = fmt.Sprintf("Reload error: %v", err)
-		m.statusIsError = true
+		m.setStatus(fmt.Sprintf("Reload error: %v", err), true)
 		if m.doltWatcher != nil {
 			cmds = append(cmds, DoltWatchCmd(m.doltWatcher))
 		} else if m.watcher != nil {
@@ -7615,31 +7552,31 @@ func (m Model) applyReload(newIssues []model.Issue, err error, reloadWarnings []
 		m.applyFilter()
 	}
 
-	m.statusMsg = fmt.Sprintf("Reloaded %d issues", len(newIssues))
+	status := fmt.Sprintf("Reloaded %d issues", len(newIssues))
 	if len(reloadWarnings) > 0 {
-		m.statusMsg += fmt.Sprintf(" (%d warnings)", len(reloadWarnings))
+		status += fmt.Sprintf(" (%d warnings)", len(reloadWarnings))
 	}
 	reloadDuration := time.Since(reloadStart)
 	if profileRefresh {
 		recordTiming("total", reloadDuration)
 	}
 	if reloadDuration >= 500*time.Millisecond {
-		m.statusMsg += fmt.Sprintf(" in %s", formatReloadDuration(reloadDuration))
+		status += fmt.Sprintf(" in %s", formatReloadDuration(reloadDuration))
 	}
 	if profileRefresh && len(refreshTimings) > 0 {
 		addTiming := func(label, key string) {
 			if d, ok := refreshTimings[key]; ok && d > 0 {
-				m.statusMsg += fmt.Sprintf(" %s=%s", label, formatReloadDuration(d))
+				status += fmt.Sprintf(" %s=%s", label, formatReloadDuration(d))
 			}
 		}
-		m.statusMsg += " [debug"
+		status += " [debug"
 		addTiming("load", "load_issues")
 		addTiming("sort", "sort_issues")
 		addTiming("list", "list_items")
 		addTiming("graph", "board_graph")
 		addTiming("tree", "tree_rebuild")
 		addTiming("total", "total")
-		m.statusMsg += "]"
+		status += "]"
 	}
 	// Log UI filter state for debugging (bd-ic9p)
 	if profileRefresh {
@@ -7678,19 +7615,19 @@ func (m Model) applyReload(newIssues []model.Issue, err error, reloadWarnings []
 				cmds = append(cmds, StartBackgroundWorkerCmd(m.backgroundWorker))
 				cmds = append(cmds, WaitForBackgroundWorkerMsgCmd(m.backgroundWorker))
 			} else {
-				m.statusMsg += fmt.Sprintf("; background mode unavailable: %v", err)
+				status += fmt.Sprintf("; background mode unavailable: %v", err)
 			}
 		}
 	}
 	// The hint names a JSONL-only mode, so a Dolt project never shows it.
 	if slowReload && !m.sourceType.IsDolt() {
 		if autoEnabled {
-			m.statusMsg += "; background mode auto-enabled"
+			status += "; background mode auto-enabled"
 		} else {
-			m.statusMsg += "; consider B9S_BACKGROUND_MODE=1"
+			status += "; consider B9S_BACKGROUND_MODE=1"
 		}
 	}
-	m.statusIsError = false
+	m.setStatus(status, false)
 	m.updateViewportContent()
 
 	// Re-start watching for next change

@@ -59,13 +59,11 @@ func (m *Model) wholeIssue(issue *model.Issue) *model.Issue {
 		return whole
 	}
 	if err := m.issueTextErr[issue.ID]; err != nil {
-		m.statusMsg = fmt.Sprintf("Could not load the text of %s: %v", issue.ID, err)
-		m.statusIsError = true
+		m.setStatus(fmt.Sprintf("Could not load the text of %s: %v", issue.ID, err), true)
 		return nil
 	}
 	m.requestIssueText(*issue)
-	m.statusMsg = fmt.Sprintf("Loading the text of %s; try again in a moment", issue.ID)
-	m.statusIsError = false
+	m.setStatus(fmt.Sprintf("Loading the text of %s; try again in a moment", issue.ID), false)
 	return nil
 }
 

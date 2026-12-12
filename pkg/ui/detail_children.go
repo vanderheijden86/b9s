@@ -18,11 +18,11 @@ func (m *Model) detailChildKey(n int) {
 	}
 	ids := detailChildIDs(*shown, m.issueMap)
 	if n > len(ids) {
-		m.statusMsg, m.statusIsError = fmt.Sprintf("No child %d", n), false
+		m.setStatus(fmt.Sprintf("No child %d", n), false)
 		return
 	}
 	if !m.showInDetail(ids[n-1]) {
-		m.statusMsg, m.statusIsError = fmt.Sprintf("Child %d is hidden by the filter", n), false
+		m.setStatus(fmt.Sprintf("Child %d is hidden by the filter", n), false)
 		return
 	}
 	m.detailBack = append(m.detailBack, shown.ID)

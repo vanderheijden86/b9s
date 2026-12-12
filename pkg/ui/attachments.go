@@ -136,12 +136,8 @@ func (m *AttachmentPickerModel) View() string {
 // section still shows the list; only Enter needs the store.
 func (m *Model) openAttachmentPicker() {
 	if m.allProjectsMode {
-		// attachmentOpenCmd refuses this too (review item 6), but refusing
-		// here as well means the picker never opens only to fail on every
-		// Enter: the merged view has no single project to resolve the blob
-		// store against (review item D).
-		m.statusMsg = "attachments: not available in all-projects mode; switch to one project (0 or :project) first"
-		m.statusIsError = false
+		// The merged view has no single project to resolve the blob store against.
+		m.setStatus("attachments: not available in all-projects mode; switch to one project (0 or :project) first", true)
 		return
 	}
 	issue := m.wholeIssue(m.getSelectedIssue())
@@ -152,14 +148,12 @@ func (m *Model) openAttachmentPicker() {
 		// Comments failed to load, so issue.Comments is whatever the last
 		// good load had (or nil); reporting "no attachments" here would be
 		// indistinguishable from a project that genuinely has none.
-		m.statusMsg = "attachments: comments could not be loaded: " + m.commentsLoadErr.Error()
-		m.statusIsError = true
+		m.setStatus("attachments: comments could not be loaded: "+m.commentsLoadErr.Error(), true)
 		return
 	}
 	atts := attachref.Collect(issue.Comments)
 	if len(atts) == 0 {
-		m.statusMsg = "no attachments on " + issue.ID
-		m.statusIsError = false
+		m.setStatus("no attachments on "+issue.ID, false)
 		return
 	}
 	m.attachmentPicker = NewAttachmentPickerModel(atts, m.theme)
@@ -427,12 +421,7 @@ func attachmentOpenWeb(ctx context.Context, handle *blobstore.Handle, att attach
 		return result
 	}
 	if containsControlByte(url) {
-		// The database segment of the blob key comes from repo-controlled
-		// metadata.json (b9s's own project catalog, not attacker input from
-		// this download), but a presigned URL is about to be written raw to
-		// the terminal past sanitizeTerminalLine, so it still gets its own
-		// check rather than trusting the S3 SDK's escaping (review item B).
-		result.statusMsg = fmt.Sprintf("attachments: refusing to print a presigned URL with a control byte for %s", att.Name)
+		result.statusMsg = fmt.Sprintf("attachments: refusing to print a presigned URL with a control or non-ASCII byte for %s", att.Name)
 		result.isError = true
 		return result
 	}
@@ -447,12 +436,12 @@ func attachmentOpenWeb(ctx context.Context, handle *blobstore.Handle, att attach
 	return result
 }
 
-// containsControlByte reports whether s has any byte below 0x20 or equal to
-// 0x7f, the range that lets a value break out of an OSC 8 escape sequence or
-// otherwise act on the terminal instead of rendering as plain text.
+// containsControlByte checks the ASCII byte range safe to write inside OSC 8.
+// Terminals can interpret C1 bytes as controls, and presigned URLs can carry
+// non-ASCII values as percent escapes.
 func containsControlByte(s string) bool {
 	for i := 0; i < len(s); i++ {
-		if s[i] < 0x20 || s[i] == 0x7f {
+		if s[i] < 0x20 || s[i] >= 0x7f {
 			return true
 		}
 	}

@@ -67,8 +67,7 @@ func (m Model) beginProjectSwitch(project config.Project) (Model, tea.Cmd) {
 	m.projectSwitch.project = project
 	m.projectSwitch.target = target
 	m.issueWriter.SetOpening(project.Name)
-	m.statusMsg = fmt.Sprintf("Opening %s… (esc cancels)", project.Name)
-	m.statusIsError = false
+	m.setStatus(fmt.Sprintf("Opening %s… (esc cancels)", project.Name), false)
 
 	open := m.openProject
 	return m, tea.Batch(
@@ -120,8 +119,7 @@ func (m *Model) modalRefusedBySwitch() bool {
 	if m.projectSwitch.state != SwitchOpening {
 		return false
 	}
-	m.statusMsg = fmt.Sprintf("Opening %s… try again once it opens", m.projectSwitch.project.Name)
-	m.statusIsError = false
+	m.setStatus(fmt.Sprintf("Opening %s… try again once it opens", m.projectSwitch.project.Name), false)
 	return true
 }
 
@@ -171,8 +169,7 @@ func (m *Model) writeAllowedForGeneration(generation uint64) bool {
 	if generation == m.projectGeneration {
 		return true
 	}
-	m.statusMsg = "project changed; action discarded"
-	m.statusIsError = false
+	m.setStatus("project changed; action discarded", false)
 	return false
 }
 
@@ -219,8 +216,7 @@ func (m Model) handleProjectOpenDeadline(msg projectOpenDeadlineMsg) Model {
 func (m Model) cancelProjectSwitch() Model {
 	name := m.projectSwitch.project.Name
 	m.settleSwitch()
-	m.statusMsg = fmt.Sprintf("Stopped opening %s", name)
-	m.statusIsError = false
+	m.setStatus(fmt.Sprintf("Stopped opening %s", name), false)
 	return m
 }
 
@@ -270,16 +266,14 @@ func (m Model) applyProjectSwitch(project config.Project) (Model, tea.Cmd) {
 		var err error
 		newPath, err = loader.FindJSONLPath(beadsDir)
 		if err != nil && !hasDoltSource {
-			m.statusMsg = fmt.Sprintf("No beads found in %s", project.Name)
-			m.statusIsError = true
+			m.setStatus(fmt.Sprintf("No beads found in %s", project.Name), true)
 			return m, nil
 		}
 		if err != nil {
 			newPath = filepath.Join(beadsDir, "issues.jsonl")
 		}
 	} else if !hasDoltSource {
-		m.statusMsg = fmt.Sprintf("No beads found in %s", project.Name)
-		m.statusIsError = true
+		m.setStatus(fmt.Sprintf("No beads found in %s", project.Name), true)
 		return m, nil
 	}
 	// Stop background worker and old watchers (bd-87w)
@@ -386,11 +380,10 @@ func (m Model) applyProjectSwitch(project config.Project) (Model, tea.Cmd) {
 		cmds = append(cmds, func() tea.Msg { return FileChangedMsg{} })
 	}
 	if discardedModal {
-		m.statusMsg = fmt.Sprintf("Switched to %s (open dialog discarded)", project.Name)
+		m.setStatus(fmt.Sprintf("Switched to %s (open dialog discarded)", project.Name), false)
 	} else {
-		m.statusMsg = fmt.Sprintf("Switched to %s", project.Name)
+		m.setStatus(fmt.Sprintf("Switched to %s", project.Name), false)
 	}
-	m.statusIsError = false
 	// Rebuild picker entries to reflect new active project (bd-ey3)
 	entries := m.buildProjectEntries()
 	m.projectPicker = NewProjectPicker(entries, m.theme)
@@ -415,8 +408,7 @@ func (m *Model) showOpenFailurePopup(project config.Project, f *datasource.OpenF
 	m.openFailureProject = project
 	m.openFailureFellBack = fellBack
 	m.showOpenFailure = true
-	m.statusMsg = fmt.Sprintf("Could not open %s", project.Name)
-	m.statusIsError = true
+	m.setStatus(fmt.Sprintf("Could not open %s", project.Name), true)
 }
 
 func (m *Model) closeOpenFailure() {
