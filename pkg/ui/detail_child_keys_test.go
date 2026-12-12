@@ -159,6 +159,110 @@ func TestDetailDigitsKeepNumberedChildOrderWithManyChildren(t *testing.T) {
 	}
 }
 
+func TestDetailSiblingKeysFollowNumberedChildren(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	const parentID = "shop-wv3.2"
+	now := time.Now()
+	issues := []model.Issue{{
+		ID: parentID, Title: "Checkout", Status: model.StatusOpen,
+		IssueType: model.TypeEpic, CreatedAt: now,
+	}}
+	for n := 1; n <= 12; n++ {
+		id := fmt.Sprintf("%s.%d", parentID, n)
+		issues = append(issues, model.Issue{
+			ID: id, Title: fmt.Sprintf("Child %02d", 13-n),
+			Description: "Body of " + id, Status: model.StatusOpen,
+			IssueType: model.TypeTask, CreatedAt: now.Add(-time.Duration(n) * time.Second),
+			Dependencies: []*model.Dependency{{IssueID: id, DependsOnID: parentID, Type: model.DepParentChild}},
+		})
+	}
+	m := ui.NewModel(issues, "")
+	updated, _ := m.Update(tea.WindowSizeMsg{Width: 80, Height: 40})
+	m = enterTreeView(t, updated.(ui.Model))
+	m = sendSpecialKey(t, m, tea.KeyEnter)
+	if got := m.TreeSelectedID(); got != parentID {
+		t.Fatalf("Enter opened %q, want %q", got, parentID)
+	}
+
+	for _, step := range []struct {
+		key string
+		num int
+	}{
+		{"9", 6},
+		{"n", 7}, {"n", 8}, {"n", 9},
+		{"p", 8}, {"p", 7}, {"p", 6}, {"p", 5},
+	} {
+		m = sendKey(t, m, step.key)
+		want := fmt.Sprintf("%s.%d", parentID, step.num)
+		if got := m.TreeSelectedID(); got != want {
+			t.Fatalf("%s selected %q, want %q in CHILDREN order", step.key, got, want)
+		}
+		if m.FocusState() != "detail" || !strings.Contains(ansi.Strip(m.View()), "Body of "+want) {
+			t.Fatalf("%s must show the detail of %q:\n%s", step.key, want, m.View())
+		}
+	}
+}
+
+func TestDetailDigitKeepsSharedChildInOriginatingBranch(t *testing.T) {
+	now := time.Now()
+	issues := []model.Issue{
+		{ID: "parent-b", Title: "Parent B", Status: model.StatusOpen, IssueType: model.TypeEpic, CreatedAt: now},
+		{ID: "parent-a", Title: "Parent A", Status: model.StatusOpen, IssueType: model.TypeEpic, CreatedAt: now.Add(-time.Hour)},
+	}
+	for _, child := range []struct {
+		id      string
+		parents []string
+	}{
+		{"child-1-shared", []string{"parent-a", "parent-b"}},
+		{"child-2-b", []string{"parent-b"}},
+		{"child-3-a", []string{"parent-a"}},
+	} {
+		issue := model.Issue{ID: child.id, Title: child.id, Status: model.StatusOpen, IssueType: model.TypeTask}
+		for _, parent := range child.parents {
+			issue.Dependencies = append(issue.Dependencies, &model.Dependency{
+				IssueID: child.id, DependsOnID: parent, Type: model.DepParentChild,
+			})
+		}
+		issues = append(issues, issue)
+	}
+
+	for _, folded := range []bool{false, true} {
+		t.Run(fmt.Sprintf("folded=%t", folded), func(t *testing.T) {
+			t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+			m := ui.NewModel(issues, "")
+			updated, _ := m.Update(tea.WindowSizeMsg{Width: 80, Height: 40})
+			m = enterTreeView(t, updated.(ui.Model))
+			if got := m.TreeSelectedID(); got != "parent-b" {
+				t.Fatalf("expected parent-b as the first root, got %q", got)
+			}
+			m = sendKey(t, m, "}")
+			if folded {
+				m = sendKey(t, m, "h")
+			}
+			m = sendSpecialKey(t, m, tea.KeyEnter)
+			if got := m.TreeSelectedID(); got != "parent-a" || m.FocusState() != "detail" {
+				t.Fatalf("expected parent-a detail, got %q with focus %q", got, m.FocusState())
+			}
+			for _, step := range []struct{ key, id string }{
+				{"1", "child-1-shared"},
+				{"n", "child-3-a"},
+				{"p", "child-1-shared"},
+				{"p", "child-1-shared"},
+			} {
+				m = sendKey(t, m, step.key)
+				if got := m.TreeSelectedID(); got != step.id || m.FocusState() != "detail" {
+					t.Fatalf("%s from parent-a's numbered children selected %q with focus %q, want %q in detail",
+						step.key, got, m.FocusState(), step.id)
+				}
+			}
+			m = sendSpecialKey(t, m, tea.KeyBackspace)
+			if got := m.TreeSelectedID(); got != "parent-a" {
+				t.Fatalf("Backspace returned to %q, want parent-a", got)
+			}
+		})
+	}
+}
+
 func TestDetailSiblingKeysReachEveryChildBeyondNine(t *testing.T) {
 	for _, reverse := range []bool{false, true} {
 		t.Run(fmt.Sprintf("reverse_titles=%t", reverse), func(t *testing.T) {
@@ -204,8 +308,8 @@ func TestDetailSiblingKeysSkipFilteredChildren(t *testing.T) {
 		{"reverse-gap", false, []int{8}, "p", "many-child-07"},
 		{"forward-multiple", false, []int{10, 11}, "n", "many-child-12"},
 		{"reverse-multiple", false, []int{7, 8}, "p", "many-child-06"},
-		{"reordered-forward", true, []int{8}, "n", "many-child-07"},
-		{"reordered-reverse", true, []int{10}, "p", "many-child-11"},
+		{"reordered-forward", true, []int{10}, "n", "many-child-11"},
+		{"reordered-reverse", true, []int{8}, "p", "many-child-07"},
 		{"first-visible", false, []int{1, 2, 3, 4, 5, 6, 7, 8}, "p", "many-child-09"},
 		{"last-visible", false, []int{10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24}, "n", "many-child-09"},
 	} {

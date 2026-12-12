@@ -200,7 +200,7 @@ const contextHelpDetail = `## Detail View
   Tab       Switch to split view
 
 Open a visible numbered child, then use n/p in tree
-detail to reach every visible sibling, including beyond 9.
+detail to follow the CHILDREN order, including beyond 9.
 If all numbered children are hidden, Enter returns to
 the tree. Use l to expand a folded parent, then l on the
 expanded parent selects its first visible child.

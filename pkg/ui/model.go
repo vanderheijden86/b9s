@@ -3156,12 +3156,10 @@ func (m Model) dispatchMsg(msg tea.Msg) (Model, tea.Cmd) {
 						m.focused = focusTree
 					}
 				} else if m.detailSiblingNavAvailable() && (msg.String() == "n" || msg.String() == "p") {
-					// Step through sibling issues without leaving the detail view;
-					// the tree cursor is the selection the detail renders from.
 					if msg.String() == "n" {
-						m.tree.NextSibling()
+						m.stepDetailSibling(1)
 					} else {
-						m.tree.PrevSibling()
+						m.stepDetailSibling(-1)
 					}
 					m.syncTreeToDetail()
 					m.viewport.GotoTop()

@@ -3132,6 +3132,22 @@ func (t *TreeModel) SelectByID(id string) bool {
 	return false
 }
 
+// selectChildOf selects a visible child under this exact parent occurrence.
+func (t *TreeModel) selectChildOf(parent *IssueTreeNode, id string) bool {
+	if !parent.Expanded {
+		parent.Expanded = true
+		t.rebuildFlatList()
+	}
+	for i, node := range t.flatList {
+		if node.Parent == parent && node.Issue.ID == id {
+			t.cursor = i
+			t.ensureCursorVisible()
+			return true
+		}
+	}
+	return false
+}
+
 // GetSelectedID returns the ID of the currently selected issue, or empty string.
 func (t *TreeModel) GetSelectedID() string {
 	if issue := t.SelectedIssue(); issue != nil {

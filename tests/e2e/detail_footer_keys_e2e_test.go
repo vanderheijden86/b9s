@@ -128,8 +128,8 @@ func TestDetailChildrenBeyondNineE2E(t *testing.T) {
 		{"return-to-parent", "9n\x7f", "BODY-PARENT", nil},
 		{"filtered-forward", "9n", "BODY-CHILD-11", []int{10}},
 		{"filtered-reverse", "9p", "BODY-CHILD-07", []int{8}},
-		{"filtered-entry", "\rl\r", "BODY-CHILD-10", []int{1, 2, 3, 4, 5, 6, 7, 8, 9}},
-		{"filtered-last", "\rl\r" + strings.Repeat("n", 14), "BODY-CHILD-24", []int{1, 2, 3, 4, 5, 6, 7, 8, 9}},
+		{"filtered-entry", "\rl\r", "BODY-CHILD-24", []int{1, 2, 3, 4, 5, 6, 7, 8, 9}},
+		{"filtered-first", "\rl\r" + strings.Repeat("p", 14), "BODY-CHILD-10", []int{1, 2, 3, 4, 5, 6, 7, 8, 9}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
@@ -147,7 +147,7 @@ func TestDetailChildrenBeyondNineE2E(t *testing.T) {
 					}
 				}
 				issues = append(issues, treeFixtureIssue{
-					ID: id, Title: fmt.Sprintf("Child %02d", n), Status: status, Priority: 2,
+					ID: id, Title: fmt.Sprintf("Child %02d", 25-n), Status: status, Priority: 2,
 					IssueType: "task", CreatedAt: now.Add(-time.Duration(n) * time.Second).Format(time.RFC3339),
 					Description:  fmt.Sprintf("BODY-CHILD-%02d", n),
 					Dependencies: []*treeFixtureDep{{IssueID: id, DependsOnID: "many-epic", Type: "parent-child"}},
