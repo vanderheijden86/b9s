@@ -309,28 +309,37 @@ func TestRapidViewSwitchingWithNavigation(t *testing.T) {
 	}
 }
 
-// Performance Tests
+var viewSwitchCycle = [...]struct {
+	key   string
+	focus string
+}{
+	{"b", "board"},
+	{"E", "tree"},
+	{"g", "graph"},
+	{"E", "tree"},
+}
 
-// TestViewSwitchingPerformance verifies reasonable performance for view switching
-func TestViewSwitchingPerformance(t *testing.T) {
-	issues := createTestIssues(100)
-	m := ui.NewModel(issues, "")
-
-	keys := []string{"E", "b", "g", "E", "b", "g"}
-
-	start := time.Now()
-
-	for i := 0; i < 100; i++ {
-		for _, k := range keys {
-			newM, _ := m.Update(integrationKeyMsg(k))
+func TestViewSwitchingCycle(t *testing.T) {
+	m := ui.NewModel(createTestIssues(100), "")
+	for cycle := range 3 {
+		for _, step := range viewSwitchCycle {
+			newM, _ := m.Update(integrationKeyMsg(step.key))
 			m = newM.(ui.Model)
+			if got := m.FocusState(); got != step.focus {
+				t.Fatalf("cycle %d, key %q: focus = %q, want %q", cycle+1, step.key, got, step.focus)
+			}
 		}
 	}
+}
 
-	elapsed := time.Since(start)
-
-	if elapsed > 2*time.Second {
-		t.Errorf("View switching too slow: %v for 600 switches", elapsed)
+func BenchmarkViewSwitching(b *testing.B) {
+	m := ui.NewModel(createTestIssues(100), "")
+	b.ReportAllocs()
+	for b.Loop() {
+		for _, step := range viewSwitchCycle {
+			newM, _ := m.Update(integrationKeyMsg(step.key))
+			m = newM.(ui.Model)
+		}
 	}
 }
 
@@ -344,8 +353,8 @@ func TestHelpViewTransition(t *testing.T) {
 		name     string
 		enterKey string
 	}{
-		{"tree", ""},    // Default is tree (bd-dxc)
-		{"board", "b"},  // Board accessible from tree (bd-8hw.4)
+		{"tree", ""},   // Default is tree (bd-dxc)
+		{"board", "b"}, // Board accessible from tree (bd-8hw.4)
 	}
 
 	for _, v := range views {
@@ -387,8 +396,8 @@ func TestAllViewsRenderWithoutPanic(t *testing.T) {
 		name     string
 		enterKey string
 	}{
-		{"tree", ""},    // Default is tree (bd-dxc)
-		{"board", "b"},  // Board from tree (bd-8hw.4)
+		{"tree", ""},   // Default is tree (bd-dxc)
+		{"board", "b"}, // Board from tree (bd-8hw.4)
 		{"insights", "i"},
 		{"help", "?"},
 	}
