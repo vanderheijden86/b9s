@@ -1,0 +1,100 @@
+Task: bd-9va5.6
+omnigent/bd-9va5.6
+5d6e027cdbc0e725f95c99a07f045e1844b11184
+5d6e027cdbc0e725f95c99a07f045e1844b11184
+Required ancestry: none
+go version go1.25.5 linux/amd64
+
+Focused pre-fix run (initial cold compile):
+timeout --kill-after=10s 240s go test -v -count=1 -timeout=60s ./pkg/web ./cmd/b9s -run '^Test(LoadOrCreateSecret(TightensPermissions|RegeneratesInvalidFile)|WebWarnsWhenPairingSecretRegenerates|PairTokenSurvivesRestartAndRenewUnpairs)$'
+Exit: 124
+
+Focused pre-fix run (same command after compile timeout):
+timeout --kill-after=10s 240s go test -v -count=1 -timeout=60s ./pkg/web ./cmd/b9s -run '^Test(LoadOrCreateSecret(TightensPermissions|RegeneratesInvalidFile)|WebWarnsWhenPairingSecretRegenerates|PairTokenSurvivesRestartAndRenewUnpairs)$'
+=== RUN   TestPairTokenSurvivesRestartAndRenewUnpairs
+--- PASS: TestPairTokenSurvivesRestartAndRenewUnpairs (0.00s)
+=== RUN   TestLoadOrCreateSecretTightensPermissions
+    server_test.go:501: secret file mode = 0644, want 0600
+--- FAIL: TestLoadOrCreateSecretTightensPermissions (0.00s)
+=== RUN   TestLoadOrCreateSecretRegeneratesInvalidFile
+=== RUN   TestLoadOrCreateSecretRegeneratesInvalidFile/corrupt
+=== RUN   TestLoadOrCreateSecretRegeneratesInvalidFile/short
+--- PASS: TestLoadOrCreateSecretRegeneratesInvalidFile (0.01s)
+    --- PASS: TestLoadOrCreateSecretRegeneratesInvalidFile/corrupt (0.00s)
+    --- PASS: TestLoadOrCreateSecretRegeneratesInvalidFile/short (0.00s)
+FAIL
+FAIL	github.com/vanderheijden86/b9s/pkg/web	0.143s
+=== RUN   TestWebWarnsWhenPairingSecretRegenerates
+    web_test.go:300: first stderr line = "b9s web: trusted header \"invalid header\" is not a header name", want "pairing secret was unreadable and was replaced; pair browsers again"
+--- FAIL: TestWebWarnsWhenPairingSecretRegenerates (0.00s)
+FAIL
+FAIL	github.com/vanderheijden86/b9s/cmd/b9s	0.132s
+FAIL
+Exit: 1
+
+Directory-mode regression (before non-regular file guard):
+timeout --kill-after=10s 240s go test -v -count=1 -timeout=60s ./pkg/web -run '^TestLoadOrCreateSecretPreservesDirectoryMode$'
+=== RUN   TestLoadOrCreateSecretPreservesDirectoryMode
+    server_test.go:560: directory mode changed from drwxr-xr-x to drw-------
+--- FAIL: TestLoadOrCreateSecretPreservesDirectoryMode (0.00s)
+FAIL
+FAIL	github.com/vanderheijden86/b9s/pkg/web	0.173s
+FAIL
+Exit: 1
+
+Final focused run:
+timeout --kill-after=10s 240s go test -v -count=1 -timeout=60s ./pkg/web ./cmd/b9s -run '^Test(LoadOrCreateSecret(TightensPermissions|RegeneratesInvalidFile|PreservesDirectoryMode)|WebWarnsWhenPairingSecretRegenerates|PairTokenSurvivesRestartAndRenewUnpairs)$'
+=== RUN   TestPairTokenSurvivesRestartAndRenewUnpairs
+--- PASS: TestPairTokenSurvivesRestartAndRenewUnpairs (0.00s)
+=== RUN   TestLoadOrCreateSecretTightensPermissions
+--- PASS: TestLoadOrCreateSecretTightensPermissions (0.00s)
+=== RUN   TestLoadOrCreateSecretRegeneratesInvalidFile
+=== RUN   TestLoadOrCreateSecretRegeneratesInvalidFile/corrupt
+=== RUN   TestLoadOrCreateSecretRegeneratesInvalidFile/short
+--- PASS: TestLoadOrCreateSecretRegeneratesInvalidFile (0.00s)
+    --- PASS: TestLoadOrCreateSecretRegeneratesInvalidFile/corrupt (0.00s)
+    --- PASS: TestLoadOrCreateSecretRegeneratesInvalidFile/short (0.00s)
+=== RUN   TestLoadOrCreateSecretPreservesDirectoryMode
+--- PASS: TestLoadOrCreateSecretPreservesDirectoryMode (0.00s)
+PASS
+ok  	github.com/vanderheijden86/b9s/pkg/web	0.191s
+=== RUN   TestWebWarnsWhenPairingSecretRegenerates
+--- PASS: TestWebWarnsWhenPairingSecretRegenerates (0.00s)
+PASS
+ok  	github.com/vanderheijden86/b9s/cmd/b9s	0.140s
+Exit: 0
+Counts including subtests: 7 passed, 0 failed, 0 skipped
+
+First stable run:
+GOFLAGS='-v -count=1' timeout --kill-after=10s 660s make test-stable
+go test -timeout 10m -skip 'DoltIntegration|TestAdd_MimeSniff_TxtAndMd|TestEmbeddedBD_ReadsAndWatchesARealStore|TestEnterInTestModeRecordsOpenerWithoutRunningIt|TestEnterOpenerAllowlist|TestBDContract_EveryWriteB9sMakes|TestDebouncer_CoalescesRapidTriggers' $(go list ./... | grep -v /tests/e2e)
+9942:=== RUN   TestViewSwitchingPerformance
+9943:    integration_test.go:333: View switching too slow: 3.38331485s for 600 switches
+9944:--- FAIL: TestViewSwitchingPerformance (3.38s)
+Exit: 2
+Counts including subtests: 5136 passed, 1 failed, 20 skipped
+
+Build, vet and diff:
+timeout --kill-after=10s 240s go build ./...
+Exit: 0
+timeout --kill-after=10s 240s go vet ./...
+Exit: 0
+git diff --check
+Exit: 0
+
+Second stable run:
+GOFLAGS='-v -count=1' timeout --kill-after=10s 660s make test-stable
+go test -timeout 10m -skip 'DoltIntegration|TestAdd_MimeSniff_TxtAndMd|TestEmbeddedBD_ReadsAndWatchesARealStore|TestEnterInTestModeRecordsOpenerWithoutRunningIt|TestEnterOpenerAllowlist|TestBDContract_EveryWriteB9sMakes|TestDebouncer_CoalescesRapidTriggers' $(go list ./... | grep -v /tests/e2e)
+9942:=== RUN   TestViewSwitchingPerformance
+9943:    integration_test.go:333: View switching too slow: 2.925465075s for 600 switches
+9944:--- FAIL: TestViewSwitchingPerformance (2.94s)
+Exit: 2
+Counts including subtests: 5136 passed, 1 failed, 20 skipped
+
+Required gate blocker: bd-2n69 (related record bd-dccs)
+Preview: not_applicable
+## omnigent/bd-9va5.6...origin/main
+ M cmd/b9s/web.go
+ M cmd/b9s/web_test.go
+ M pkg/web/auth.go
+ M pkg/web/server_test.go
