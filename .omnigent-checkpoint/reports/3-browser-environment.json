@@ -1,0 +1,1 @@
+{"architecture": "x86_64", "browser_sandbox": "pod-boundary", "cpu_affinity": [0, 1, 2, 3], "graphics_threads": 2, "kernel": "6.8.0-155-generic", "native_runtime_sha256": "0db9528e2b8655fa006697cec1cbcea1472c32f178e23da14f604ded9a5b8b8f", "node": "v22.24.0", "playwright": "1.63.0"}

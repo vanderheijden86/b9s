@@ -1,0 +1,11 @@
+Repository: /home/omnigent/workspace/b9s
+
+timeout --kill-after=10s 120s npm --prefix /home/omnigent/workspace/b9s/web ci
+timeout --kill-after=10s 120s npm --prefix /home/omnigent/workspace/b9s/web run typecheck
+lane-browser smoke --project /home/omnigent/workspace/b9s/web --report /tmp/bd-1lzu.dRPCa2/browser-smoke.json --seconds 90
+timeout 30s lane-browser fingerprint --project /home/omnigent/workspace/b9s/web
+PLAYWRIGHT_JSON_OUTPUT_FILE=/tmp/bd-1lzu.dRPCa2/playwright-keys.json lane-browser run --project /home/omnigent/workspace/b9s/web --seconds 360 -- npm run test:e2e -- --workers=1 --reporter=list,json --project=desktop --project=desktop-safari --project=desktop-firefox --project=ipad --output=/tmp/bd-1lzu.dRPCa2/browser-artifacts keys.spec.ts --grep 'F1-F4 replace type terms'
+GOFLAGS='-v -count=1' timeout --kill-after=10s 660s make test-stable
+timeout --kill-after=10s 120s go build ./...
+timeout --kill-after=10s 120s go vet ./...
+git diff --check

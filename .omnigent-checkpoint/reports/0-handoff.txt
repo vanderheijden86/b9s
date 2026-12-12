@@ -1,0 +1,12 @@
+bd-1lzu implementer result: required checks passed.
+The tracked diff strengthens the existing ADR 0034 keyboard regression and clarifies the web guide. Runtime bindings were already present in the fetched base.
+Branch: omnigent/bd-1lzu. HEAD and fetched origin/main: 5d6e027cdbc0e725f95c99a07f045e1844b11184. Required prerequisites: none. Exact remote delivery ref absent. No open PR. Beads connected.
+Changed: web/tests/keys.spec.ts and docs/USER_GUIDE.md.
+Browser smoke: 3 passed, 0 failed, 0 skipped.
+Playwright desktop, desktop-safari, desktop-firefox, ipad: 4 passed, 0 failed, 0 skipped, 0 flaky, 0 interrupted, 0 unrun. Exit 0.
+Web API: 12 passed. Web guards: 16 passed. Both 0 failed, 0 skipped, 0 cancelled.
+Stable Go: 2243 passed, 0 failed, 18 skipped top-level tests. Exit 0. Skips are opt-in service, research and stress checks.
+Web typecheck, go build ./..., go vet ./..., git diff --check: exit 0.
+Coverage limit: focused browser run asserts tree results in the configured browser profiles.
+Delivery Git ref and PR creation were excluded by the dispatch. The unapproved checkpoint carries the diff.
+Evidence directory: /tmp/bd-1lzu.dRPCa2. Exact argv: commands.txt. Browser report: playwright-keys.json. Runtime: browser-environment.json. Go report: go-test-stable.txt.
