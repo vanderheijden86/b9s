@@ -1,9 +1,13 @@
 package control
 
 import (
+	"encoding/json"
+	"errors"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -101,6 +105,150 @@ func TestListDropsRegistrationsOfDeadProcesses(t *testing.T) {
 	}
 	if _, err := os.Stat(stale); !os.IsNotExist(err) {
 		t.Fatal("stale registration was not removed")
+	}
+}
+
+func writeRegistration(t *testing.T, path string, inst Instance) {
+	t.Helper()
+	data, err := json.Marshal(inst)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func closedSocket(t *testing.T, path string) {
+	t.Helper()
+	listener, err := net.ListenUnix("unix", &net.UnixAddr{Name: path, Net: "unix"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	listener.SetUnlinkOnClose(false)
+	if err := listener.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestListRemovesStaleSocketForLivePID(t *testing.T) {
+	for _, outside := range []bool{false, true} {
+		name := "inside"
+		if outside {
+			name = "outside"
+		}
+		t.Run(name, func(t *testing.T) {
+			dir := shortDir(t)
+			socketDir := dir
+			if outside {
+				socketDir = shortDir(t)
+			}
+			socket := filepath.Join(socketDir, "stale.sock")
+			closedSocket(t, socket)
+			reg := filepath.Join(dir, "stale.json")
+			writeRegistration(t, reg, Instance{PID: os.Getpid(), Socket: socket})
+
+			instances, err := List(dir)
+			if err != nil || len(instances) != 0 {
+				t.Errorf("List = %+v, %v; want no instances", instances, err)
+			}
+			if _, err := os.Lstat(reg); !os.IsNotExist(err) {
+				t.Errorf("registration should be gone, Lstat error = %v", err)
+			}
+			if _, err := os.Lstat(socket); (outside && err != nil) || (!outside && !os.IsNotExist(err)) {
+				t.Errorf("socket outside registry = %t, Lstat error = %v", outside, err)
+			}
+		})
+	}
+}
+
+func TestPickChoosesListenerDespiteMissingSocket(t *testing.T) {
+	dir := shortDir(t)
+	server, err := Serve(dir, Instance{PID: os.Getpid()}, func(Request) error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer server.Close()
+	reg := filepath.Join(dir, "stale.json")
+	writeRegistration(t, reg, Instance{PID: os.Getpid(), Socket: filepath.Join(dir, "missing.sock")})
+
+	instances, err := List(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	picked, err := Pick(instances, nil, Selector{})
+	if err != nil || picked.Socket != server.sockPath {
+		t.Errorf("Pick = %+v, %v; want %s", picked, err, server.sockPath)
+	}
+	if _, err := os.Lstat(reg); !os.IsNotExist(err) {
+		t.Errorf("registration with missing socket should be gone, Lstat error = %v", err)
+	}
+}
+
+func TestServeKeepsShortRelativeSocketAddressInDeepDirectory(t *testing.T) {
+	deep := filepath.Join(shortDir(t), strings.Repeat("d", 120))
+	if err := os.Mkdir(deep, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(deep)
+	server, err := Serve("registry", Instance{PID: os.Getpid()}, func(Request) error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer server.Close()
+	instances, err := List("registry")
+	if err != nil || len(instances) != 1 || filepath.IsAbs(instances[0].Socket) {
+		t.Fatalf("List = %+v, %v; want one relative socket", instances, err)
+	}
+	if err := Send(instances[0], Request{Verb: VerbBranch}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestListPreservesRegistrationWhenAliasProbeHitsAnotherSocket(t *testing.T) {
+	dir, outside, links := shortDir(t), shortDir(t), shortDir(t)
+	server, err := Serve(dir, Instance{PID: os.Getpid()}, func(Request) error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer server.Close()
+	name := filepath.Base(server.sockPath)
+	closedSocket(t, filepath.Join(outside, name))
+	alias := filepath.Join(links, "registry")
+	for link, target := range map[string]string{alias: dir, alias + ".outside": outside, alias + ".inside": dir} {
+		if err := os.Symlink(target, link); err != nil {
+			t.Fatal(err)
+		}
+	}
+	address := filepath.Join(alias, name)
+	writeRegistration(t, server.regPath, Instance{PID: os.Getpid(), Socket: address})
+
+	probed := false
+	_, err = list(dir, func(network, socket string, timeout time.Duration) (net.Conn, error) {
+		if socket != address {
+			return net.DialTimeout(network, socket, timeout)
+		}
+		probed = true
+		if err := os.Rename(alias+".outside", alias); err != nil {
+			t.Fatal(err)
+		}
+		conn, err := net.DialTimeout(network, socket, timeout)
+		if !errors.Is(err, syscall.ECONNREFUSED) {
+			t.Fatalf("probe through retargeted alias = %v; want connection refused", err)
+		}
+		if err := os.Rename(alias+".inside", alias); err != nil {
+			t.Fatal(err)
+		}
+		return conn, err
+	})
+	if err != nil || !probed {
+		t.Fatalf("List error = %v, probed registered address = %t", err, probed)
+	}
+	if _, err := os.Stat(server.regPath); err != nil {
+		t.Errorf("registration for live socket was lost: %v", err)
+	}
+	if err := Send(Instance{Socket: server.sockPath}, Request{Verb: VerbBranch}); err != nil {
+		t.Errorf("live socket was lost: %v", err)
 	}
 }
 
