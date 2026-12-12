@@ -1,0 +1,53 @@
+Branch: omnigent/bd-r3bx
+HEAD: 5d6e027cdbc0e725f95c99a07f045e1844b11184
+Fetched origin/main: 5d6e027cdbc0e725f95c99a07f045e1844b11184
+Required commit ancestry against origin/main and HEAD: N/A (no required commits)
+Remote delivery probe exit: 2
+## omnigent/bd-r3bx
+Checkpoint inspect: no checkpoint exists (exit 2)
+
+Go toolchain: go version go1.25.5 linux/amd64
+
+Focused red before the help edit: 0 passed, 1 failed, 0 skipped
+Command: timeout --kill-after=10s 180s go test ./pkg/ui -run '^TestHelpOverlayListsEveryCommand$' -count=1 -timeout=60s -v
+Exit: 1
+
+Focused green after graph visibility adjustment: 2 passed, 0 failed, 0 skipped
+Command: timeout --kill-after=10s 180s go test ./pkg/ui -run ^TestHelpOverlay(ListsEveryCommand|AdvertisesGraphView)$ -count=1 -timeout=60s -v
+=== RUN   TestHelpOverlayListsEveryCommand
+--- PASS: TestHelpOverlayListsEveryCommand (0.02s)
+=== RUN   TestHelpOverlayAdvertisesGraphView
+--- PASS: TestHelpOverlayAdvertisesGraphView (0.01s)
+PASS
+ok  	github.com/vanderheijden86/b9s/pkg/ui	0.072s
+Exit: 0
+Command: timeout --kill-after=10s 180s go build ./...
+Exit: 0
+Command: timeout --kill-after=10s 180s go vet ./...
+Exit: 0
+
+First stable run:
+Command: GOFLAGS='-v -count=1' timeout --kill-after=10s 660s make test-stable
+Exit: 2
+Results: 2242 passed, 2 failed, 18 skipped (top-level); 2888 passed, 0 failed, 2 skipped (subtests and examples nested in the verbose output)
+
+Final stable run:
+Command: GOFLAGS='-v -count=1' timeout --kill-after=10s 660s make test-stable
+Exit: 0
+Results: 2244 passed, 0 failed, 18 skipped (top-level); 2888 passed, 0 failed, 2 skipped (nested)
+View-switching timing follow-up: bd-2n69 (deferred; not a current check failure)
+
+Command: timeout 10s sh -c 'until rg -aq "Issue \[" "$1"; do sleep 0.05; done; sleep 0.3; printf "?"; sleep 6' sh /tmp/bd-r3bx-pty.V9BcD6/frame-ready.txt | env -i --chdir=/tmp/bd-r3bx-pty.V9BcD6/fixture PATH=<runner PATH> TERM=screen-256color NO_COLOR=1 XDG_CONFIG_HOME=/tmp/bd-r3bx-pty.V9BcD6/config B9S_TEST_MODE=1 B9S_NO_BROWSER=1 B9S_TUI_AUTOCLOSE_MS=6500 timeout --kill-after=2s 15s script -q -e -f -c "stty rows 40 cols 160 && exec /tmp/bd-r3bx-pty.V9BcD6/b9s" /dev/null
+PTY exit: 0
+:forget N Forget recent project N
+Rendered line match exit: 0
+Command: timeout --kill-after=10s 180s go test ./tests/e2e -run '^TestHelpOverlaySearchWithCtrlS$' -count=1 -timeout=90s -v
+=== RUN   TestHelpOverlaySearchWithCtrlS
+=== RUN   TestHelpOverlaySearchWithCtrlS/direct
+=== RUN   TestHelpOverlaySearchWithCtrlS/after-project-key
+--- PASS: TestHelpOverlaySearchWithCtrlS (11.01s)
+    --- PASS: TestHelpOverlaySearchWithCtrlS/direct (5.50s)
+    --- PASS: TestHelpOverlaySearchWithCtrlS/after-project-key (5.50s)
+PASS
+ok  	github.com/vanderheijden86/b9s/tests/e2e	15.599s
+Exit: 0
