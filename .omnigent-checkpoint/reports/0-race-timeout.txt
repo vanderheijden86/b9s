@@ -1,0 +1,2 @@
+Command: GOFLAGS="-v -count=1 -timeout=90s" timeout --kill-after=10s 240s go test -race ./pkg/web
+Exit 124 during compiler activity. No test results.

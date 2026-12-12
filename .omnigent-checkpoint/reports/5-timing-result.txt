@@ -1,0 +1,8 @@
+Command: timeout --kill-after=5s 45s go test ./pkg/ui -run '^TestViewSwitchingPerformance$' -count=1 -v -timeout=20s
+Exit 1. 0 passed, 1 failed, 0 skipped.
+=== RUN   TestViewSwitchingPerformance
+    integration_test.go:333: View switching too slow: 2.096403088s for 600 switches
+--- FAIL: TestViewSwitchingPerformance (2.10s)
+FAIL
+FAIL	github.com/vanderheijden86/b9s/pkg/ui	2.187s
+FAIL

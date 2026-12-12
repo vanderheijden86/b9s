@@ -1,0 +1,9 @@
+Command: PATH="/usr/local/libexec/beads:$PATH" GOFLAGS="-v -count=1 -timeout=90s" timeout --kill-after=10s 240s go test -race ./pkg/web
+Exit: 0
+60 top-level tests and 2 subtests passed. 0 failed, 0 skipped. All 6 new store tests passed.
+--- PASS: TestPeopleWithoutRegistry (0.00s)
+--- PASS: TestPeopleWithRegistry (0.00s)
+--- PASS: TestPeopleWithoutDataMarshalsAsEmptyArray (0.00s)
+--- PASS: TestStoreSubscribeReceivesPublishedEvent (0.00s)
+--- PASS: TestStoreUnsubscribeStopsDelivery (0.00s)
+--- PASS: TestStorePublishDoesNotBlockOnFullSubscriber (0.00s)

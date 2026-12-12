@@ -1,0 +1,6 @@
+Command: GOFLAGS="-v -count=1" timeout --kill-after=10s 660s make test-stable
+Make exit: 2
+Top-level tests: 2248 passed, 1 failed, 18 skipped
+Subtests: 2888 passed, 0 failed, 2 skipped
+9940:    integration_test.go:333: View switching too slow: 3.004000947s for 600 switches
+Source threshold: 2*time.Second (pkg/ui/integration_test.go).
