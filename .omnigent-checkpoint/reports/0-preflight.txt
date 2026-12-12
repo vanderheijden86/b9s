@@ -1,0 +1,14 @@
+Commands: timeout 60s git fetch origin main; timeout 60s git ls-remote --exit-code --heads origin refs/heads/omnigent/bd-9va5.2
+## omnigent/bd-9va5.2...origin/main
+ M docs/ARCHITECTURE.md
+ M docs/data-io.md
+ D internal/datasource/diff.go
+ M internal/datasource/select.go
+ M internal/datasource/source_test.go
+ M internal/datasource/validate.go
+ D internal/datasource/watch.go
+HEAD: 5d6e027cdbc0e725f95c99a07f045e1844b11184
+Fetched origin/main: 5d6e027cdbc0e725f95c99a07f045e1844b11184
+Remote delivery lookup exit=2 (absent).
+Required commits: none.
+Existing checkpoint ba9d7d9a87b639136051e565b471f6983f913ea3 matches assigned context. Active worktree preserved.

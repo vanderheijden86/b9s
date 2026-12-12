@@ -1,0 +1,4 @@
+datasource: 247 passed, 0 failed, 11 runtime skips, 45 DoltIntegration tests filtered; 258 selected; exit 0
+Package: [{'Time': '2026-12-12T15:54:27.272205152Z', 'Action': 'pass', 'Package': 'github.com/vanderheijden86/b9s/internal/datasource', 'Elapsed': 73.837}]
+Embedded fixture: [{'Time': '2026-12-12T15:54:14.848346348Z', 'Action': 'pass', 'Package': 'github.com/vanderheijden86/b9s/internal/datasource', 'Test': 'TestEmbeddedBD_ReadsAndWatchesARealStore', 'Elapsed': 59.53}]
+Runtime skips: ['TestDoltReader_NewAndClose', 'TestDoltReader_LoadIssues', 'TestDoltReader_GetHeadHash', 'TestDoltWatcher_NewAndStop', 'TestDoltWatcher_StartIsIdempotent', 'TestDoltWatcher_DetectsNoChangeOnPoll', 'TestDoltWatcher_SetOnChangeNotCalledOnQuiescentDB', 'TestMemoryPreviewGraphReadTiming', 'TestMemoryReadResearchStages', 'TestMemoryReadResearchTransportParity', 'TestMemoryReadResearchConcurrentWriter']

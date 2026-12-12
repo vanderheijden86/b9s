@@ -1,0 +1,33 @@
++ git diff --check
++ git diff --check 2ec130642d5f9f12aa753e674699cef367f6470d -- docs/ARCHITECTURE.md docs/data-io.md
++ git diff --binary -- internal/datasource
++ cmp /tmp/bd-9va5.2-review1.YAABzHPh/datasource-before.patch /tmp/bd-9va5.2-review1.YAABzHPh/datasource-after.patch
++ git diff --name-status
++ cmp /tmp/bd-9va5.2-review1.YAABzHPh/paths-before.txt /tmp/bd-9va5.2-review1.YAABzHPh/paths-after.txt
++ git diff --name-only 2ec130642d5f9f12aa753e674699cef367f6470d
++ changed=docs/ARCHITECTURE.md
+docs/data-io.md
++ printf %s\n docs/ARCHITECTURE.md docs/data-io.md
++ test docs/ARCHITECTURE.md
+docs/data-io.md = docs/ARCHITECTURE.md
+docs/data-io.md
++ test ! -e internal/datasource/diff.go
++ test ! -e internal/datasource/watch.go
++ removed=SelectWithFallback|IsSourceAccessible|RefreshSourceInfo|SourceDiff|StatusDifference|HasInconsistencies|DiffOptions|DefaultDiffOptions|DetectInconsistencies|CompareSources|loadIssuesFromSource|loadIssuesFromJSONL|CheckAllSourcesConsistent|InconsistencyReport|GenerateInconsistencyReport|SourceWatcher|WatcherOptions|DefaultWatcherOptions|NewSourceWatcher|AddSource|RemoveSource|AutoRefreshManager|AutoRefreshOptions|NewAutoRefreshManager|CurrentSource|handleChange|MissingInA|MissingInB|StatusMismatch|CountA|CountB|IncludeTombstones|CompareFields|MaxDifferences|TotalInconsistencies|HasCriticalInconsistencies|OnSourceChange|lastChange
++ git grep -nIwE SelectWithFallback|IsSourceAccessible|RefreshSourceInfo|SourceDiff|StatusDifference|HasInconsistencies|DiffOptions|DefaultDiffOptions|DetectInconsistencies|CompareSources|loadIssuesFromSource|loadIssuesFromJSONL|CheckAllSourcesConsistent|InconsistencyReport|GenerateInconsistencyReport|SourceWatcher|WatcherOptions|DefaultWatcherOptions|NewSourceWatcher|AddSource|RemoveSource|AutoRefreshManager|AutoRefreshOptions|NewAutoRefreshManager|CurrentSource|handleChange|MissingInA|MissingInB|StatusMismatch|CountA|CountB|IncludeTombstones|CompareFields|MaxDifferences|TotalInconsistencies|HasCriticalInconsistencies|OnSourceChange|lastChange -- .
++ test 1 -eq 1
++ git grep -nIE datasource\.(Summary|Start|Stop|Sources|run|ForceRefresh|SourceA|SourceB|StatusA|StatusB|Diffs|Debounce|Verbose|Logger)|\b(SourceDiff|SourceWatcher|AutoRefreshManager)\.(Summary|Start|Stop|Sources|run|ForceRefresh)\b -- .
++ test 1 -eq 1
++ git grep -lIwE Summary|Start|Stop|Sources|run|ForceRefresh|SourceA|SourceB|StatusA|StatusB|Diffs|Debounce|Verbose|Logger -- .
++ git grep -nIw ForceRefresh -- *.go
+pkg/ui/background_worker.go:828:	w.ForceRefresh()
+pkg/ui/background_worker.go:854:// ForceRefresh triggers immediate processing, bypassing debounce and content-hash
+pkg/ui/background_worker.go:856:func (w *BackgroundWorker) ForceRefresh() {
+pkg/ui/background_worker_test.go:630:	worker.ForceRefresh()
+pkg/ui/background_worker_test.go:633:		t.Fatal("Expected new snapshot after ForceRefresh")
+pkg/ui/model.go:2548:				m.backgroundWorker.ForceRefresh()
++ git grep -nE ^func (SelectBestSourceWithOptions|ValidateSource)\( -- internal/datasource
+internal/datasource/select.go:62:func SelectBestSourceWithOptions(sources []DataSource, opts SelectionOptions) (DataSource, error) {
+internal/datasource/validate.go:45:func ValidateSource(source *DataSource) error {
++ printf %s\n Both diff checks passed. Only the two docs differ from the prior checkpoint. The datasource patch is byte-identical to preflight. No references to removed datasource symbols. ForceRefresh matches refer to pkg/ui BackgroundWorker or its archived Beads specification. Both retained APIs are defined.
+Both diff checks passed. Only the two docs differ from the prior checkpoint. The datasource patch is byte-identical to preflight. No references to removed datasource symbols. ForceRefresh matches refer to pkg/ui BackgroundWorker or its archived Beads specification. Both retained APIs are defined.
