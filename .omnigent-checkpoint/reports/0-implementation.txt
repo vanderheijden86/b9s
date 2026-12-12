@@ -1,0 +1,108 @@
+Go: go version go1.25.5 linux/amd64
+Logical CPUs: 12
+/sys/fs/cgroup/cpu.max: 400000 100000
+/sys/fs/cgroup/cpuset.cpus.effective: 0-11
+/sys/fs/cgroup/memory.max: 8589934592
+GOMAXPROCS=unset
+GODEBUG=unset
+=== RUN   TestViewSwitchingPerformance
+--- PASS: TestViewSwitchingPerformance (1.12s)
+PASS
+ok  	github.com/vanderheijden86/b9s/pkg/ui	1.187s
+exit=0
+=== RUN   TestViewSwitchingPerformance
+--- PASS: TestViewSwitchingPerformance (1.37s)
+=== RUN   TestViewSwitchingPerformance
+--- PASS: TestViewSwitchingPerformance (1.47s)
+=== RUN   TestViewSwitchingPerformance
+--- PASS: TestViewSwitchingPerformance (0.64s)
+PASS
+ok  	github.com/vanderheijden86/b9s/pkg/ui	3.801s
+exit=0
+File: before.test
+Build ID: fbafc44d72e50c6b39bbed97938f0a25d1b6344b
+Type: cpu
+Time: 2026-12-12 12:59:30 UTC
+Duration: 3.66s, Total samples = 3.83s (104.73%)
+Showing nodes accounting for 2.31s, 60.31% of 3.83s total
+Dropped 88 nodes (cum <= 0.02s)
+Showing top 30 nodes out of 138
+      flat  flat%   sum%        cum   cum%
+     0.05s  1.31%  1.31%      1.99s 51.96%  github.com/vanderheijden86/b9s/pkg/ui_test.TestViewSwitchingPerformance
+         0     0%  1.31%      1.99s 51.96%  testing.tRunner
+     0.19s  4.96%  6.27%      1.86s 48.56%  github.com/vanderheijden86/b9s/pkg/ui.Model.Update
+         0     0%  6.27%      1.62s 42.30%  runtime.systemstack
+         0     0%  6.27%      1.23s 32.11%  runtime.gcBgMarkWorker
+         0     0%  6.27%      1.20s 31.33%  runtime.gcBgMarkWorker.func2
+     0.05s  1.31%  7.57%      1.20s 31.33%  runtime.gcDrain
+     0.57s 14.88% 22.45%      1.07s 27.94%  runtime.scanobject
+     0.13s  3.39% 25.85%      0.83s 21.67%  github.com/vanderheijden86/b9s/pkg/ui.Model.update
+         0     0% 25.85%      0.61s 15.93%  runtime.mallocgc
+         0     0% 25.85%      0.60s 15.67%  runtime.gcDrainMarkWorkerDedicated (inline)
+         0     0% 25.85%      0.60s 15.67%  runtime.gcDrainMarkWorkerIdle (inline)
+     0.18s  4.70% 30.55%      0.48s 12.53%  github.com/vanderheijden86/b9s/pkg/ui.Model.dispatchMsg
+     0.16s  4.18% 34.73%      0.48s 12.53%  runtime.bulkBarrierPreWrite
+         0     0% 34.73%      0.47s 12.27%  runtime.newobject
+     0.01s  0.26% 34.99%      0.45s 11.75%  runtime.mallocgcLarge
+     0.06s  1.57% 36.55%      0.42s 10.97%  github.com/vanderheijden86/b9s/pkg/ui.(*Model).syncTreeSize
+         0     0% 36.55%      0.39s 10.18%  runtime.wbMove
+     0.36s  9.40% 45.95%      0.36s  9.40%  runtime.memclrNoHeapPointers
+     0.01s  0.26% 46.21%      0.36s  9.40%  runtime.memclrNoHeapPointersChunked
+     0.05s  1.31% 47.52%      0.33s  8.62%  github.com/vanderheijden86/b9s/pkg/ui.Model.treeLayoutSize
+         0     0% 47.52%      0.29s  7.57%  runtime.mcall
+     0.08s  2.09% 49.61%      0.28s  7.31%  github.com/vanderheijden86/b9s/pkg/ui.Model.bodyHeight
+     0.01s  0.26% 49.87%      0.25s  6.53%  runtime.bgsweep
+     0.02s  0.52% 50.39%      0.25s  6.53%  runtime.goschedImpl
+     0.01s  0.26% 50.65%      0.25s  6.53%  runtime.gosched_m
+     0.17s  4.44% 55.09%      0.24s  6.27%  runtime.typePointers.next
+     0.06s  1.57% 56.66%      0.22s  5.74%  runtime.(*wbBuf).get2 (inline)
+     0.14s  3.66% 60.31%      0.22s  5.74%  runtime.findObject
+         0     0% 60.31%      0.21s  5.48%  runtime.schedule
+File: before.test
+Build ID: fbafc44d72e50c6b39bbed97938f0a25d1b6344b
+Type: alloc_space
+Time: 2026-12-12 12:59:33 UTC
+Showing nodes accounting for 2766.16MB, 99.05% of 2792.60MB total
+Dropped 104 nodes (cum <= 13.96MB)
+      flat  flat%   sum%        cum   cum%
+  879.18MB 31.48% 31.48%  2777.16MB 99.45%  github.com/vanderheijden86/b9s/pkg/ui.Model.Update
+  596.48MB 21.36% 52.84%  1007.08MB 36.06%  github.com/vanderheijden86/b9s/pkg/ui.Model.update
+  586.51MB 21.00% 73.84%   586.51MB 21.00%  github.com/vanderheijden86/b9s/pkg/ui.Model.bodyHeight
+  304.40MB 10.90% 84.74%   304.40MB 10.90%  github.com/vanderheijden86/b9s/pkg/ui.(*Model).requestMemoryGraph
+  282.11MB 10.10% 94.85%   410.60MB 14.70%  github.com/vanderheijden86/b9s/pkg/ui.Model.dispatchMsg
+   66.19MB  2.37% 97.22%    69.19MB  2.48%  github.com/vanderheijden86/b9s/pkg/ui.groupIssuesByMode
+   26.19MB  0.94% 98.15%    26.19MB  0.94%  github.com/vanderheijden86/b9s/pkg/ui.(*Model).filteredIssuesForActiveView
+   23.10MB  0.83% 98.98%    23.10MB  0.83%  github.com/vanderheijden86/b9s/pkg/ui.(*BoardModel).rebuildEpicIndex
+       2MB 0.072% 99.05%    83.23MB  2.98%  github.com/vanderheijden86/b9s/pkg/ui.(*BoardModel).SetIssues
+         0     0% 99.05%    18.57MB  0.66%  github.com/vanderheijden86/b9s/pkg/ui.(*BoardModel).SetEpicUniverse
+         0     0% 99.05%    26.19MB  0.94%  github.com/vanderheijden86/b9s/pkg/ui.(*Model).boardIssuesForCurrentFilter
+         0     0% 99.05%   127.99MB  4.58%  github.com/vanderheijden86/b9s/pkg/ui.(*Model).refreshBoardAndGraphForCurrentFilter
+         0     0% 99.05%   586.51MB 21.00%  github.com/vanderheijden86/b9s/pkg/ui.(*Model).syncTreeSize
+         0     0% 99.05%   586.51MB 21.00%  github.com/vanderheijden86/b9s/pkg/ui.Model.treeLayoutSize
+         0     0% 99.05%  2778.67MB 99.50%  github.com/vanderheijden86/b9s/pkg/ui_test.TestViewSwitchingPerformance
+         0     0% 99.05%  2778.67MB 99.50%  testing.tRunner
+=== RUN   TestTreeKeyAllocationBudget
+    integration_test.go:328: E in the tree allocates 1548496 bytes per key, limit 524288: check for Model copies along Update
+--- FAIL: TestTreeKeyAllocationBudget (1.18s)
+FAIL
+FAIL	github.com/vanderheijden86/b9s/pkg/ui	1.230s
+FAIL
+exit=1
+=== RUN   TestViewSwitchingPerformance
+--- PASS: TestViewSwitchingPerformance (0.41s)
+=== RUN   TestTreeKeyAllocationBudget
+    model_test.go:27: 344265 bytes allocated per key
+--- PASS: TestTreeKeyAllocationBudget (1.28s)
+=== RUN   TestViewSwitchingPerformance
+--- PASS: TestViewSwitchingPerformance (0.50s)
+=== RUN   TestTreeKeyAllocationBudget
+    model_test.go:27: 344264 bytes allocated per key
+--- PASS: TestTreeKeyAllocationBudget (1.25s)
+=== RUN   TestViewSwitchingPerformance
+--- PASS: TestViewSwitchingPerformance (0.63s)
+=== RUN   TestTreeKeyAllocationBudget
+    model_test.go:27: 344265 bytes allocated per key
+--- PASS: TestTreeKeyAllocationBudget (1.90s)
+PASS
+ok  	github.com/vanderheijden86/b9s/pkg/ui	6.015s
+exit=0
