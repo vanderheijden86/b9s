@@ -1,0 +1,36 @@
+{"Time":"2026-12-12T18:01:51.151670332Z","Action":"start","Package":"github.com/vanderheijden86/b9s/scripts/preview"}
+{"Time":"2026-12-12T18:01:51.155114786Z","Action":"run","Package":"github.com/vanderheijden86/b9s/scripts/preview","Test":"TestPreviewReadiness"}
+{"Time":"2026-12-12T18:01:51.155168754Z","Action":"output","Package":"github.com/vanderheijden86/b9s/scripts/preview","Test":"TestPreviewReadiness","Output":"=== RUN   TestPreviewReadiness\n"}
+{"Time":"2026-12-12T18:01:51.2412629Z","Action":"run","Package":"github.com/vanderheijden86/b9s/scripts/preview","Test":"TestPreviewReadiness/healthy"}
+{"Time":"2026-12-12T18:01:51.241305989Z","Action":"output","Package":"github.com/vanderheijden86/b9s/scripts/preview","Test":"TestPreviewReadiness/healthy","Output":"=== RUN   TestPreviewReadiness/healthy\n"}
+{"Time":"2026-12-12T18:01:51.253436246Z","Action":"output","Package":"github.com/vanderheijden86/b9s/scripts/preview","Test":"TestPreviewReadiness/healthy","Output":"--- PASS: TestPreviewReadiness/healthy (0.01s)\n"}
+{"Time":"2026-12-12T18:01:51.254302361Z","Action":"pass","Package":"github.com/vanderheijden86/b9s/scripts/preview","Test":"TestPreviewReadiness/healthy","Elapsed":0.01}
+{"Time":"2026-12-12T18:01:51.254367898Z","Action":"run","Package":"github.com/vanderheijden86/b9s/scripts/preview","Test":"TestPreviewReadiness/identity-down"}
+{"Time":"2026-12-12T18:01:51.254378139Z","Action":"output","Package":"github.com/vanderheijden86/b9s/scripts/preview","Test":"TestPreviewReadiness/identity-down","Output":"=== RUN   TestPreviewReadiness/identity-down\n"}
+{"Time":"2026-12-12T18:01:51.258077932Z","Action":"output","Package":"github.com/vanderheijden86/b9s/scripts/preview","Test":"TestPreviewReadiness/identity-down","Output":"--- PASS: TestPreviewReadiness/identity-down (0.00s)\n"}
+{"Time":"2026-12-12T18:01:51.258220539Z","Action":"pass","Package":"github.com/vanderheijden86/b9s/scripts/preview","Test":"TestPreviewReadiness/identity-down","Elapsed":0}
+{"Time":"2026-12-12T18:01:51.258375053Z","Action":"run","Package":"github.com/vanderheijden86/b9s/scripts/preview","Test":"TestPreviewReadiness/web-down"}
+{"Time":"2026-12-12T18:01:51.258383408Z","Action":"output","Package":"github.com/vanderheijden86/b9s/scripts/preview","Test":"TestPreviewReadiness/web-down","Output":"=== RUN   TestPreviewReadiness/web-down\n"}
+{"Time":"2026-12-12T18:01:51.263648886Z","Action":"output","Package":"github.com/vanderheijden86/b9s/scripts/preview","Test":"TestPreviewReadiness/web-down","Output":"--- PASS: TestPreviewReadiness/web-down (0.00s)\n"}
+{"Time":"2026-12-12T18:01:51.263685064Z","Action":"pass","Package":"github.com/vanderheijden86/b9s/scripts/preview","Test":"TestPreviewReadiness/web-down","Elapsed":0}
+{"Time":"2026-12-12T18:01:51.263696124Z","Action":"run","Package":"github.com/vanderheijden86/b9s/scripts/preview","Test":"TestPreviewReadiness/viewer-refused"}
+{"Time":"2026-12-12T18:01:51.263705939Z","Action":"output","Package":"github.com/vanderheijden86/b9s/scripts/preview","Test":"TestPreviewReadiness/viewer-refused","Output":"=== RUN   TestPreviewReadiness/viewer-refused\n"}
+{"Time":"2026-12-12T18:01:51.28868189Z","Action":"output","Package":"github.com/vanderheijden86/b9s/scripts/preview","Test":"TestPreviewReadiness/viewer-refused","Output":"--- PASS: TestPreviewReadiness/viewer-refused (0.03s)\n"}
+{"Time":"2026-12-12T18:01:51.288723149Z","Action":"pass","Package":"github.com/vanderheijden86/b9s/scripts/preview","Test":"TestPreviewReadiness/viewer-refused","Elapsed":0.03}
+{"Time":"2026-12-12T18:01:51.288749208Z","Action":"run","Package":"github.com/vanderheijden86/b9s/scripts/preview","Test":"TestPreviewReadiness/tui-missing"}
+{"Time":"2026-12-12T18:01:51.288757092Z","Action":"output","Package":"github.com/vanderheijden86/b9s/scripts/preview","Test":"TestPreviewReadiness/tui-missing","Output":"=== RUN   TestPreviewReadiness/tui-missing\n"}
+{"Time":"2026-12-12T18:01:51.301822595Z","Action":"output","Package":"github.com/vanderheijden86/b9s/scripts/preview","Test":"TestPreviewReadiness/tui-missing","Output":"--- PASS: TestPreviewReadiness/tui-missing (0.01s)\n"}
+{"Time":"2026-12-12T18:01:51.301911738Z","Action":"pass","Package":"github.com/vanderheijden86/b9s/scripts/preview","Test":"TestPreviewReadiness/tui-missing","Elapsed":0.01}
+{"Time":"2026-12-12T18:01:51.301926763Z","Action":"run","Package":"github.com/vanderheijden86/b9s/scripts/preview","Test":"TestPreviewReadiness/tui-blank"}
+{"Time":"2026-12-12T18:01:51.301932751Z","Action":"output","Package":"github.com/vanderheijden86/b9s/scripts/preview","Test":"TestPreviewReadiness/tui-blank","Output":"=== RUN   TestPreviewReadiness/tui-blank\n"}
+{"Time":"2026-12-12T18:01:51.326020872Z","Action":"output","Package":"github.com/vanderheijden86/b9s/scripts/preview","Test":"TestPreviewReadiness/tui-blank","Output":"--- PASS: TestPreviewReadiness/tui-blank (0.02s)\n"}
+{"Time":"2026-12-12T18:01:51.326054898Z","Action":"pass","Package":"github.com/vanderheijden86/b9s/scripts/preview","Test":"TestPreviewReadiness/tui-blank","Elapsed":0.02}
+{"Time":"2026-12-12T18:01:51.326066029Z","Action":"run","Package":"github.com/vanderheijden86/b9s/scripts/preview","Test":"TestPreviewReadiness/web-recovers"}
+{"Time":"2026-12-12T18:01:51.326071448Z","Action":"output","Package":"github.com/vanderheijden86/b9s/scripts/preview","Test":"TestPreviewReadiness/web-recovers","Output":"=== RUN   TestPreviewReadiness/web-recovers\n"}
+{"Time":"2026-12-12T18:01:51.348001052Z","Action":"output","Package":"github.com/vanderheijden86/b9s/scripts/preview","Test":"TestPreviewReadiness/web-recovers","Output":"--- PASS: TestPreviewReadiness/web-recovers (0.02s)\n"}
+{"Time":"2026-12-12T18:01:51.348043454Z","Action":"pass","Package":"github.com/vanderheijden86/b9s/scripts/preview","Test":"TestPreviewReadiness/web-recovers","Elapsed":0.02}
+{"Time":"2026-12-12T18:01:51.349184238Z","Action":"output","Package":"github.com/vanderheijden86/b9s/scripts/preview","Test":"TestPreviewReadiness","Output":"--- PASS: TestPreviewReadiness (0.19s)\n"}
+{"Time":"2026-12-12T18:01:51.349211443Z","Action":"pass","Package":"github.com/vanderheijden86/b9s/scripts/preview","Test":"TestPreviewReadiness","Elapsed":0.19}
+{"Time":"2026-12-12T18:01:51.349218337Z","Action":"output","Package":"github.com/vanderheijden86/b9s/scripts/preview","Output":"PASS\n"}
+{"Time":"2026-12-12T18:01:51.349513824Z","Action":"output","Package":"github.com/vanderheijden86/b9s/scripts/preview","Output":"ok  \tgithub.com/vanderheijden86/b9s/scripts/preview\t0.197s\n"}
+{"Time":"2026-12-12T18:01:51.349579221Z","Action":"pass","Package":"github.com/vanderheijden86/b9s/scripts/preview","Elapsed":0.198}

@@ -1,0 +1,25 @@
+bd-6ul4 implementer verification
+$ timeout 60s bash tests/preview_contract_test.sh (before edit)
+FAIL  readiness waits for the web session endpoint: missing path: /api/session
+FAIL  readiness checks the web listener: missing port: web
+FAIL  readiness uses the configured viewer header: missing name: "X-Example-Viewer"
+FAIL  readiness authenticates as the configured viewer: missing value: "viewer@example.invalid"
+=== preview-contract DONE pass=257 fail=4 ===
+Exit: 1
+$ timeout 60s bash tests/preview_contract_test.sh (after edit)
+=== preview-contract DONE pass=262 fail=0 ===
+Exit: 0
+Shell skips: 0. All 257 non-readiness assertions retained identical labels and order.
+$ timeout 240s go test -json -count=1 -timeout=60s ./scripts/preview
+Exit: 0. One test and seven subtests passed. Zero failures and zero skips.
+$ bash -n tests/preview_contract_test.sh
+Exit: 0
+$ git diff --check
+Exit: 0
+$ timeout 300s go build ./...
+Exit: 0
+$ timeout 300s go vet ./...
+Exit: 0
+Verification used local fixtures. Live DNS and PREVIEW_HTTP_PORT provisioning are tracked in bd-hllx.
+## omnigent/bd-6ul4...origin/main
+ M tests/preview_contract_test.sh
