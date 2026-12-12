@@ -1,0 +1,13 @@
+--- FAIL: TestListDropsRegistrationsOfDeadProcesses (0.00s)
+    control_test.go:104: outside socket was not preserved: stat /tmp/b9sctl1306139848/stale.sock: no such file or directory
+--- FAIL: TestListRemovesStaleRegistrationForALivePID (0.00s)
+    control_test.go:141: List = [{PID:3286 Socket:/tmp/b9sctl3687356999/stale.sock Cwd: TmuxPane:}], <nil>; want no live instances
+    control_test.go:145: stale path /tmp/b9sctl3687356999/stale.json still present: stat error = <nil>
+    control_test.go:145: stale path /tmp/b9sctl3687356999/stale.sock still present: stat error = <nil>
+--- FAIL: TestPickChoosesTheOnlyListenerDespiteAStaleRegistration (0.00s)
+    control_test.go:167: Pick = {PID:0 Socket: Cwd: TmuxPane:}, 2 b9s instances are running: pass --pane <pane>; want listener at /tmp/b9sctl4159514081/3286.sock
+FAIL
+FAIL	github.com/vanderheijden86/b9s/internal/control	0.015s
+FAIL
+
+RED command exit: 1
