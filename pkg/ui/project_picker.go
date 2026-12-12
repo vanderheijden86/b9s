@@ -309,10 +309,10 @@ func (m *ProjectPickerModel) View() string {
 	tableLines := m.renderProjectTable()
 
 	// Column 2: Shortcuts
-	shortcutLines := m.RenderShortcutsColumn()
+	shortcutLines := m.RenderShortcutsColumn(nil)
 
 	// Column 3: Type legend (bd-5im0)
-	legendLines := m.RenderTypeLegendColumn()
+	legendLines := m.RenderTypeLegendColumn(nil)
 
 	// Column 4: B9s logo
 	logoLines := m.renderLogoColumn()
@@ -392,7 +392,7 @@ func (m *ProjectPickerModel) View() string {
 }
 
 // ViewWithTitleBar renders the project picker with an externally provided title bar (bd-j764).
-func (m *ProjectPickerModel) ViewWithTitleBar(titleBar string) string {
+func (m *ProjectPickerModel) ViewWithTitleBar(titleBar string, shadowed func(string) bool) string {
 	if m.width == 0 {
 		m.width = 80
 	}
@@ -400,8 +400,8 @@ func (m *ProjectPickerModel) ViewWithTitleBar(titleBar string) string {
 	w := m.width
 
 	tableLines := m.renderProjectTable()
-	shortcutLines := m.RenderShortcutsColumn()
-	legendLines := m.RenderTypeLegendColumn()
+	shortcutLines := m.RenderShortcutsColumn(shadowed)
+	legendLines := m.RenderTypeLegendColumn(shadowed)
 	logoLines := m.renderLogoColumn()
 
 	actualTableWidth := m.maxLineWidth(tableLines)
@@ -692,7 +692,7 @@ func (m *ProjectPickerModel) visibleProjectCapacity() int {
 }
 
 // RenderShortcutsColumn renders two columns of real keybindings (bd-2me).
-func (m *ProjectPickerModel) RenderShortcutsColumn() []string {
+func (m *ProjectPickerModel) RenderShortcutsColumn(shadowed func(string) bool) []string {
 	t := m.theme
 
 	keyStyle := t.Renderer.NewStyle().
@@ -705,6 +705,17 @@ func (m *ProjectPickerModel) RenderShortcutsColumn() []string {
 	lines := make([]string, panelRows)
 
 	for i := 0; i < panelRows; i++ {
+		if shadowed != nil {
+			for j := range shortcuts[i] {
+				entry := &shortcuts[i][j]
+				if key := visibleShortcut(entry.key, shadowed); key != "" {
+					entry.key = key
+				} else {
+					entry.key = strings.Repeat(" ", lipgloss.Width(entry.key))
+					entry.desc = ""
+				}
+			}
+		}
 		left := keyStyle.Render(shortcuts[i][0].key) + " " + descStyle.Render(fmt.Sprintf("%-8s", shortcuts[i][0].desc))
 		right := keyStyle.Render(shortcuts[i][1].key) + " " + descStyle.Render(shortcuts[i][1].desc)
 		lines[i] = left + " " + right
@@ -714,7 +725,7 @@ func (m *ProjectPickerModel) RenderShortcutsColumn() []string {
 }
 
 // RenderTypeLegendColumn renders a legend of issue type icons and labels (bd-5im0).
-func (m *ProjectPickerModel) RenderTypeLegendColumn() []string {
+func (m *ProjectPickerModel) RenderTypeLegendColumn(shadowed func(string) bool) []string {
 	t := m.theme
 	headerStyle := t.Renderer.NewStyle().
 		Foreground(t.Base.GetForeground()).
@@ -742,7 +753,11 @@ func (m *ProjectPickerModel) RenderTypeLegendColumn() []string {
 	for i, tp := range types {
 		icon, color := t.GetTypeIcon(tp.typ)
 		iconStyled := t.Renderer.NewStyle().Foreground(color).Render(icon)
-		lines[i+1] = keyStyle.Render(tp.key) + " " + iconStyled + " " + labelStyle.Render(tp.label)
+		key := tp.key
+		if shadowed != nil && shadowed(strings.ToLower(key)) {
+			key = "  "
+		}
+		lines[i+1] = keyStyle.Render(key) + " " + iconStyled + " " + labelStyle.Render(tp.label)
 	}
 	return lines
 }

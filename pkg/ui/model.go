@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -2474,6 +2475,9 @@ func (m Model) dispatchMsg(msg tea.Msg) (Model, tea.Cmd) {
 			return m, tea.Batch(cmds...)
 		}
 		if hotkey, ok := m.hotkeyFor(msg); ok {
+			if hotkey.unbind {
+				return m, tea.Batch(cmds...)
+			}
 			next, cmd := m.executeCommand(hotkey.command)
 			return next, tea.Batch(append(cmds, cmd)...)
 		}
@@ -4191,7 +4195,7 @@ func (m Model) View() string {
 		default:
 			if len(m.allProjects) > 0 {
 				m.projectPicker.SetSize(m.width, m.height)
-				pickerHeader = m.projectPicker.ViewWithTitleBar(titleBar)
+				pickerHeader = m.projectPicker.ViewWithTitleBar(titleBar, m.hotkeyShadows())
 			} else {
 				pickerHeader = titleBar
 			}
@@ -4863,6 +4867,13 @@ func (m *Model) renderHelpOverlay() string {
 		{"polling", "Live reload uses polling"},
 	}
 
+	available := func(rows []struct{ key, desc string }, view config.HotkeyView) []struct{ key, desc string } {
+		shadowed := m.hotkeys.shadows(view)
+		return slices.DeleteFunc(rows, func(row struct{ key, desc string }) bool {
+			return shadowed(row.key)
+		})
+	}
+
 	// Build panels in an order that stays balanced across responsive columns.
 	sections := []struct {
 		title, icon string
@@ -4870,11 +4881,11 @@ func (m *Model) renderHelpOverlay() string {
 		shortcuts   []struct{ key, desc string }
 	}{
 		{"Hotkeys", "⚙", 3, m.hotkeyHelpRows()},
-		{"Global", "🌐", 2, commonKeyHelp()},
-		{"Tree View", "🌳", 4, viewKeyHelp(focusTree)},
-		{"Board View", "🧭", 0, viewKeyHelp(focusBoard)},
-		{"Graph View", "🔍", 3, viewKeyHelp(focusGraph)},
-		{"Detail View", "✏", 4, viewKeyHelp(focusDetail)},
+		{"Global", "🌐", 2, available(commonKeyHelp(), m.hotkeyView(m.focusBeforeHelp))},
+		{"Tree View", "🌳", 4, available(viewKeyHelp(focusTree), m.hotkeyView(focusTree))},
+		{"Board View", "🧭", 0, available(viewKeyHelp(focusBoard), config.HotkeyViewBoard)},
+		{"Graph View", "🔍", 3, available(viewKeyHelp(focusGraph), "")},
+		{"Detail View", "✏", 4, available(viewKeyHelp(focusDetail), "")},
 		{"Help Search", "🔍", 3, viewKeyHelp(focusHelp)},
 		{"Status", "🩺", 2, statusSection},
 	}
@@ -5172,16 +5183,21 @@ func (m *Model) renderFooter() string {
 		hints = append(hints, hint{"H", pickerLabel})
 	}
 
-	// The footer clips on the right, so the user's own shortcuts lead.
-	custom := make([]hint, 0, len(m.hotkeys.keys))
-	for _, h := range m.hotkeys.keys {
-		custom = append(custom, hint{footerKeyLabel(h.Key), h.Label()})
+	focused := m.focused
+	if m.showHelp {
+		focused = m.focusBeforeHelp
 	}
-	hints = append(custom, hints...)
-
+	scope := m.hotkeyView(focused)
+	shadowed := m.hotkeys.shadows(scope)
+	// The footer clips on the right, so the user's own shortcuts lead.
 	var hintParts []string
+	for _, h := range m.hotkeys.commands(scope) {
+		hintParts = append(hintParts, keyStyle.Render(footerKeyLabel(h.Key))+":"+labelStyle.Render(h.Label()))
+	}
 	for _, h := range hints {
-		hintParts = append(hintParts, keyStyle.Render(h.key)+":"+labelStyle.Render(h.label))
+		if key := visibleShortcut(h.key, shadowed); key != "" {
+			hintParts = append(hintParts, keyStyle.Render(key)+":"+labelStyle.Render(h.label))
+		}
 	}
 	if m.treeSelectionActive() {
 		if n := m.tree.MarkedCount(); n > 0 {
@@ -6847,17 +6863,11 @@ func (m Model) renderLabelBar() string {
 		}
 
 		m.projectPicker.SetSize(w, m.height)
-		shortcutLines := m.projectPicker.RenderShortcutsColumn()
-		legendLines := m.projectPicker.RenderTypeLegendColumn()
+		shortcutLines := m.projectPicker.RenderShortcutsColumn(m.hotkeyShadows())
+		legendLines := m.projectPicker.RenderTypeLegendColumn(m.hotkeyShadows())
 
-		shortcutsWidth := lipgloss.Width(shortcutLines[0])
-		if shortcutsWidth < 16 {
-			shortcutsWidth = 16
-		}
-		legendWidth := lipgloss.Width(legendLines[0])
-		if legendWidth < 10 {
-			legendWidth = 10
-		}
+		shortcutsWidth := max(16, m.projectPicker.maxLineWidth(shortcutLines))
+		legendWidth := max(10, m.projectPicker.maxLineWidth(legendLines))
 		gap := 2
 		gapStr := strings.Repeat(" ", gap)
 
@@ -6984,17 +6994,11 @@ func (m Model) renderLabelBar() string {
 
 	// Compose label table with shortcuts + type legend columns (same as project picker)
 	m.projectPicker.SetSize(w, m.height)
-	shortcutLines := m.projectPicker.RenderShortcutsColumn()
-	legendLines := m.projectPicker.RenderTypeLegendColumn()
+	shortcutLines := m.projectPicker.RenderShortcutsColumn(m.hotkeyShadows())
+	legendLines := m.projectPicker.RenderTypeLegendColumn(m.hotkeyShadows())
 
-	shortcutsWidth := lipgloss.Width(shortcutLines[0])
-	if shortcutsWidth < 16 {
-		shortcutsWidth = 16
-	}
-	legendWidth := lipgloss.Width(legendLines[0])
-	if legendWidth < 10 {
-		legendWidth = 10
-	}
+	shortcutsWidth := max(16, m.projectPicker.maxLineWidth(shortcutLines))
+	legendWidth := max(10, m.projectPicker.maxLineWidth(legendLines))
 	gap := 2
 	gapStr := strings.Repeat(" ", gap)
 
@@ -7139,17 +7143,11 @@ func (m Model) renderAssigneeBar() string {
 		}
 
 		m.projectPicker.SetSize(w, m.height)
-		shortcutLines := m.projectPicker.RenderShortcutsColumn()
-		legendLines := m.projectPicker.RenderTypeLegendColumn()
+		shortcutLines := m.projectPicker.RenderShortcutsColumn(m.hotkeyShadows())
+		legendLines := m.projectPicker.RenderTypeLegendColumn(m.hotkeyShadows())
 
-		shortcutsWidth := lipgloss.Width(shortcutLines[0])
-		if shortcutsWidth < 16 {
-			shortcutsWidth = 16
-		}
-		legendWidth := lipgloss.Width(legendLines[0])
-		if legendWidth < 10 {
-			legendWidth = 10
-		}
+		shortcutsWidth := max(16, m.projectPicker.maxLineWidth(shortcutLines))
+		legendWidth := max(10, m.projectPicker.maxLineWidth(legendLines))
 		gap := 2
 		gapStr := strings.Repeat(" ", gap)
 
@@ -7273,17 +7271,11 @@ func (m Model) renderAssigneeBar() string {
 	}
 
 	m.projectPicker.SetSize(w, m.height)
-	shortcutLines := m.projectPicker.RenderShortcutsColumn()
-	legendLines := m.projectPicker.RenderTypeLegendColumn()
+	shortcutLines := m.projectPicker.RenderShortcutsColumn(m.hotkeyShadows())
+	legendLines := m.projectPicker.RenderTypeLegendColumn(m.hotkeyShadows())
 
-	shortcutsWidth := lipgloss.Width(shortcutLines[0])
-	if shortcutsWidth < 16 {
-		shortcutsWidth = 16
-	}
-	legendWidth := lipgloss.Width(legendLines[0])
-	if legendWidth < 10 {
-		legendWidth = 10
-	}
+	shortcutsWidth := max(16, m.projectPicker.maxLineWidth(shortcutLines))
+	legendWidth := max(10, m.projectPicker.maxLineWidth(legendLines))
 	gap := 2
 	gapStr := strings.Repeat(" ", gap)
 

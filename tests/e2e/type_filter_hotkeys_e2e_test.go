@@ -81,6 +81,39 @@ func TestHotkeyE2E(t *testing.T) {
 	containsAll(t, out, []string{"^t", "Open tasks", "status:open type:task"})
 }
 
+func TestScopedHotkeyAndUnbindE2E(t *testing.T) {
+	tempDir := t.TempDir()
+	writeTreeFixture(t, tempDir, makeFilterFixture(t))
+	configHome := writeHotkeysFile(t, `hotKeys:
+  open-issues:
+    shortCut: Ctrl-T
+    description: Open alpha issues
+    command: issues status:open title:alpha
+  board-bugs:
+    view: board
+    shortCut: Ctrl-T
+    description: Board bugs
+    command: bug status:open
+  free-board-f1:
+    view: board
+    shortCut: F1
+    override: true
+    unbind: true
+`)
+
+	out, err := runTreeTUIWithEnv(t, tempDir, 4000, []keyStep{
+		kd("\x14", 500*time.Millisecond),
+		kd("b", 500*time.Millisecond),
+		kd("\x1bOP", 500*time.Millisecond), // F1
+		kd("\x14", 500*time.Millisecond),
+	}, "XDG_CONFIG_HOME="+configHome)
+	if err != nil {
+		t.Fatalf("run TUI: %v", err)
+	}
+	containsAll(t, out, []string{"Open alpha issues", "status:open title:alpha", "Board bugs", "status:open type:bug"})
+	containsNone(t, out, []string{"type:epic"})
+}
+
 // A hotkey b9s cannot honour stops startup with a message that names it.
 func TestInvalidHotkeyStopsStartupE2E(t *testing.T) {
 	tempDir := t.TempDir()
