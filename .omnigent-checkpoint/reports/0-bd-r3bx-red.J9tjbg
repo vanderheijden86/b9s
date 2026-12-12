@@ -1,0 +1,21 @@
+Command: timeout --kill-after=10s 180s go test ./pkg/ui -run '^TestHelpOverlayListsEveryCommand$' -count=1 -timeout=60s -v
+=== RUN   TestHelpOverlayListsEveryCommand
+    command_help_test.go:28: help overlay is missing :branch; add its command help row in model.go
+    command_help_test.go:28: help overlay is missing :bug; add its command help row in model.go
+    command_help_test.go:28: help overlay is missing :chore; add its command help row in model.go
+    command_help_test.go:28: help overlay is missing :epic; add its command help row in model.go
+    command_help_test.go:28: help overlay is missing :feature; add its command help row in model.go
+    command_help_test.go:28: help overlay is missing :forget; add its command help row in model.go
+    command_help_test.go:28: help overlay is missing :issues; add its command help row in model.go
+    command_help_test.go:28: help overlay is missing :layout; add its command help row in model.go
+    command_help_test.go:28: help overlay is missing :mouse; add its command help row in model.go
+    command_help_test.go:28: help overlay is missing :project; add its command help row in model.go
+    command_help_test.go:28: help overlay is missing :preview; add its command help row in model.go
+    command_help_test.go:28: help overlay is missing :task; add its command help row in model.go
+    command_help_test.go:28: help overlay is missing :update; add its command help row in model.go
+    command_help_test.go:28: help overlay is missing :wrap; add its command help row in model.go
+--- FAIL: TestHelpOverlayListsEveryCommand (0.05s)
+FAIL
+FAIL	github.com/vanderheijden86/b9s/pkg/ui	0.131s
+FAIL
+Exit: 1

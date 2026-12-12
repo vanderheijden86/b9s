@@ -1,0 +1,51 @@
+omnigent/bd-r3bx
+5d6e027cdbc0e725f95c99a07f045e1844b11184
+5d6e027cdbc0e725f95c99a07f045e1844b11184
+Remote delivery probe exit: 2
+Required commit ancestry: N/A (none specified)
+## omnigent/bd-r3bx
+ M pkg/ui/command_help_test.go
+ M pkg/ui/model.go
+Checkpoint manifest matches Git context; git diff --exit-code 92265b8d98fc26c5f3fb2629fa02fa54f1e6c63e -- pkg/ui exited 0. Existing worktree already contains the checkpoint source.
+
+Red before layout fix:
+Command: timeout --kill-after=10s 180s go test ./pkg/ui -run '^TestHelpOverlay(KeepsGraphShortcutVisibleWithHotkeys|SearchFindsForgetCommand|ListsEveryCommand|AdvertisesGraphView)$' -count=1 -timeout=60s -v
+=== RUN   TestHelpOverlayListsEveryCommand
+--- PASS: TestHelpOverlayListsEveryCommand (0.04s)
+=== RUN   TestHelpOverlayKeepsGraphShortcutVisibleWithHotkeys
+=== RUN   TestHelpOverlayKeepsGraphShortcutVisibleWithHotkeys/100x24
+    command_help_test.go:48: graph shortcut is missing from the first help screen
+=== RUN   TestHelpOverlayKeepsGraphShortcutVisibleWithHotkeys/100x40
+    command_help_test.go:48: graph shortcut is missing from the first help screen
+--- FAIL: TestHelpOverlayKeepsGraphShortcutVisibleWithHotkeys (0.05s)
+    --- FAIL: TestHelpOverlayKeepsGraphShortcutVisibleWithHotkeys/100x24 (0.02s)
+    --- FAIL: TestHelpOverlayKeepsGraphShortcutVisibleWithHotkeys/100x40 (0.03s)
+=== RUN   TestHelpOverlaySearchFindsForgetCommand
+--- PASS: TestHelpOverlaySearchFindsForgetCommand (0.05s)
+=== RUN   TestHelpOverlayAdvertisesGraphView
+--- PASS: TestHelpOverlayAdvertisesGraphView (0.01s)
+FAIL
+FAIL	github.com/vanderheijden86/b9s/pkg/ui	0.200s
+FAIL
+Exit: 1
+
+Green checks:
+Command: timeout --kill-after=10s 180s go test ./pkg/ui -run ^TestHelpOverlay(KeepsGraphShortcutVisibleWithHotkeys|SearchFindsForgetCommand|ListsEveryCommand|AdvertisesGraphView)$ -count=1 -timeout=60s -v
+Exit: 0
+Result: help exited 0. 4 passed, 0 failed, 0 skipped (top-level); 2 passed, 0 failed, 0 skipped (nested)
+Command: timeout --kill-after=10s 180s go build ./...
+Exit: 0
+Result: build exited 0
+Command: timeout --kill-after=10s 180s go vet ./...
+Exit: 0
+Result: vet exited 0
+Command: env GOFLAGS=-v -count=1 timeout --kill-after=10s 660s make test-stable
+--- PASS: TestViewSwitchingPerformance (0.71s)
+Exit: 0
+Result: stable exited 0. 2246 passed, 0 failed, 18 skipped (top-level); 2890 passed, 0 failed, 2 skipped (nested)
+Command: timeout --kill-after=10s 180s go test ./tests/e2e -run '^TestHelpOverlaySearchWithCtrlS$' -count=1 -timeout=90s -v
+Exit: 0
+Result: 1 passed, 0 failed, 0 skipped (top-level); 2 passed, 0 failed, 0 skipped (nested)
+ pkg/ui/command_help_test.go | 33 +++++++++++++++++++++++++++++++++
+ pkg/ui/model.go             | 14 ++++++++++++--
+ 2 files changed, 45 insertions(+), 2 deletions(-)
