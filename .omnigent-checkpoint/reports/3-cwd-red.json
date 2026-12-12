@@ -1,0 +1,9 @@
+{"Time":"2026-12-12T15:41:13.615281561Z","Action":"start","Package":"github.com/vanderheijden86/b9s/internal/control"}
+{"Time":"2026-12-12T15:41:13.620254945Z","Action":"run","Package":"github.com/vanderheijden86/b9s/internal/control","Test":"TestListPreservesRelativeRegistrationFromAnotherWorkingDirectory"}
+{"Time":"2026-12-12T15:41:13.620283969Z","Action":"output","Package":"github.com/vanderheijden86/b9s/internal/control","Test":"TestListPreservesRelativeRegistrationFromAnotherWorkingDirectory","Output":"=== RUN   TestListPreservesRelativeRegistrationFromAnotherWorkingDirectory\n"}
+{"Time":"2026-12-12T15:41:13.620324803Z","Action":"output","Package":"github.com/vanderheijden86/b9s/internal/control","Test":"TestListPreservesRelativeRegistrationFromAnotherWorkingDirectory","Output":"    control_test.go:229: registration for live socket was lost: stat registry/14164.json: no such file or directory\n"}
+{"Time":"2026-12-12T15:41:13.620332738Z","Action":"output","Package":"github.com/vanderheijden86/b9s/internal/control","Test":"TestListPreservesRelativeRegistrationFromAnotherWorkingDirectory","Output":"--- FAIL: TestListPreservesRelativeRegistrationFromAnotherWorkingDirectory (0.00s)\n"}
+{"Time":"2026-12-12T15:41:13.620337141Z","Action":"fail","Package":"github.com/vanderheijden86/b9s/internal/control","Test":"TestListPreservesRelativeRegistrationFromAnotherWorkingDirectory","Elapsed":0}
+{"Time":"2026-12-12T15:41:13.620342555Z","Action":"output","Package":"github.com/vanderheijden86/b9s/internal/control","Output":"FAIL\n"}
+{"Time":"2026-12-12T15:41:13.621704229Z","Action":"output","Package":"github.com/vanderheijden86/b9s/internal/control","Output":"FAIL\tgithub.com/vanderheijden86/b9s/internal/control\t0.006s\n"}
+{"Time":"2026-12-12T15:41:13.621759012Z","Action":"fail","Package":"github.com/vanderheijden86/b9s/internal/control","Elapsed":0.006}

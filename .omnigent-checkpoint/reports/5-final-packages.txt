@@ -1,0 +1,3 @@
+B9S_TEST_DOLT_SCRATCH_ADDR= timeout 120s go test -json -count=1 -timeout 60s ./internal/control ./cmd/b9s exit=0
+Tests and subtests: 139 passed, 0 failed, 0 skipped
+[('github.com/vanderheijden86/b9s/internal/control', 'pass'), ('github.com/vanderheijden86/b9s/cmd/b9s', 'pass')]
