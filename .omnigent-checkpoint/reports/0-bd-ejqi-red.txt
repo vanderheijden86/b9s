@@ -1,0 +1,7 @@
+=== RUN   TestDetailSiblingKeysFollowNumberedChildren
+    detail_child_keys_test.go:198: n selected "shop-wv3.2.5", want "shop-wv3.2.7" in CHILDREN order
+--- FAIL: TestDetailSiblingKeysFollowNumberedChildren (0.03s)
+FAIL
+FAIL	github.com/vanderheijden86/b9s/pkg/ui	0.091s
+FAIL
+exit=1
