@@ -1,0 +1,12 @@
+go version go1.25.5 linux/amd64
+bd version 1.3.1 (c1c4b642a)
+Contract RED and GREEN: PATH=/tmp/bd-ac05.6-stock:$PATH timeout 175s go test ./pkg/web -run '^TestBDContract_EveryWriteB9sMakes$/^PartialClose$' -count=1 -timeout=120s -v
+Expected RED: 0 passed, 1 failed, 0 skipped in the top-level test and the same counts in subtests. Exit 1.
+GREEN: 1 passed, 0 failed, 0 skipped in the top-level test and the same counts in subtests. Exit 0.
+timeout 180s go build ./...: exit 0
+GOFLAGS='-v -count=1' timeout --kill-after=10s 660s make test-stable
+exit=0
+Top level: 2244 passed, 0 failed, 18 skipped. Subtests: 2895 passed, 0 failed, 2 skipped.
+timeout 180s go vet ./...: exit 0
+timeout 150s go test ./tests/e2e -run '^TestTreeViewShiftKConfirmsCloseOfMarkedIssues$' -count=1 -timeout=120s -v
+PTY: 1 passed, 0 failed, 0 skipped. Exit 0.

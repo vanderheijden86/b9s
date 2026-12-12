@@ -1,0 +1,9 @@
+=== RUN   TestBDContract_EveryWriteB9sMakes
+=== RUN   TestBDContract_EveryWriteB9sMakes/PartialClose
+    bd_contract_test.go:141: error = "✓ Closed ct-8bp — First survivor: Closed\ncannot close ct-8wh: assignee is \"alice\", actor is \"contract-bot\"; reclaim or use --force to override\n✓ Closed ct-bd1 — Second survivor: Closed\nError: 1 of 3 issues failed to close: exit status 1", want prefix "batch partly closed. Closed IDs: ct-8bp, ct-bd1"
+--- FAIL: TestBDContract_EveryWriteB9sMakes (23.06s)
+    --- FAIL: TestBDContract_EveryWriteB9sMakes/PartialClose (5.04s)
+FAIL
+FAIL	github.com/vanderheijden86/b9s/pkg/web	23.102s
+FAIL
+exit=1

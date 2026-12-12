@@ -1,0 +1,7 @@
+=== RUN   TestBDContract_EveryWriteB9sMakes
+=== RUN   TestBDContract_EveryWriteB9sMakes/PartialClose
+--- PASS: TestBDContract_EveryWriteB9sMakes (20.13s)
+    --- PASS: TestBDContract_EveryWriteB9sMakes/PartialClose (2.45s)
+PASS
+ok  	github.com/vanderheijden86/b9s/pkg/web	20.183s
+exit=0
