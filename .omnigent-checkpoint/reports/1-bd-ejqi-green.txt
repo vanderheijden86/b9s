@@ -1,0 +1,5 @@
+=== RUN   TestDetailSiblingKeysFollowNumberedChildren
+--- PASS: TestDetailSiblingKeysFollowNumberedChildren (0.06s)
+PASS
+ok  	github.com/vanderheijden86/b9s/pkg/ui	0.154s
+exit=0
