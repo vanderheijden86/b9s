@@ -1,0 +1,67 @@
+bd-9va5.4 verification
+Go runtime
+go version go1.25.5 linux/amd64
+
+Git preflight
+Branch omnigent/bd-9va5.4
+HEAD 5d6e027cdbc0e725f95c99a07f045e1844b11184
+Fetched main 5d6e027cdbc0e725f95c99a07f045e1844b11184
+Base is ancestor of HEAD. Required commits: none.
+Remote delivery absent (ls-remote exit 2).
+
+Working tree
+## omnigent/bd-9va5.4...origin/main
+?? pkg/ui/board_lanes_test.go
+
+Focused coverage comparison
+The initial non-reporting cold compile exited 124. A same-deadline retry produced the baseline.
+Both completed runs used uncached Lane selection and set coverage mode.
+Per-file totals sum the statement counts of coverage blocks. Blocks with nonzero hits count as covered.
+timeout --kill-after=10s 240s go test ./pkg/ui -run Lane -count=1 -timeout=60s -json -covermode=set -coverprofile=/tmp/b9s-bd-9va5.4.V4Eu89/baseline.cover
+Baseline exit: 0
+Tests: 16 pass, 0 fail, 0 skip
+Packages: 1 pass, 0 fail, 0 skip
+384/445 statements (86.29%)
+timeout --kill-after=10s 240s go test ./pkg/ui -run Lane -count=1 -timeout=60s -json -covermode=set -coverprofile=/tmp/b9s-bd-9va5.4.V4Eu89/after.cover
+Focused exit: 0
+Tests: 48 pass, 0 fail, 0 skip
+Packages: 1 pass, 0 fail, 0 skip
+398/445 statements (89.44%)
+
+baseline helper coverage
+github.com/vanderheijden86/b9s/pkg/ui/board_lanes.go:40:		progressBar				75.0%
+github.com/vanderheijden86/b9s/pkg/ui/board_lanes.go:63:		laneOrder				100.0%
+github.com/vanderheijden86/b9s/pkg/ui/board_lanes.go:334:		countOrDot				100.0%
+github.com/vanderheijden86/b9s/pkg/ui/board_lanes.go:343:		windowStart				0.0%
+github.com/vanderheijden86/b9s/pkg/ui/board_lanes.go:535:		fitParts				70.0%
+github.com/vanderheijden86/b9s/pkg/ui/board_lanes.go:685:		clampLines				87.5%
+
+after helper coverage
+github.com/vanderheijden86/b9s/pkg/ui/board_lanes.go:40:		progressBar				100.0%
+github.com/vanderheijden86/b9s/pkg/ui/board_lanes.go:63:		laneOrder				100.0%
+github.com/vanderheijden86/b9s/pkg/ui/board_lanes.go:334:		countOrDot				100.0%
+github.com/vanderheijden86/b9s/pkg/ui/board_lanes.go:343:		windowStart				100.0%
+github.com/vanderheijden86/b9s/pkg/ui/board_lanes.go:535:		fitParts				100.0%
+github.com/vanderheijden86/b9s/pkg/ui/board_lanes.go:685:		clampLines				100.0%
+
+Stable suite and independent required checks
+GOFLAGS='-v -count=1' timeout --kill-after=10s 660s make -C /home/omnigent/workspace/b9s test-stable
+Exit 2
+Tests: 5162 pass, 1 fail, 20 skip
+Packages: 26 pass, 1 fail, 0 without test files
+timeout --kill-after=10s 240s go build ./...
+Exit 0
+timeout --kill-after=10s 240s go vet ./...
+Exit 0
+CGO_CFLAGS=-DSQLITE_ENABLE_FTS5 timeout --kill-after=10s 120s go test ./pkg/ui -run '^TestViewSwitchingPerformance$' -count=1 -timeout=60s -v
+Exit 1
+=== RUN   TestViewSwitchingPerformance
+    integration_test.go:333: View switching too slow: 2.935212847s for 600 switches
+--- FAIL: TestViewSwitchingPerformance (2.94s)
+FAIL
+FAIL	github.com/vanderheijden86/b9s/pkg/ui	3.144s
+FAIL
+
+Required stable gate remains blocked by bd-l0ph.
+
+Delivery is pending approval. Preview is not applicable for this test-only change.
