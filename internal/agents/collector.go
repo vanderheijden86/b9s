@@ -26,6 +26,8 @@ type Options struct {
 	Panes func(ctx context.Context) []Pane
 	// Pods, when set, adds Omnigent lane pods through kubectl.
 	Pods *PodSource
+	// ListPods lists lane pods; nil means ListPods.
+	ListPods func(context.Context, PodSource) ([]Session, error)
 }
 
 func (o *Options) defaults() {
@@ -52,6 +54,9 @@ func (o *Options) defaults() {
 	}
 	if o.Panes == nil {
 		o.Panes = ListPanes
+	}
+	if o.ListPods == nil {
+		o.ListPods = ListPods
 	}
 }
 
@@ -96,7 +101,7 @@ func (c *Collector) Scan(ctx context.Context) Snapshot {
 	var pods []Session
 	var podErr error
 	if c.opts.Pods != nil {
-		pods, podErr = ListPods(ctx, *c.opts.Pods)
+		pods, podErr = c.opts.ListPods(ctx, *c.opts.Pods)
 	}
 
 	c.mu.Lock()

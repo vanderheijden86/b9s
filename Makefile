@@ -69,6 +69,7 @@ web-e2e:
 # The projects that gate a pull request (docs/adr/0059): Chromium and WebKit,
 # a phone and a desktop each. ci.yml runs this; nightly.yml runs the rest.
 web-gate:
+	go test -timeout 5m ./internal/agents
 	npm --prefix web run test:e2e -- --project tokens --project pixel --project iphone --project desktop --project ipad
 
 # The book on the architecture (docs/book). Needs pandoc; the EPUB is committed.

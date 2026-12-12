@@ -103,8 +103,8 @@ func TestClaudeTranscriptSources(t *testing.T) {
 
 func TestBDClaimNeedsACommandAndTheWholeID(t *testing.T) {
 	for cmd, want := range map[string]string{
-		"bd update osenco-infra-tmm --claim":                      "osenco-infra-tmm",
-		"cd x && bd update bd-m5js.1 --status=in_progress >/dev/null": "bd-m5js.1",
+		"bd update osenco-infra-tmm --claim":                                               "osenco-infra-tmm",
+		"cd x && bd update bd-m5js.1 --status=in_progress >/dev/null":                      "bd-m5js.1",
 		"cat > f <<'EOF'\n{\"command\":\"bd update bd-ab12.3 --status=in_progress\"}\nEOF": "",
 		"bd show bd-ab12": "",
 	} {
@@ -113,5 +113,21 @@ func TestBDClaimNeedsACommandAndTheWholeID(t *testing.T) {
 		if tr.sess.TaskID != want {
 			t.Errorf("%q: task = %q, want %q", cmd, tr.sess.TaskID, want)
 		}
+	}
+}
+
+func TestClaudeSubagentToolEvents(t *testing.T) {
+	for _, name := range []string{"Agent", "Task"} {
+		t.Run(name, func(t *testing.T) {
+			tr := newTranscript(ToolClaude, "test")
+			tr.feed([]byte(`{"type":"assistant","message":{"content":[{"type":"tool_use","id":"sub","name":"` + name + `","input":{"description":"review change"}}]}}`))
+			tr.feed([]byte(`{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"sub","is_error":true,"content":"failed"}]}}`))
+			if tr.sess.Tools != 1 || tr.sess.Errors != 1 || len(tr.events) != 2 {
+				t.Fatalf("summary/events = %+v / %+v", tr.sess, tr.events)
+			}
+			if tr.events[0].Kind != EventTool || tr.events[0].Text != "review change" || tr.events[1].Kind != EventErr || tr.events[1].Tool != name {
+				t.Fatalf("events = %+v", tr.events)
+			}
+		})
 	}
 }
