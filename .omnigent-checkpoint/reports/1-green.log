@@ -1,0 +1,5 @@
+=== RUN   TestCommandPromptGuide
+--- PASS: TestCommandPromptGuide (0.00s)
+PASS
+ok  	github.com/vanderheijden86/b9s/pkg/ui	0.054s
+Exit 0

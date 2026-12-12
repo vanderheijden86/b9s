@@ -1,0 +1,7 @@
+=== RUN   TestCommandPromptGuide
+    command_docs_test.go:81: Command prompt table is missing the :update row
+--- FAIL: TestCommandPromptGuide (0.00s)
+FAIL
+FAIL	github.com/vanderheijden86/b9s/pkg/ui	0.116s
+FAIL
+Exit 1
