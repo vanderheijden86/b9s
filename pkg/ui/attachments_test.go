@@ -186,7 +186,7 @@ func TestRKeyWithFailedCommentsLoadShowsErrorNotNoAttachments(t *testing.T) {
 // attachmentOpenCmd keeps its own refusal as a backstop (review item 6).
 func TestRKeyInAllProjectsModeRefusesWithoutOpeningPicker(t *testing.T) {
 	now := time.Now()
-	c1, _ := attachmentFixture(t, "cmt-001", "one.txt", "text/plain", []byte("one"), now)
+	c1, ref := attachmentFixture(t, "cmt-001", "one.txt", "text/plain", []byte("one"), now)
 	m, _ := attachmentTestModel(t, []*model.Comment{c1}, false)
 	m.allProjectsMode = true
 
@@ -195,8 +195,10 @@ func TestRKeyInAllProjectsModeRefusesWithoutOpeningPicker(t *testing.T) {
 	if m.ShowAttachmentPicker() {
 		t.Fatal("R in all-projects mode must not open the picker")
 	}
-	if m.statusIsError {
-		t.Fatalf("expected a non-error status message, got isError=true (%q)", m.statusMsg)
+	result := m.attachmentOpenCmd(attachref.Attachment{Ref: ref}, "")().(attachmentOpenResultMsg)
+	if !result.isError || !m.statusIsError || m.statusMsg != result.statusMsg {
+		t.Fatalf("picker status (%q, error=%t) and open status (%q, error=%t) must report the same error",
+			m.statusMsg, m.statusIsError, result.statusMsg, result.isError)
 	}
 	if !strings.Contains(m.statusMsg, "all-projects mode") {
 		t.Fatalf("status message = %q, want it to mention all-projects mode", m.statusMsg)
@@ -353,11 +355,6 @@ func TestFooterWritesHyperlinkRawAfterSanitizingLabel(t *testing.T) {
 	}
 }
 
-// TestBdResultAfterAttachmentLinkDropsStaleHyperlink is the review's proven
-// case: statusHyperlink used to persist across any statusMsg change that was
-// not a keypress, so a later BdResultMsg (no key involved) rendered its own
-// label next to an unrelated attachment's OSC 8 link. statusHyperlinkFor now
-// has to still match statusMsg before renderFooter writes the link.
 func TestBdResultAfterAttachmentLinkDropsStaleHyperlink(t *testing.T) {
 	m, _ := attachmentTestModel(t, nil, false)
 	m.width = 80
@@ -377,17 +374,49 @@ func TestBdResultAfterAttachmentLinkDropsStaleHyperlink(t *testing.T) {
 		t.Fatalf("footer = %q, want the freshly set hyperlink to render", footer)
 	}
 
-	// A bd operation's result is not a keypress, so it never used to clear
-	// the leftover hyperlink fields.
 	updated, _ = m.Update(BdResultMsg{Operation: BdOpClose, IssueID: "bd-1", Success: true})
 	m = updated.(Model)
 
+	if m.statusHyperlink != "" {
+		t.Fatal("an unrelated status must expire the attachment link")
+	}
 	footer := (&m).renderFooter()
 	if strings.Contains(footer, "\x1b]8;;") {
 		t.Fatalf("footer = %q, want no OSC 8 sequence: BdResultMsg set an unrelated statusMsg and must not carry the stale attachment link", footer)
 	}
 	if !strings.Contains(footer, "Closed bd-1") {
 		t.Fatalf("footer = %q, want it to show the bd result", footer)
+	}
+}
+
+func TestAttachmentLinkDoesNotReturnWhenStatusTextRepeats(t *testing.T) {
+	const label = "diagram.png:"
+	const url = "https://example.com/presigned/diagram.png"
+
+	for _, interveningStatus := range []bool{false, true} {
+		name := "immediate duplicate"
+		if interveningStatus {
+			name = "duplicate after a different status"
+		}
+		t.Run(name, func(t *testing.T) {
+			m, _ := attachmentTestModel(t, nil, false)
+			m.width = 80
+			updated, _ := m.Update(attachmentOpenResultMsg{
+				dispatchProjectPath: m.activeProjectPath,
+				attachmentName:      "diagram.png",
+				statusMsg:           label,
+				hyperlink:           osc8Hyperlink(url, "open diagram.png"),
+			})
+			if interveningStatus {
+				updated, _ = updated.Update(BdResultMsg{Operation: BdOpClose, IssueID: "bd-1", Success: true})
+			}
+			updated, _ = updated.Update(BdResultMsg{Error: errors.New(label)})
+			m = updated.(Model)
+			footer := m.renderFooter()
+			if !strings.Contains(footer, "ERR: "+label) || strings.Contains(footer, "\x1b]8;;") {
+				t.Fatalf("footer = %q, want the bd error %q without the attachment link", footer, label)
+			}
+		})
 	}
 }
 
@@ -433,6 +462,10 @@ func TestContainsControlByte(t *testing.T) {
 		{name: "newline", s: "https://example.com/\nbad", want: true},
 		{name: "escape", s: "https://example.com/\x1b]8;;evil\x1b\\", want: true},
 		{name: "del", s: "https://example.com/\x7f", want: true},
+		{name: "C1 string terminator", s: "https://example.com/\x9c", want: true},
+		{name: "non-ASCII byte above C1", s: "https://example.com/\xa0", want: true},
+		{name: "UTF-8 path", s: "https://example.com/café", want: true},
+		{name: "percent-encoded path", s: "https://example.com/caf%C3%A9%9C?sig=abc", want: false},
 		{name: "tab", s: "https://example.com/\tbad", want: true},
 		{name: "space is not a control byte", s: "https://example.com/has space", want: false},
 	}

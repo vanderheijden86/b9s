@@ -656,14 +656,8 @@ type Model struct {
 	// Status message (for temporary feedback)
 	statusMsg     string
 	statusIsError bool
-	// statusHyperlink is an OSC 8 escape sequence renderFooter writes raw,
-	// after the sanitized statusMsg label: sanitizeTerminalLine would strip
-	// the escape codes as control characters if it ran over this too
-	// (bd-t8j5.9 review). statusHyperlinkFor holds the exact statusMsg it was
-	// set for: statusMsg changes on many paths that never touch the
-	// hyperlink (BdResultMsg, a reload, the Dolt watcher), so renderFooter
-	// only writes the link while statusMsg still matches, rather than
-	// attaching a stale attachment link to an unrelated message.
+	// The OSC 8 link is stored separately so the footer can sanitize its
+	// status label without stripping the escape sequence.
 	statusHyperlink    string
 	statusHyperlinkFor string
 	clipboardWrite     func(string) error
@@ -1527,6 +1521,12 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if updated.pendingCmd != nil {
 			cmd = tea.Batch(cmd, updated.pendingCmd)
 			updated.pendingCmd = nil
+		}
+		// A replacement status expires the link even if a later status
+		// reuses the attachment label. An error can reuse it directly.
+		if updated.statusHyperlink != "" && (updated.statusMsg != updated.statusHyperlinkFor || updated.statusIsError) {
+			updated.statusHyperlink = ""
+			updated.statusHyperlinkFor = ""
 		}
 		next = updated
 	}
@@ -5015,9 +5015,6 @@ func (m *Model) renderFooter() string {
 			// Written raw, after remaining/filler is sized from the
 			// sanitized label alone: sanitizeTerminalLine would strip the
 			// OSC 8 escape codes as control characters (bd-t8j5.9 review).
-			// The statusHyperlinkFor check drops the link once statusMsg
-			// has moved on to an unrelated message set by one of the many
-			// paths that never touch the hyperlink fields.
 			line += " " + m.statusHyperlink
 		}
 		return lipgloss.JoinHorizontal(lipgloss.Bottom, line, filler)
