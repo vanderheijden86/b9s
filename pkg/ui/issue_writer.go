@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -187,7 +188,12 @@ func (w *IssueWriter) runBatch(op BdOperation, ids []string, args []string) tea.
 	cmd := w.unavailableCmd(op, label)
 	if w.available {
 		budget := bdRunTimeout + batchPerIDBudget*time.Duration(len(ids))
-		cmd = w.runBdCmdWithTimeout(op, label, args, budget)
+		var closeBatchIDs []string
+		if op == BdOpClose && len(ids) > 1 {
+			closeBatchIDs = ids
+			args = append(append([]string(nil), args...), "--json")
+		}
+		cmd = w.runBdCmdWithTimeout(op, label, args, budget, closeBatchIDs)
 	}
 	return func() tea.Msg {
 		msg := cmd()
@@ -201,6 +207,82 @@ func (w *IssueWriter) runBatch(op BdOperation, ids []string, args []string) tea.
 		}
 		return result
 	}
+}
+
+// The final stderr line carries bd's refusal summary. Only the JSON result
+// on stdout can corroborate it: issue titles can contain arbitrary lines.
+func partialCloseReport(ids []string, stdout []byte, stderr string) string {
+	type outcome struct {
+		ID     string `json:"id"`
+		Status string `json:"status"`
+	}
+	var failure struct {
+		SchemaVersion int `json:"schema_version"`
+		Data          struct {
+			Error  string    `json:"error"`
+			Failed []outcome `json:"failed"`
+		} `json:"data"`
+	}
+	line := stderr[strings.LastIndexByte(stderr, '\n')+1:]
+	if json.Unmarshal([]byte(line), &failure) != nil || failure.SchemaVersion != 1 {
+		return ""
+	}
+	var failed, total int
+	count, _ := fmt.Sscanf(failure.Data.Error, "%d of %d issues failed to close", &failed, &total)
+	if count != 2 || failed <= 0 || failed >= total ||
+		failure.Data.Error != fmt.Sprintf("%d of %d issues failed to close", failed, total) {
+		return ""
+	}
+
+	const uncertain = "batch partly closed. Could not identify which IDs closed"
+	if total != len(ids) || len(failure.Data.Failed) != failed {
+		return uncertain
+	}
+	var success struct {
+		SchemaVersion int             `json:"schema_version"`
+		Data          json.RawMessage `json:"data"`
+	}
+	if json.Unmarshal(stdout, &success) != nil || success.SchemaVersion != 1 {
+		return uncertain
+	}
+	var closed []outcome
+	if json.Unmarshal(success.Data, &closed) != nil {
+		// The proxied route may include unblocked issues alongside the closes.
+		var data struct {
+			Closed []outcome `json:"closed"`
+		}
+		if json.Unmarshal(success.Data, &data) != nil {
+			return uncertain
+		}
+		closed = data.Closed
+	}
+	if len(closed) != total-failed {
+		return uncertain
+	}
+
+	// Each requested ID must occur exactly once across both result sets.
+	settled := make(map[string]bool, total)
+	for _, issue := range failure.Data.Failed {
+		settled[issue.ID] = false
+	}
+	for _, issue := range closed {
+		if issue.Status != "closed" {
+			return uncertain
+		}
+		settled[issue.ID] = true
+	}
+	var closedIDs []string
+	for _, id := range ids {
+		isClosed, ok := settled[id]
+		if !ok {
+			return uncertain
+		}
+		delete(settled, id)
+		if isClosed {
+			closedIDs = append(closedIDs, id)
+		}
+	}
+	return "batch partly closed. Closed IDs: " + strings.Join(closedIDs, ", ")
 }
 
 // AddComment runs bd comments add <id> -- <text>. The separator keeps text
@@ -273,13 +355,13 @@ func (w *IssueWriter) buildCloseArgs(id, reason string) []string {
 // project opened without a checkout: bd resolves the project from its
 // working directory and would otherwise write elsewhere.
 func (w *IssueWriter) runBdCmd(op BdOperation, issueID string, args []string) tea.Cmd {
-	return w.runBdCmdWithTimeout(op, issueID, args, bdRunTimeout)
+	return w.runBdCmdWithTimeout(op, issueID, args, bdRunTimeout, nil)
 }
 
 // runBdCmdWithTimeout is runBdCmd with an explicit timeout, so runBatch can
 // give a multi-id invocation more time than a single-id write without
 // changing bdRunTimeout itself.
-func (w *IssueWriter) runBdCmdWithTimeout(op BdOperation, issueID string, args []string, timeout time.Duration) tea.Cmd {
+func (w *IssueWriter) runBdCmdWithTimeout(op BdOperation, issueID string, args []string, timeout time.Duration, closeBatchIDs []string) tea.Cmd {
 	if w.opening != "" {
 		return w.openingCmd(op, issueID)
 	}
@@ -294,16 +376,32 @@ func (w *IssueWriter) runBdCmdWithTimeout(op BdOperation, issueID string, args [
 
 		ctx, cancel := context.WithTimeout(context.Background(), timeout)
 		defer cancel()
-		outStr, err := bdrun.Run(ctx, bdPath, dir, args...)
+		var outStr, report string
+		var err error
+		if len(closeBatchIDs) > 0 {
+			var stdout []byte
+			var stderr string
+			stdout, stderr, err = bdrun.Output(ctx, bdPath, dir, []string{"BD_JSON_ENVELOPE=1"}, args...)
+			outStr = strings.TrimSpace(stderr + "\n" + string(stdout))
+			if err != nil && !errors.Is(err, bdrun.ErrTimeout) {
+				report = partialCloseReport(closeBatchIDs, stdout, stderr)
+			}
+		} else {
+			outStr, err = bdrun.Run(ctx, bdPath, dir, args...)
+		}
 		elapsed := time.Since(start)
 
 		if err != nil {
 			debug.Log("bd-cmd: FAILED in %v: %v | output: %s", elapsed, err, outStr)
+			resultErr := fmt.Errorf("%s: %w", outStr, err)
+			if report != "" {
+				resultErr = fmt.Errorf("%s: %w", report, resultErr)
+			}
 			return BdResultMsg{
 				Operation: op,
 				IssueID:   issueID,
 				Success:   false,
-				Error:     fmt.Errorf("%s: %w", outStr, err),
+				Error:     resultErr,
 				Output:    outStr,
 			}
 		}
