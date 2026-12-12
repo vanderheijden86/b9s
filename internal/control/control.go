@@ -17,7 +17,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"sort"
 	"strconv"
 	"strings"
 	"syscall"
@@ -56,8 +55,9 @@ type Instance struct {
 }
 
 const (
-	ioTimeout  = 2 * time.Second
-	maxRequest = 4096
+	ioTimeout    = 2 * time.Second
+	probeTimeout = 100 * time.Millisecond
+	maxRequest   = 4096
 )
 
 // DefaultDir is where instances register: B9S_CONTROL_DIR when set, else
@@ -78,9 +78,40 @@ func DefaultDir() (string, error) {
 
 // Server is a listening instance. Close removes its socket and registration.
 type Server struct {
-	ln       net.Listener
+	ln       *net.UnixListener
 	regPath  string
 	sockPath string
+	sockInfo os.FileInfo
+}
+
+func registryDir(dir string) (string, error) {
+	dir, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		return "", err
+	}
+	return filepath.Abs(dir)
+}
+
+// Lock the directory itself so every process has the same lock, even when
+// the PID's registration or socket is replaced.
+func lockRegistry(dir string) (*os.File, error) {
+	f, err := os.Open(dir)
+	if err != nil {
+		return nil, err
+	}
+	deadline := time.Now().Add(ioTimeout)
+	for {
+		err = syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
+		if err == nil {
+			return f, nil
+		}
+		if (!errors.Is(err, syscall.EWOULDBLOCK) && !errors.Is(err, syscall.EINTR)) ||
+			time.Now().After(deadline) {
+			_ = f.Close()
+			return nil, fmt.Errorf("locking control directory: %w", err)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
 }
 
 // Serve registers inst in dir and calls handle for every valid request.
@@ -89,16 +120,31 @@ func Serve(dir string, inst Instance, handle func(Request) error) (*Server, erro
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}
+	dir, err := registryDir(dir)
+	if err != nil {
+		return nil, err
+	}
 	// The directory is the access boundary: anyone who can reach the socket
 	// can steer b9s, so it must not stay wider than its owner.
 	if err := os.Chmod(dir, 0o700); err != nil {
 		return nil, err
 	}
+	lock, err := lockRegistry(dir)
+	if err != nil {
+		return nil, err
+	}
+	defer lock.Close()
+
 	base := strconv.Itoa(inst.PID)
 	sockPath := filepath.Join(dir, base+".sock")
 	_ = os.Remove(sockPath)
-	ln, err := net.Listen("unix", sockPath)
+	ln, err := net.ListenUnix("unix", &net.UnixAddr{Name: sockPath, Net: "unix"})
 	if err != nil {
+		return nil, err
+	}
+	sockInfo, err := os.Lstat(sockPath)
+	if err != nil {
+		ln.Close()
 		return nil, err
 	}
 	inst.Socket = sockPath
@@ -112,7 +158,9 @@ func Serve(dir string, inst Instance, handle func(Request) error) (*Server, erro
 		ln.Close()
 		return nil, err
 	}
-	s := &Server{ln: ln, regPath: regPath, sockPath: sockPath}
+	// Close checks ownership under the registry lock before it unlinks the path.
+	ln.SetUnlinkOnClose(false)
+	s := &Server{ln: ln, regPath: regPath, sockPath: sockPath, sockInfo: sockInfo}
 	go s.accept(handle)
 	return s, nil
 }
@@ -150,22 +198,51 @@ func serveConn(conn net.Conn, handle func(Request) error) {
 
 // Close stops listening and removes the socket and registration.
 func (s *Server) Close() error {
-	err := s.ln.Close()
-	_ = os.Remove(s.sockPath)
-	_ = os.Remove(s.regPath)
-	return err
+	lock, err := lockRegistry(filepath.Dir(s.regPath))
+	if err != nil {
+		return errors.Join(err, s.ln.Close())
+	}
+	defer lock.Close()
+
+	if info, err := os.Lstat(s.sockPath); err == nil && os.SameFile(info, s.sockInfo) {
+		_ = os.Remove(s.sockPath)
+		_ = os.Remove(s.regPath)
+	}
+	return s.ln.Close()
 }
 
-// List returns the registered instances whose process is alive, removing the
-// registrations that a crashed b9s left behind.
+// List returns instances with a live process and a listening socket, and
+// cleans up stale registrations when their state is known.
 func List(dir string) ([]Instance, error) {
-	paths, err := filepath.Glob(filepath.Join(dir, "*.json"))
+	return list(dir, net.DialTimeout)
+}
+
+func list(dir string, dial func(string, string, time.Duration) (net.Conn, error)) ([]Instance, error) {
+	dir, err := registryDir(dir)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
 	if err != nil {
 		return nil, err
 	}
-	sort.Strings(paths)
+	lock, err := lockRegistry(dir)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer lock.Close()
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, err
+	}
 	var out []Instance
-	for _, path := range paths {
+	for _, entry := range entries {
+		if !entry.Type().IsRegular() || !strings.HasSuffix(entry.Name(), ".json") {
+			continue
+		}
+		path := filepath.Join(dir, entry.Name())
 		data, err := os.ReadFile(path)
 		if err != nil {
 			continue
@@ -174,14 +251,57 @@ func List(dir string) ([]Instance, error) {
 		if json.Unmarshal(data, &inst) != nil || inst.PID <= 0 {
 			continue
 		}
-		if !alive(inst.PID) {
-			_ = os.Remove(path)
-			_ = os.Remove(inst.Socket)
-			continue
+		socket := registeredSocket(dir, entry.Name(), inst)
+		if alive(inst.PID) {
+			if socket == "" {
+				continue
+			}
+			conn, err := dial("unix", socket, probeTimeout)
+			if err == nil {
+				_ = conn.Close()
+				inst.Socket = socket
+				out = append(out, inst)
+				continue
+			}
+			// A legacy relative path cannot establish which socket the writer used.
+			if !filepath.IsAbs(inst.Socket) ||
+				(!errors.Is(err, syscall.ECONNREFUSED) && !errors.Is(err, os.ErrNotExist)) {
+				continue
+			}
 		}
-		out = append(out, inst)
+		_ = os.Remove(path)
+		if socket != "" {
+			_ = os.Remove(socket)
+		}
 	}
 	return out, nil
+}
+
+func registeredSocket(dir, registration string, inst Instance) string {
+	raw := inst.Socket
+	// Cleaning symlink/.. can name a different socket from the one the kernel
+	// would resolve. Serve writes only clean paths to sockets beside the JSON.
+	if raw == "" || filepath.Clean(raw) != raw {
+		return ""
+	}
+	name := filepath.Base(raw)
+	if filepath.IsAbs(raw) {
+		parent, err := filepath.EvalSymlinks(filepath.Dir(raw))
+		if err != nil || parent != dir {
+			return ""
+		}
+	} else {
+		pid := strconv.Itoa(inst.PID)
+		if registration != pid+".json" || name != pid+".sock" {
+			return ""
+		}
+	}
+	socket := filepath.Join(dir, name)
+	info, err := os.Lstat(socket)
+	if !errors.Is(err, os.ErrNotExist) && (err != nil || info.Mode()&os.ModeSocket == 0) {
+		return ""
+	}
+	return socket
 }
 
 func alive(pid int) bool {
