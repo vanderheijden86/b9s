@@ -1,0 +1,5 @@
+omnigent/bd-9va5.3
+5d6e027cdbc0e725f95c99a07f045e1844b11184
+5d6e027cdbc0e725f95c99a07f045e1844b11184
+Remote delivery probe exited 2 (absent); no local delivery branch existed.
+Required commits: none; ancestry checks not applicable.
