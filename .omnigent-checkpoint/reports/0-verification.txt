@@ -1,0 +1,41 @@
+bd-t8j5.19, round 1 review repair
+Repository: /home/omnigent/workspace/b9s
+Delivery branch: omnigent/bd-t8j5.19
+Base and PR target: main
+HEAD and fetched origin/main: 5d6e027cdbc0e725f95c99a07f045e1844b11184. Required commits: none.
+
+The TUI clears the previous attachment hyperlink whenever it publishes a status replacement. A successful ShowBranchMsg with an identical label replaces the status and drops the link. An unknown ShowKnownBranchMsg leaves the status and its link intact. Quick-view refresh restores all parts of the published footer status after a temporary issue text lookup.
+
+Commands run
+  timeout --kill-after=10s 180s go mod download
+  timeout --kill-after=10s 120s go test ./pkg/ui -run '^TestShowBranchMsgReplacesMatchingAttachmentStatus$' -count=1 -timeout=60s -v
+  timeout --kill-after=10s 120s go test ./pkg/ui -run '^(TestShowBranchMsgReplacesMatchingAttachmentStatus|TestContainsControlByte|TestRKeyInAllProjectsModeRefusesWithoutOpeningPicker|TestAttachmentLinkDoesNotReturnWhenStatusTextRepeats|TestBdResultAfterAttachmentLinkDropsStaleHyperlink|TestFooterWritesHyperlinkRawAfterSanitizingLabel)$' -count=1 -timeout=60s -v
+  timeout --kill-after=10s 180s go build ./...
+  timeout --kill-after=10s 180s go vet ./...
+  GOFLAGS='-v -count=1' timeout --kill-after=10s 660s make test-stable
+
+Focused red exit 1: 0 passed, 1 failed, 0 skipped. The branch status carried the attachment link.
+Focused green exit 0: 6 top-level tests and 12 subtests passed. No failures or skips.
+Preview: not_applicable.
+
+Changed files
+pkg/ui/attach_add.go
+pkg/ui/attachments.go
+pkg/ui/attachments_test.go
+pkg/ui/command_prompt.go
+pkg/ui/detail_children.go
+pkg/ui/issue_text.go
+pkg/ui/memory_view.go
+pkg/ui/model.go
+pkg/ui/project_switch.go
+pkg/ui/project_table.go
+pkg/ui/quick_filters.go
+pkg/ui/quick_view.go
+pkg/ui/show_branch.go
+
+Completed build, vet and stable checks
+timeout --kill-after=10s 180s go build ./... exit=0
+timeout --kill-after=10s 180s go vet ./... exit=0
+Top-level pass=2245 fail=0 skip=18; subtests pass=2894 fail=0 skip=2
+make test-stable exit=0
+Stable skips are conditional cases for external binaries, services or workspaces, fixtures, and stress tests.
