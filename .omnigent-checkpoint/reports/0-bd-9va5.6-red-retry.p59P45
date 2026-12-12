@@ -1,0 +1,21 @@
+timeout --kill-after=10s 240s go test -v -count=1 -timeout=60s ./pkg/web ./cmd/b9s -run '^Test(LoadOrCreateSecret(TightensPermissions|RegeneratesInvalidFile)|WebWarnsWhenPairingSecretRegenerates|PairTokenSurvivesRestartAndRenewUnpairs)$'
+=== RUN   TestPairTokenSurvivesRestartAndRenewUnpairs
+--- PASS: TestPairTokenSurvivesRestartAndRenewUnpairs (0.00s)
+=== RUN   TestLoadOrCreateSecretTightensPermissions
+    server_test.go:501: secret file mode = 0644, want 0600
+--- FAIL: TestLoadOrCreateSecretTightensPermissions (0.00s)
+=== RUN   TestLoadOrCreateSecretRegeneratesInvalidFile
+=== RUN   TestLoadOrCreateSecretRegeneratesInvalidFile/corrupt
+=== RUN   TestLoadOrCreateSecretRegeneratesInvalidFile/short
+--- PASS: TestLoadOrCreateSecretRegeneratesInvalidFile (0.01s)
+    --- PASS: TestLoadOrCreateSecretRegeneratesInvalidFile/corrupt (0.00s)
+    --- PASS: TestLoadOrCreateSecretRegeneratesInvalidFile/short (0.00s)
+FAIL
+FAIL	github.com/vanderheijden86/b9s/pkg/web	0.143s
+=== RUN   TestWebWarnsWhenPairingSecretRegenerates
+    web_test.go:300: first stderr line = "b9s web: trusted header \"invalid header\" is not a header name", want "pairing secret was unreadable and was replaced; pair browsers again"
+--- FAIL: TestWebWarnsWhenPairingSecretRegenerates (0.00s)
+FAIL
+FAIL	github.com/vanderheijden86/b9s/cmd/b9s	0.132s
+FAIL
+Exit: 1
