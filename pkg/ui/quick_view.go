@@ -136,9 +136,9 @@ func (m *Model) refreshQuickView() {
 	item := *issue
 	// Loading and errors belong inside the preview, leaving the original
 	// detail's status line ready for the return from Esc.
-	status, statusIsError := m.statusMsg, m.statusIsError
+	status, statusIsError, statusHyperlink := m.statusMsg, m.statusIsError, m.statusHyperlink
 	whole := m.wholeIssue(issue)
-	m.statusMsg, m.statusIsError = status, statusIsError
+	m.statusMsg, m.statusIsError, m.statusHyperlink = status, statusIsError, statusHyperlink
 	if whole != nil {
 		item = *whole
 	} else {

@@ -57,11 +57,11 @@ func (m *Model) showOnlyType(name string) {
 }
 
 func (m *Model) afterQuickFilter() {
-	m.statusMsg = "Filter: " + m.queryState.Text()
-	if m.queryState.Text() == "" {
-		m.statusMsg = "Filter cleared"
+	if text := m.queryState.Text(); text != "" {
+		m.setStatus("Filter: "+text, false)
+	} else {
+		m.setStatus("Filter cleared", false)
 	}
-	m.statusIsError = false
 	if m.isBoardView {
 		m.refreshBoardAndGraphForCurrentFilter()
 		m.syncBoardToDetail()

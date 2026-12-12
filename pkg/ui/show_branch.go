@@ -30,8 +30,7 @@ const showBranchWait = 5 * time.Second
 func (m Model) handleShowBranch(id string) (Model, tea.Cmd) {
 	id = strings.TrimSpace(id)
 	if id == "" {
-		m.statusMsg = "branch needs an issue id"
-		m.statusIsError = true
+		m.setStatus("branch needs an issue id", true)
 		return m, nil
 	}
 	if m.showBranch(id) {
@@ -39,8 +38,7 @@ func (m Model) handleShowBranch(id string) (Model, tea.Cmd) {
 		return m, nil
 	}
 	m.pendingBranchID = id
-	m.statusMsg = "Waiting for " + id + " to load"
-	m.statusIsError = false
+	m.setStatus("Waiting for "+id+" to load", false)
 	return m, tea.Tick(showBranchWait, func(time.Time) tea.Msg { return showBranchDeadlineMsg{ID: id} })
 }
 
@@ -59,8 +57,7 @@ func (m Model) expireShowBranch(id string) Model {
 		return m
 	}
 	m.pendingBranchID = ""
-	m.statusMsg = "No issue " + id + " to show"
-	m.statusIsError = true
+	m.setStatus("No issue "+id+" to show", true)
 	return m
 }
 
@@ -103,8 +100,7 @@ func (m *Model) showBranch(id string) bool {
 		if root == "" || !m.board.SelectIssueByID(id) {
 			return false
 		}
-		m.statusMsg = "Branch " + root + " · f shows the whole board"
-		m.statusIsError = false
+		m.setStatus("Branch "+root+" · f shows the whole board", false)
 		m.syncBoardToDetail()
 		return true
 	}
@@ -121,8 +117,7 @@ func (m *Model) showBranch(id string) bool {
 		return false
 	}
 	m.tree.ensureCursorVisible()
-	m.statusMsg = "Branch " + root
-	m.statusIsError = false
+	m.setStatus("Branch "+root, false)
 	m.syncTreeToDetail()
 	return true
 }
