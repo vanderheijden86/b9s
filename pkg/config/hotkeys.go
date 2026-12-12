@@ -14,14 +14,25 @@ import (
 // decided by the ui package, which owns the keys and the commands.
 var ErrHotkeys = errors.New("invalid hotkeys")
 
-// Hotkey is one entry of hotkeys.yaml, spelled as k9s spells it (ADR 0035).
+// HotkeyView is the optional issue view scope of an entry. The zero value is global.
+type HotkeyView string
+
+const (
+	HotkeyViewList  HotkeyView = "list"
+	HotkeyViewTree  HotkeyView = "tree"
+	HotkeyViewBoard HotkeyView = "board"
+)
+
+// Hotkey is one entry of hotkeys.yaml (ADRs 0035 and 0067).
 type Hotkey struct {
-	Name        string `yaml:"-"`
-	ShortCut    string `yaml:"shortCut"`
-	Description string `yaml:"description"`
-	Command     string `yaml:"command"`
-	Override    bool   `yaml:"override"`
-	KeepHistory bool   `yaml:"keepHistory"`
+	Name        string     `yaml:"-"`
+	ShortCut    string     `yaml:"shortCut"`
+	Description string     `yaml:"description"`
+	Command     string     `yaml:"command"`
+	Override    bool       `yaml:"override"`
+	KeepHistory bool       `yaml:"keepHistory"`
+	View        HotkeyView `yaml:"view"`
+	Unbind      bool       `yaml:"unbind"`
 }
 
 // Hotkeys are the entries of hotkeys.yaml in file order.
@@ -29,6 +40,7 @@ type Hotkeys []Hotkey
 
 var hotkeyFields = map[string]bool{
 	"shortCut": true, "description": true, "command": true, "override": true, "keepHistory": true,
+	"view": true, "unbind": true,
 }
 
 // HotkeysPath returns the full path to hotkeys.yaml, beside config.yaml.
@@ -90,7 +102,7 @@ func LoadHotkeysFrom(path string) (Hotkeys, error) {
 			}
 			for f := 0; f < len(body.Content); f += 2 {
 				if field := body.Content[f]; !hotkeyFields[field.Value] {
-					return nil, fail("line %d: hotkey %q: unknown field %q, want shortCut, description, command, override or keepHistory", field.Line, name.Value, field.Value)
+					return nil, fail("line %d: hotkey %q: unknown field %q, want shortCut, description, command, override, keepHistory, view or unbind", field.Line, name.Value, field.Value)
 				}
 			}
 			var hk Hotkey
