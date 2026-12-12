@@ -9,15 +9,16 @@ package control
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"sort"
 	"strconv"
 	"strings"
 	"syscall"
@@ -56,8 +57,9 @@ type Instance struct {
 }
 
 const (
-	ioTimeout  = 2 * time.Second
-	maxRequest = 4096
+	ioTimeout    = 2 * time.Second
+	probeTimeout = 100 * time.Millisecond
+	maxRequest   = 4096
 )
 
 // DefaultDir is where instances register: B9S_CONTROL_DIR when set, else
@@ -156,17 +158,36 @@ func (s *Server) Close() error {
 	return err
 }
 
-// List returns the registered instances whose process is alive, removing the
-// registrations that a crashed b9s left behind.
+// List returns registrations with a live PID and no definitive socket failure.
+// It removes stale registrations when their filesystem identity is stable.
 func List(dir string) ([]Instance, error) {
-	paths, err := filepath.Glob(filepath.Join(dir, "*.json"))
+	return list(dir, net.DialTimeout)
+}
+
+func list(dir string, dial func(string, string, time.Duration) (net.Conn, error)) ([]Instance, error) {
+	root, err := os.OpenRoot(filepath.Clean(dir))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
 	if err != nil {
 		return nil, err
 	}
-	sort.Strings(paths)
+	defer root.Close()
+	entries, err := fs.ReadDir(root.FS(), ".")
+	if err != nil {
+		return nil, err
+	}
 	var out []Instance
-	for _, path := range paths {
-		data, err := os.ReadFile(path)
+	for _, entry := range entries {
+		if !entry.Type().IsRegular() || !strings.HasSuffix(entry.Name(), ".json") {
+			continue
+		}
+		name := entry.Name()
+		before, err := root.Lstat(name)
+		if err != nil || !before.Mode().IsRegular() {
+			continue
+		}
+		data, err := root.ReadFile(name)
 		if err != nil {
 			continue
 		}
@@ -174,14 +195,100 @@ func List(dir string) ([]Instance, error) {
 		if json.Unmarshal(data, &inst) != nil || inst.PID <= 0 {
 			continue
 		}
-		if !alive(inst.PID) {
-			_ = os.Remove(path)
-			_ = os.Remove(inst.Socket)
+		live := alive(inst.PID)
+		probeErr, prune, socketName, socketInfo := inspectSocket(root, inst.Socket, dial)
+		if live && !staleProbe(probeErr) {
+			out = append(out, inst)
 			continue
 		}
-		out = append(out, inst)
+		if live && !prune {
+			continue
+		}
+		current, err := root.ReadFile(name)
+		if err != nil || !bytes.Equal(current, data) {
+			continue
+		}
+		after, err := root.Lstat(name)
+		if err != nil || !os.SameFile(before, after) {
+			continue
+		}
+		if err := root.Remove(name); err == nil && socketInfo != nil {
+			if current, err := root.Lstat(socketName); err == nil && os.SameFile(socketInfo, current) {
+				_ = root.Remove(socketName)
+			}
+		}
 	}
 	return out, nil
+}
+
+func staleProbe(err error) bool {
+	return errors.Is(err, syscall.ECONNREFUSED) || errors.Is(err, os.ErrNotExist)
+}
+
+func probe(address string, dial func(string, string, time.Duration) (net.Conn, error)) error {
+	conn, err := dial("unix", address, probeTimeout)
+	if err == nil {
+		_ = conn.Close()
+	}
+	return err
+}
+
+// inspectSocket permits unlinking only the socket inode seen through the
+// registry root before and after the probe.
+func inspectSocket(root *os.Root, address string, dial func(string, string, time.Duration) (net.Conn, error)) (probeErr error, prune bool, name string, socket os.FileInfo) {
+	absolute, absErr := filepath.Abs(address)
+	if address == "" || filepath.Clean(address) != address || absErr != nil {
+		return probe(address, dial), false, "", nil
+	}
+	parent := filepath.Dir(absolute)
+	resolved, resolveErr := filepath.EvalSymlinks(parent)
+	parentInfo, parentErr := os.Stat(parent)
+	rootInfo, rootErr := root.Stat(".")
+	inside := parentErr == nil && rootErr == nil && os.SameFile(parentInfo, rootInfo)
+	before, beforeErr := os.Lstat(address)
+
+	err := probe(address, dial)
+	if !staleProbe(err) {
+		return err, false, "", nil
+	}
+	if !inside {
+		// A refused or missing endpoint can be a relative path from a
+		// different cwd, or an alias that has left the registry.
+		_, statErr := root.Lstat(filepath.Base(absolute))
+		if !filepath.IsAbs(address) || !errors.Is(statErr, os.ErrNotExist) {
+			return err, false, "", nil
+		}
+	}
+	after, afterErr := os.Lstat(address)
+	if errors.Is(err, os.ErrNotExist) && errors.Is(beforeErr, os.ErrNotExist) && errors.Is(afterErr, os.ErrNotExist) {
+		if inside {
+			// A missing alias says nothing about a socket inside the registry.
+			if _, statErr := root.Lstat(filepath.Base(absolute)); !errors.Is(statErr, os.ErrNotExist) {
+				return err, false, "", nil
+			}
+		}
+		return err, true, "", nil
+	}
+	if !errors.Is(err, syscall.ECONNREFUSED) || beforeErr != nil || afterErr != nil ||
+		before.Mode()&os.ModeSocket == 0 || !os.SameFile(before, after) || resolveErr != nil {
+		return err, false, "", nil
+	}
+	name = filepath.Base(absolute)
+	if canonical := filepath.Join(resolved, name); canonical != absolute {
+		// An alias can point at a different socket during connect and point
+		// back before Lstat. Require a refusal through the resolved parent.
+		target, statErr := os.Lstat(canonical)
+		if statErr != nil || !os.SameFile(before, target) || !errors.Is(probe(canonical, dial), syscall.ECONNREFUSED) {
+			return err, false, "", nil
+		}
+	}
+	if inside {
+		if target, statErr := root.Lstat(name); statErr == nil && os.SameFile(before, target) {
+			return err, true, name, before
+		}
+		return err, false, "", nil
+	}
+	return err, true, "", nil
 }
 
 func alive(pid int) bool {
