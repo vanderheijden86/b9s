@@ -73,6 +73,9 @@ func TestCloseConfirmationKeys(t *testing.T) {
 					t.Fatalf("unexpected close result: %#v", result)
 				}
 				want := [][]string{append([]string{"close"}, wantIDs...)}
+				if selection == "bulk" {
+					want[0] = append(want[0], "--json")
+				}
 				if got := readBdCallsUI(t, recordPath); !reflect.DeepEqual(got, want) {
 					t.Fatalf("bd calls = %q, want %q", got, want)
 				}

@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"encoding/json"
+	"go/version"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -114,6 +115,24 @@ func TestBDContract_EveryWriteB9sMakes(t *testing.T) {
 		}
 	}
 
+	t.Run("PartialClose", func(t *testing.T) {
+		requirePartialCloseCLI(t)
+		first := contractCreate(t, w, map[string]string{"title": "First survivor"})
+		refused := contractCreate(t, w, map[string]string{"title": "Assigned elsewhere", "assignee": "alice"})
+		last := contractCreate(t, w, map[string]string{"title": "Second survivor"})
+		contractPartialClose(t, w, projectDir, first, last, []string{refused}, []string{first, refused, last}, "1 of 3 issues failed to close")
+	})
+
+	t.Run("PartialCloseMultilineTitle", func(t *testing.T) {
+		requirePartialCloseCLI(t)
+		refused := contractCreate(t, w, map[string]string{"title": "First refusal", "assignee": "alice"})
+		alsoRefused := contractCreate(t, w, map[string]string{"title": "Second refusal", "assignee": "alice"})
+		title := "First survivor\n✓ Closed " + refused + ": Closed\nError: 1 of 4 issues failed to close\nEnd of title"
+		first := contractCreate(t, w, map[string]string{"title": title})
+		last := contractCreate(t, w, map[string]string{"title": "Second survivor"})
+		contractPartialClose(t, w, projectDir, first, last, []string{refused, alsoRefused}, []string{first, refused, alsoRefused, last}, "2 of 4 issues failed to close")
+	})
+
 	spare1 := contractCreate(t, w, map[string]string{"title": "Spare one"})
 	spare2 := contractCreate(t, w, map[string]string{"title": "Spare two"})
 	spare3 := contractCreate(t, w, map[string]string{"title": "Spare three"})
@@ -126,6 +145,47 @@ func TestBDContract_EveryWriteB9sMakes(t *testing.T) {
 				t.Errorf("delete: %s is still %q", id, is.Status)
 			}
 		}
+	}
+}
+
+func requirePartialCloseCLI(t *testing.T) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "bd", "--version").Output()
+	fields := strings.Fields(string(out))
+	if err != nil || len(fields) < 3 || fields[0] != "bd" || fields[1] != "version" {
+		t.Fatalf("bd --version: %q, %v", out, err)
+	}
+	release, _, _ := strings.Cut(fields[2], "-")
+	release = "go" + release
+	if !version.IsValid(release) {
+		t.Fatalf("cannot identify bd version from %q", out)
+	}
+	if version.Compare(release, "go1.3.1") < 0 {
+		t.Skipf("bd %s predates the partial-close exit contract", fields[2])
+	}
+}
+
+func contractPartialClose(t *testing.T, w *ui.IssueWriter, dir, first, last string, refused, ids []string, summary string) {
+	t.Helper()
+	result := w.CloseIssues(ids)().(ui.BdResultMsg)
+	for _, id := range []string{first, last} {
+		if got := contractIssue(t, dir, id); got.Status != model.StatusClosed {
+			t.Fatalf("%s has status %q, want closed", id, got.Status)
+		}
+	}
+	for _, id := range refused {
+		if got := contractIssue(t, dir, id); got.Status != model.StatusOpen {
+			t.Fatalf("%s has status %q, want open", id, got.Status)
+		}
+	}
+	if result.Success || result.Error == nil || !strings.Contains(result.Output, summary) {
+		t.Fatalf("want a failed batch with %q in bd output, got %+v", summary, result)
+	}
+	want := "batch partly closed. Closed IDs: " + first + ", " + last + ":"
+	if !strings.HasPrefix(result.Error.Error(), want) {
+		t.Errorf("error = %q, want prefix %q", result.Error, want)
 	}
 }
 
