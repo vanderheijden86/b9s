@@ -105,7 +105,7 @@ sequenceDiagram
 | SQLite | `beads.db` | `SQLiteReader` |
 | JSONL | `issues.jsonl`, also through a linked worktree's main checkout | `pkg/loader` |
 
-A Dolt server always wins. If the connection fails, `cmd/b9s` falls back to SQLite and then JSONL and records the error for the `D` health popup.
+`OpenProject` tries sources in priority order, starting with Dolt. If the server connection fails, it tries SQLite and then JSONL and records the Dolt error for the `D` health popup. Directory-based reads select one candidate with `SelectBestSourceWithOptions` and use `readExportInstead` for the JSONL fallback.
 
 `SQLiteReader` reads `defer_until` when the column exists. NULL and empty dates leave `Issue.DeferUntil` unset. A schema without the column keeps its other fields through the same read.
 

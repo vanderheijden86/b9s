@@ -117,10 +117,11 @@ sequenceDiagram
     DS-->>CLI: sources, best first (Dolt, then SQLite, then JSONL)
 ```
 
-A Dolt source always wins. If the Dolt connection fails, b9s falls back to
-SQLite and then JSONL and records the error for the `D` health popup. An
-embedded store never falls back to a JSONL file beside it, because that file
-may be months old.
+`OpenProject` tries sources in priority order. If the Dolt connection fails,
+it tries SQLite and then JSONL and records the Dolt error for the `D` health
+popup. Directory-based reads select one candidate and use `readExportInstead`
+for the JSONL fallback. An embedded store never falls back to a JSONL file
+beside it, because that file may be months old.
 
 The password from `BEADS_DOLT_PASSWORD` goes only to a loopback address or an
 endpoint listed in `B9S_TRUSTED_DOLT_ENDPOINTS`, so a cloned repository cannot
@@ -271,7 +272,8 @@ sequenceDiagram
 - The embedded fingerprint ignores `journal.idx` and temporary manifests,
   because `bd` rewrites those even when it only reads. Counting them would make
   each reload trigger the next.
-- JSONL and SQLite use fsnotify, with polling on NFS and SMB.
+- JSONL and SQLite use `pkg/watcher` to watch the active file with fsnotify,
+  with polling on NFS and SMB.
 
 ## How b9s writes
 
