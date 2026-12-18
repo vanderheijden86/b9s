@@ -1,0 +1,32 @@
+/tmp/14-pr93 50 navigations 49 dispatches, last } elapsed to last goto 28.90s, median 557ms, max 1139ms
+Go keys 76 visited in Go order: False missing 26
+/tmp/14-old 56 navigations 55 dispatches, last & elapsed to last goto 29.38s, median 495ms, max 1002ms
+Go keys 76 visited in Go order: False missing 20
+/tmp/14-green-results 20 navigations 20 dispatches, last m elapsed to last goto 12.45s, median 592ms, max 1116ms
+/tmp/14-green-results 20 navigations 20 dispatches, last W elapsed to last goto 12.51s, median 564ms, max 1457ms
+/tmp/14-green-results 20 navigations 20 dispatches, last ctrl+d elapsed to last goto 12.80s, median 647ms, max 1117ms
+/tmp/14-green-results 16 navigations 16 dispatches, last alt+b elapsed to last goto 10.43s, median 718ms, max 876ms
+Go keys 76 visited in Go order: True missing 0
+desktop browser handles the TUI builtinKeys (1-20) [('passed', 0, 10575)]
+desktop browser handles the TUI builtinKeys (21-40) [('passed', 0, 9716)]
+desktop browser handles the TUI builtinKeys (41-60) [('passed', 0, 10155)]
+desktop browser handles the TUI builtinKeys (61-76) [('passed', 0, 7121)]
+ipad browser handles the TUI builtinKeys (1-20) [('passed', 0, 14016)]
+ipad browser handles the TUI builtinKeys (21-40) [('passed', 0, 13748)]
+ipad browser handles the TUI builtinKeys (41-60) [('passed', 0, 13421)]
+ipad browser handles the TUI builtinKeys (61-76) [('passed', 0, 9773)]
+1 ('accessibility.spec.ts', 'pixel', ('desktop and wide only',))
+1 ('accessibility.spec.ts', 'iphone', ('desktop and wide only',))
+1 ('accessibility.spec.ts', 'ipad', ('desktop and wide only',))
+1 ('memory.spec.ts', 'pixel', ('phones have no wheel',))
+1 ('memory.spec.ts', 'iphone', ('phones have no wheel',))
+7 ('shell.spec.ts', 'ipad', ('phone only',))
+2 ('shell.spec.ts', 'pixel', ('this rotation changes the class, which redraws and brings the row back (the test above)',))
+1 ('shell.spec.ts', 'ipad', ('measured at 360x780 and 412x839',))
+2 ('shell.spec.ts', 'ipad', ('phone 412 only',))
+5 ('shell.spec.ts', 'pixel', ('tablet only',))
+1 ('desktop.spec.ts', 'desktop', ('wide only',))
+1 ('wide.spec.ts', 'ipad', ('Playwright has no wheel in mobile WebKit, and an iPad scrolls the board by touch',))
+Top level 2243 passed 0 failed 18 skipped. Including subtests 5131 passed 0 failed 20 skipped. 27 packages passed.
+make test-stable exit 0
+make web-gate exit 0. Playwright 628 passed, 0 failed, 24 declared skips, 0 flaky/interrupted/unrun. API 12 and guards 16 passed, 0 failed/skipped. Focused red 0/4/0, green 4/0/0.
