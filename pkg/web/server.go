@@ -199,8 +199,8 @@ func (s *Server) handleMemoryGraph(w http.ResponseWriter, r *http.Request) {
 // handleQuery evaluates the TUI query language on the server, so a query
 // cannot match differently in the browser than it does in the terminal.
 func (s *Server) handleQuery(w http.ResponseWriter, r *http.Request) {
-	query := ui.ParseIssueQuery(r.URL.Query().Get("q"))
 	issues, version := s.opts.Store.Issues()
+	query := ui.ParseIssueQuery(r.URL.Query().Get("q")).WithIssues(issues)
 	ids := make([]string, 0, len(issues))
 	for i := range issues {
 		if query.Matches(issues[i]) {
