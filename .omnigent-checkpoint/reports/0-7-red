@@ -1,0 +1,7 @@
+=== RUN   TestWritesRunBdInTheCheckout
+    write_test.go:101: {"op":"close","ids":["t-1","t-3"],"reason":"work complete"}: bd ran "close t-1 t-3" in "/tmp/TestWritesRunBdInTheCheckout2802667392/002", want "close t-1 t-3 --reason=work complete" in "/tmp/TestWritesRunBdInTheCheckout2802667392/002"
+    write_test.go:101: {"op":"status","ids":["t-1","t-3"],"status":"closed","reason":"already fixed"}: bd ran "close t-1 t-3" in "/tmp/TestWritesRunBdInTheCheckout2802667392/002", want "close t-1 t-3 --reason=already fixed" in "/tmp/TestWritesRunBdInTheCheckout2802667392/002"
+--- FAIL: TestWritesRunBdInTheCheckout (0.15s)
+FAIL
+FAIL	github.com/vanderheijden86/b9s/pkg/web	0.265s
+FAIL
