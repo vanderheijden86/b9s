@@ -659,12 +659,27 @@ Opening a graph workspace with plain `b9s` loads its Issues from the workspace's
 | `:chore` | `:chores` | Show only chores |
 | `:issues` | `:all` | Show every type again |
 | `:project` | `:projects`, `:proj` | List the databases on the Dolt server |
+| `:releases` | | Show release dates, epic counts, progress and state |
 | `:forget <number>` | | Forget the recent project on header key `1`-`9` |
 | `:mouse` | | Hand the mouse to the terminal, or take it back |
 | `:layout` | | Stack the detail pane below the tree, or put it back to the right |
 | `:wrap` | | Wrap long titles onto extra lines, or truncate them again, as `v` does |
 | `:preview` | | Preview the selected issue, or choose one from the detail pane, as `Ctrl-P` does |
 | `:branch <id>` | | Select the issue and show only its top-level branch, as the first `f` does. The short id shown on screen works too |
+
+`:releases` shows a snapshot of all loaded milestones, including those outside
+the current filter. The milestone title is the version. Open releases appear
+by due date, then open releases without a date, then released milestones.
+**Unscheduled** includes every epic with no open release, even if it shipped
+in a past release. Scroll with `j` and `k`. Press `Esc` to return to the
+same query and reopen the table to refresh it.
+
+Progress is the percentage of linked epics that are closed, or 0% for an
+empty row. A milestone depends on its epics through `blocks` links. An epic
+in two open releases counts in both, and the table warns about the conflict.
+Closing the milestone marks it `released`. An open milestone is
+`ready_to_ship` when all its epics are closed and no blocking links are
+unresolved. Otherwise it is `overdue` after its due date or `planned`.
 
 ## Steering b9s from another program
 
