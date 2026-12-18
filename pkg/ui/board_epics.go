@@ -70,12 +70,20 @@ type boardEpic struct {
 	Due          *time.Time // the epic issue's due date
 	Urgent       int        // open P0 and P1 issues under the epic
 	InProgress   int
-	Waiting      int       // open, with an open blocker
-	Ready        int       // open, no open blocker, not deferred
-	LastActivity time.Time // newest UpdatedAt of the epic and its issues
+	Waiting      int           // open, with an open blocker
+	Ready        int           // open, no open blocker, not deferred
+	LastActivity time.Time     // newest UpdatedAt of the epic and its issues
+	Release      *boardRelease // nil when no release holds the epic
 	// rank orders the bands: the most urgent open work first.
 	rank  int
 	color lipgloss.AdaptiveColor
+}
+
+// boardRelease is the release an epic cell names (docs/adr/0026).
+type boardRelease struct {
+	Title     string // safe for the terminal
+	State     model.ReleaseState
+	Conflicts int // further open releases that also hold the epic
 }
 
 // maxEpicDepth bounds the walk up the parent chain. Beads forbids cycles, but
@@ -207,6 +215,15 @@ func (b *BoardModel) rebuildEpicIndex() {
 			info.Waiting++
 		case is.Status != model.StatusDeferred:
 			info.Ready++
+		}
+	}
+	for epic, er := range model.EpicReleases(model.BuildReleases(universe, time.Now())) {
+		if info := b.epics[epic]; info != nil {
+			info.Release = &boardRelease{
+				Title:     withoutOwnIDPrefix(sanitizeTerminalLine(er.Release.Issue.Title), er.Release.Issue.ID),
+				State:     er.Release.State,
+				Conflicts: len(er.Conflicts),
+			}
 		}
 	}
 }
