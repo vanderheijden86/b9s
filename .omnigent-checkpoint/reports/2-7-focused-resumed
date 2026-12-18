@@ -1,0 +1,110 @@
+=== RUN   TestWritesRunBdInTheCheckout
+--- PASS: TestWritesRunBdInTheCheckout (0.24s)
+=== RUN   TestCloseWithTextCommentsThenCloses
+--- PASS: TestCloseWithTextCommentsThenCloses (0.15s)
+=== RUN   TestCloseStaysOpenWhenTheCommentFails
+--- PASS: TestCloseStaysOpenWhenTheCommentFails (0.03s)
+PASS
+ok  	github.com/vanderheijden86/b9s/pkg/web	0.594s
+=== RUN   TestAttachAddKeyOpensFormAndEscCloses
+--- PASS: TestAttachAddKeyOpensFormAndEscCloses (0.02s)
+=== RUN   TestEscClosesAttachmentPickerWithoutOpening
+--- PASS: TestEscClosesAttachmentPickerWithoutOpening (0.01s)
+=== RUN   TestBoardClosedColumn_HiddenUntilToggled
+--- PASS: TestBoardClosedColumn_HiddenUntilToggled (0.01s)
+=== RUN   TestBoardClosedColumn_SelectionLeavesAHiddenColumn
+--- PASS: TestBoardClosedColumn_SelectionLeavesAHiddenColumn (0.00s)
+=== RUN   TestBoardKeyC_TogglesTheClosedColumn
+--- PASS: TestBoardKeyC_TogglesTheClosedColumn (0.02s)
+=== RUN   TestBoardCardView_ClosedBlockerDoesNotBlock
+--- PASS: TestBoardCardView_ClosedBlockerDoesNotBlock (0.00s)
+=== RUN   TestBoardClosedKeyShowsTheClosedColumn
+--- PASS: TestBoardClosedKeyShowsTheClosedColumn (0.01s)
+=== RUN   TestBoardClosedKeyDropsATreeFilterThatHidesClosedWork
+=== RUN   TestBoardClosedKeyDropsATreeFilterThatHidesClosedWork/o
+=== RUN   TestBoardClosedKeyDropsATreeFilterThatHidesClosedWork/r
+--- PASS: TestBoardClosedKeyDropsATreeFilterThatHidesClosedWork (0.04s)
+    --- PASS: TestBoardClosedKeyDropsATreeFilterThatHidesClosedWork/o (0.02s)
+    --- PASS: TestBoardClosedKeyDropsATreeFilterThatHidesClosedWork/r (0.02s)
+=== RUN   TestShiftKConfirmsCloseOfAllMarkedIssues
+--- PASS: TestShiftKConfirmsCloseOfAllMarkedIssues (0.03s)
+=== RUN   TestCancelledBulkCloseKeepsMarks
+--- PASS: TestCancelledBulkCloseKeepsMarks (0.03s)
+=== RUN   TestBulkCloseStatusReportsCount
+--- PASS: TestBulkCloseStatusReportsCount (0.03s)
+=== RUN   TestCloseConfirmationKeys
+=== RUN   TestCloseConfirmationKeys/single/enter
+=== RUN   TestCloseConfirmationKeys/single/y
+=== RUN   TestCloseConfirmationKeys/single/Y
+=== RUN   TestCloseConfirmationKeys/bulk/enter
+=== RUN   TestCloseConfirmationKeys/bulk/y
+=== RUN   TestCloseConfirmationKeys/bulk/Y
+--- PASS: TestCloseConfirmationKeys (0.19s)
+    --- PASS: TestCloseConfirmationKeys/single/enter (0.02s)
+    --- PASS: TestCloseConfirmationKeys/single/y (0.02s)
+    --- PASS: TestCloseConfirmationKeys/single/Y (0.03s)
+    --- PASS: TestCloseConfirmationKeys/bulk/enter (0.04s)
+    --- PASS: TestCloseConfirmationKeys/bulk/y (0.05s)
+    --- PASS: TestCloseConfirmationKeys/bulk/Y (0.03s)
+=== RUN   TestCloseConfirmationEscDoesNotClose
+--- PASS: TestCloseConfirmationEscDoesNotClose (0.01s)
+=== RUN   TestCloseConfirmationShowsEnter
+=== RUN   TestCloseConfirmationShowsEnter/single
+=== RUN   TestCloseConfirmationShowsEnter/bulk
+--- PASS: TestCloseConfirmationShowsEnter (0.05s)
+    --- PASS: TestCloseConfirmationShowsEnter/single (0.01s)
+    --- PASS: TestCloseConfirmationShowsEnter/bulk (0.04s)
+=== RUN   TestCloseDialogOffersCommentForSingleIssue
+--- PASS: TestCloseDialogOffersCommentForSingleIssue (0.01s)
+=== RUN   TestCloseWithCommentAddsCommentThenCloses
+--- PASS: TestCloseWithCommentAddsCommentThenCloses (0.09s)
+=== RUN   TestCloseWithEmptyCommentClosesWithoutComment
+--- PASS: TestCloseWithEmptyCommentClosesWithoutComment (0.04s)
+=== RUN   TestCloseCommentFailureLeavesIssueOpen
+--- PASS: TestCloseCommentFailureLeavesIssueOpen (0.03s)
+=== RUN   TestCloseCommentEscCancels
+--- PASS: TestCloseCommentEscCancels (0.03s)
+=== RUN   TestBulkCloseDialogHasNoComment
+--- PASS: TestBulkCloseDialogHasNoComment (0.00s)
+=== RUN   TestHelpSearch_TypingHelpToggleKeyDoesNotCloseHelp
+--- PASS: TestHelpSearch_TypingHelpToggleKeyDoesNotCloseHelp (0.07s)
+=== RUN   TestIssueWriter_BuildCloseArgs
+--- PASS: TestIssueWriter_BuildCloseArgs (0.00s)
+=== RUN   TestIssueWriter_BuildBatchCloseArgs
+--- PASS: TestIssueWriter_BuildBatchCloseArgs (0.00s)
+=== RUN   TestIntegratedEscClosesWiresPanelBeforeMemories
+--- PASS: TestIntegratedEscClosesWiresPanelBeforeMemories (0.01s)
+=== RUN   TestProjectSwitchDiscardsOpenCloseConfirmation
+--- PASS: TestProjectSwitchDiscardsOpenCloseConfirmation (0.10s)
+=== RUN   TestProjectTableEscCloses
+--- PASS: TestProjectTableEscCloses (0.05s)
+=== RUN   TestTreeCapitalCFiltersClosedIssues
+--- PASS: TestTreeCapitalCFiltersClosedIssues (0.00s)
+=== RUN   TestTreePipeOpensAndClosesColumnPopup
+--- PASS: TestTreePipeOpensAndClosesColumnPopup (0.02s)
+=== RUN   TestEscapeClosesTreePopupsWithoutClearingBranchFilter
+=== RUN   TestEscapeClosesTreePopupsWithoutClearingBranchFilter/columns
+=== RUN   TestEscapeClosesTreePopupsWithoutClearingBranchFilter/sort
+--- PASS: TestEscapeClosesTreePopupsWithoutClearingBranchFilter (0.04s)
+    --- PASS: TestEscapeClosesTreePopupsWithoutClearingBranchFilter/columns (0.01s)
+    --- PASS: TestEscapeClosesTreePopupsWithoutClearingBranchFilter/sort (0.02s)
+=== RUN   TestTreeApplyFilterClosed
+--- PASS: TestTreeApplyFilterClosed (0.00s)
+=== RUN   TestSortPopupOpenClose
+--- PASS: TestSortPopupOpenClose (0.00s)
+=== RUN   TestTutorialResetClose
+--- PASS: TestTutorialResetClose (0.00s)
+=== RUN   TestShiftKClosesSelectedIssueAfterConfirmation
+--- PASS: TestShiftKClosesSelectedIssueAfterConfirmation (0.02s)
+=== RUN   TestShiftKCloseConfirmationCanBeCancelled
+--- PASS: TestShiftKCloseConfirmationCanBeCancelled (0.02s)
+=== RUN   TestEscClosesViews
+--- PASS: TestEscClosesViews (0.00s)
+=== RUN   TestTreeViewSortPopupEscCloses
+--- PASS: TestTreeViewSortPopupEscCloses (0.02s)
+=== RUN   TestTreeViewSearchEscClosesSearchNotApp
+--- PASS: TestTreeViewSearchEscClosesSearchNotApp (0.02s)
+=== RUN   TestTreeViewSortPopupSKeyCloses
+--- PASS: TestTreeViewSortPopupSKeyCloses (0.01s)
+PASS
+ok  	github.com/vanderheijden86/b9s/pkg/ui	1.234s

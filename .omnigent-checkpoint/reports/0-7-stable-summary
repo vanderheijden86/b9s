@@ -1,0 +1,9 @@
+GOFLAGS='-v -count=1' timeout --kill-after=10s 660s make test-stable
+Exit 2
+PASS: 2243
+SKIP: 18
+FAIL: 1
+    integration_test.go:333: View switching too slow: 2.21609892s for 600 switches
+--- FAIL: TestViewSwitchingPerformance (2.23s)
+FAIL	github.com/vanderheijden86/b9s/pkg/ui	114.989s
+b998d58c3007aa33004d614a8a18ecb08cdd1f72c7ff01d5333d8d4cc744f6c8  /tmp/7-stable-resumed
