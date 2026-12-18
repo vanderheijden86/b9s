@@ -1,0 +1,24 @@
+GOMAXPROCS=2 GOFLAGS='-v -count=1' timeout --kill-after=10s 660s make test-stable exit=2
+2245 passed 1 failed 18 skipped
+Including subtests 5133 1 20
+--- SKIP: TestProbeMemory_RealBinaries (0.00s)
+--- SKIP: TestS3StoreContract (0.00s)
+--- SKIP: TestS3PutRejectsShortRead (0.00s)
+--- SKIP: TestS3PutRejectsLongRead (0.00s)
+--- SKIP: TestDoltReader_NewAndClose (0.00s)
+--- SKIP: TestDoltReader_LoadIssues (0.00s)
+--- SKIP: TestDoltReader_GetHeadHash (0.00s)
+--- SKIP: TestDoltWatcher_NewAndStop (0.00s)
+--- SKIP: TestDoltWatcher_StartIsIdempotent (0.00s)
+--- SKIP: TestDoltWatcher_DetectsNoChangeOnPoll (0.00s)
+--- SKIP: TestDoltWatcher_SetOnChangeNotCalledOnQuiescentDB (0.00s)
+--- SKIP: TestMemoryPreviewGraphReadTiming (0.00s)
+--- SKIP: TestMemoryReadResearchStages (0.00s)
+--- SKIP: TestMemoryReadResearchTransportParity (0.00s)
+--- SKIP: TestMemoryReadResearchConcurrentWriter (0.00s)
+--- SKIP: TestStress_SustainedWrites (0.00s)
+--- SKIP: TestStress_BurstWrites (0.00s)
+--- SKIP: TestStress_MemoryPressure (0.00s)
+    integration_test.go:333: View switching too slow: 2.367790195s for 600 switches
+--- FAIL: TestViewSwitchingPerformance (2.37s)
+FAIL	github.com/vanderheijden86/b9s/pkg/ui	111.392s

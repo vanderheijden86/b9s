@@ -1,0 +1,11 @@
+gofmt and git diff --check clean, all seven paths match checkpoint tree
+## omnigent/bd-xx9w.2.1...origin/main
+ M docs/USER_GUIDE.md
+ M pkg/ui/command_prompt.go
+ M pkg/ui/commands.go
+ M pkg/ui/model.go
+ M tests/e2e/tree_view_e2e_test.go
+?? pkg/ui/release_table.go
+?? pkg/ui/release_table_test.go
+313ea4f0c57b79a48d0aa5e88a2302d0154931f5
+313ea4f0c57b79a48d0aa5e88a2302d0154931f5
