@@ -1,0 +1,5 @@
+67 exact titles and links on 66 ordered lines. Shared IDs: ['0030']
+0003, 0005, 0006, 0024 included. Base content preserved. Only docs/ARCHITECTURE.md differs.
+ docs/ARCHITECTURE.md | 67 ++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 67 insertions(+)
+git diff --check and git diff --check origin/main exit 0
