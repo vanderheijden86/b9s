@@ -1,0 +1,8 @@
+=== RUN   TestReleasesCommand
+--- PASS: TestReleasesCommand (0.06s)
+=== RUN   TestReleasesSharedEpic
+--- PASS: TestReleasesSharedEpic (0.02s)
+=== RUN   TestReleasesScroll
+--- PASS: TestReleasesScroll (0.02s)
+PASS
+ok  	github.com/vanderheijden86/b9s/pkg/ui	0.317s

@@ -1,0 +1,4 @@
+=== RUN   TestReleasesCommandE2E
+--- PASS: TestReleasesCommandE2E (5.51s)
+PASS
+ok  	github.com/vanderheijden86/b9s/tests/e2e	14.258s
