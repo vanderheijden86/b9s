@@ -310,8 +310,6 @@ func main() {
 		WithStartupFailure(choice.StartupFailure).
 		WithCommentsLoadErr(choice.Opened.CommentsErr).
 		WithPartialSnapshot(choice.Opened.Partial)
-	defer m.Stop()
-
 	if err := runTUIProgram(m); err != nil {
 		fmt.Printf("Error running b9s: %v\n", err)
 		os.Exit(1)
@@ -387,7 +385,14 @@ func runTUIProgram(m ui.Model) error {
 		}
 	}
 
-	_, err := p.Run()
+	// Update returns model values. Only the final one owns the watchers
+	// selected by project switches during the session.
+	final, err := p.Run()
+	if current, ok := final.(ui.Model); ok {
+		current.Stop()
+	} else {
+		m.Stop()
+	}
 	if err != nil && errors.Is(err, tea.ErrProgramKilled) {
 		if err == tea.ErrProgramKilled || errors.Is(err, tea.ErrInterrupted) {
 			return nil

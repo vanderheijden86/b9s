@@ -90,8 +90,9 @@ func (f *OpenFailure) Try() []string {
 		}
 		host, _, err := net.SplitHostPort(f.Server)
 		ip := net.ParseIP(host)
+		invalidSetup := errors.Is(f.Err, errDoltConnect) && errors.Is(f.Err, mysql.ErrInvalidConn)
 		if err == nil && (strings.EqualFold(host, "localhost") || (ip != nil && ip.IsLoopback())) &&
-			errors.Is(f.Err, os.ErrDeadlineExceeded) {
+			(errors.Is(f.Err, os.ErrDeadlineExceeded) || invalidSetup) {
 			steps = append(steps, fmt.Sprintf("An SSH tunnel on %s may be stale. If you use one, restart it (osenco example: launchctl kickstart -k gui/$UID/com.osenco.dolt-tunnel)", f.Server))
 		}
 		return steps

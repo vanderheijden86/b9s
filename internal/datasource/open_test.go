@@ -2,11 +2,15 @@ package datasource
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/go-sql-driver/mysql"
 )
@@ -14,6 +18,57 @@ import (
 // unreachableServer is a local port nothing listens on, so connecting fails
 // fast with a refused connection.
 const unreachableServer = "127.0.0.1:1"
+
+func TestDoltInvalidHandshakeHint(t *testing.T) {
+	t.Setenv("BEADS_DOLT_PASSWORD", "")
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	closed := make(chan error, 1)
+	go func() {
+		conn, err := ln.(*net.TCPListener).AcceptTCP()
+		if err != nil {
+			closed <- err
+			return
+		}
+		defer conn.Close()
+		// Withhold the greeting but leave the read side open to observe the driver's FIN.
+		if err := conn.CloseWrite(); err != nil {
+			closed <- err
+			return
+		}
+		conn.SetReadDeadline(time.Now().Add(2 * time.Second))
+		_, err = conn.Read(make([]byte, 1))
+		closed <- err
+	}()
+	source := DataSource{Type: SourceTypeDolt, Path: ln.Addr().String()}
+	_, failure := OpenProject(OpenTarget{Dolt: &source})
+	select {
+	case err := <-closed:
+		if err != io.EOF {
+			t.Fatalf("expected client EOF after failed handshake, got %v", err)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("missing client close")
+	}
+	if failure == nil || failure.Reason != OpenServerDown || !errors.Is(failure, mysql.ErrInvalidConn) {
+		t.Fatalf("expected invalid connection after accept, got %v", failure)
+	}
+	if hints := strings.Join(failure.Try(), "\n"); !strings.Contains(hints, "SSH tunnel") || !strings.Contains(hints, "launchctl kickstart") {
+		t.Errorf("missing tunnel recovery hint: %s", hints)
+	}
+	failure.Server = "db.example:3306"
+	if strings.Contains(strings.Join(failure.Try(), "\n"), "tunnel") {
+		t.Error("suggested a tunnel for a remote server")
+	}
+	failure.Server = source.Path
+	failure.Err = fmt.Errorf("query: %w", mysql.ErrInvalidConn)
+	if strings.Contains(strings.Join(failure.Try(), "\n"), "tunnel") {
+		t.Error("suggested a tunnel for a later query")
+	}
+}
 
 func writeServerMetadata(t *testing.T, beadsDir, database string) {
 	t.Helper()
