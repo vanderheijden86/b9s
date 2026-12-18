@@ -497,6 +497,7 @@ type Model struct {
 	startupDoltHost  string       // Server the startup project connects to; :project lists its databases
 	showProjectTable bool
 	projectTable     ProjectTableModel
+	releaseTable     releaseTable
 
 	openProject         projectOpenFunc
 	projectSwitch       projectSwitch
@@ -1542,6 +1543,21 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		switch msg.(type) {
 		case tea.KeyMsg:
 			m.backgroundWorker.recordActivity()
+		}
+	}
+
+	if m.releaseTable.rows != nil {
+		switch msg := msg.(type) {
+		case tea.KeyMsg:
+			return m.handleReleaseKey(msg)
+		case tea.MouseMsg:
+			switch msg.Button {
+			case tea.MouseButtonWheelUp:
+				m.releaseTable.scroll(-1, m.height)
+			case tea.MouseButtonWheelDown:
+				m.releaseTable.scroll(1, m.height)
+			}
+			return m, nil
 		}
 	}
 
@@ -4079,6 +4095,9 @@ func (m Model) View() string {
 	}
 	if m.quickView != nil {
 		return m.renderQuickView()
+	}
+	if m.releaseTable.rows != nil {
+		return m.releaseTable.view(m.width, m.height, m.theme)
 	}
 
 	var body string

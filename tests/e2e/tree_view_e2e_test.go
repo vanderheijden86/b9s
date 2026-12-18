@@ -41,6 +41,35 @@ type treeFixtureIssue struct {
 	Dependencies []*treeFixtureDep `json:"dependencies,omitempty"`
 }
 
+func TestReleasesCommandE2E(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	dir := t.TempDir()
+	const created = "2000-01-01T12:00:00Z"
+	writeTreeFixture(t, dir, []treeFixtureIssue{
+		{ID: "rel-1", Title: "v1", IssueType: "milestone", Status: "closed", CreatedAt: created},
+		{ID: "rel-3", Title: "v3", IssueType: "milestone", Status: "open", CreatedAt: created, DueDate: "2002-01-01T12:00:00Z",
+			Dependencies: []*treeFixtureDep{{"rel-3", "ep-3", "blocks"}}},
+		{ID: "rel-2", Title: "v2", IssueType: "milestone", Status: "open", CreatedAt: created, DueDate: "2001-01-01T12:00:00Z",
+			Dependencies: []*treeFixtureDep{{"rel-2", "ep-1", "blocks"}, {"rel-2", "ep-2", "blocks"}}},
+		{ID: "ep-1", Title: "Started", IssueType: "epic", Status: "open", CreatedAt: created},
+		{ID: "ep-2", Title: "Done", IssueType: "epic", Status: "closed", CreatedAt: created},
+		{ID: "ep-3", Title: "Finished", IssueType: "epic", Status: "closed", CreatedAt: created},
+		{ID: "ep-4", Title: "Backlog", IssueType: "epic", Status: "open", CreatedAt: created},
+	})
+	out, err := runTreeTUIWithEnv(t, dir, 2500, typeCommand("releases"), "TZ=UTC")
+	if err != nil {
+		t.Fatalf("releases TUI failed: %v\n%s", err, out)
+	}
+	frame := ansi.Strip(treeFinalFrame(out))
+	table := strings.Join(strings.Fields(frame), " ")
+	want := "Version Due date Epics Progress State " +
+		"v2 2001-01-01 2 50% overdue v3 2002-01-01 1 100% ready_to_ship " +
+		"v1 - 0 0% released Unscheduled - 1 0% -"
+	if !strings.Contains(table, want) {
+		t.Fatalf("expected release rows in due order:\n%s", frame)
+	}
+}
+
 func TestDetailSchedulingDatesE2E(t *testing.T) {
 	dir := t.TempDir()
 	writeTreeFixture(t, dir, []treeFixtureIssue{{
