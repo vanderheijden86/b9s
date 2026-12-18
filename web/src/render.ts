@@ -82,7 +82,7 @@ export function render(selectedTreeRow?: HTMLElement | null): void {
     ? cachedDetailPlace
     : currentPlace;
   renderHeader(); renderChips(); renderBar(); renderStale();
-  (["tree", "board", "search", "more", "graph", "memory"] as const).forEach(v => { $("#v" + v[0].toUpperCase() + v.slice(1)).hidden = S.view !== v; });
+  (["tree", "board", "search", "more", "graph", "memory", "releases"] as const).forEach(v => { $("#v" + v[0].toUpperCase() + v.slice(1)).hidden = S.view !== v; });
   if (S.view === "tree") {
     if (selectedTreeRow) {
       $opt("#treeRows .row.sel")?.classList.remove("sel");
@@ -95,6 +95,7 @@ export function render(selectedTreeRow?: HTMLElement | null): void {
   if (S.view === "more") renderMore();
   if (S.view === "graph") renderGraph();
   if (S.view === "memory") renderMemory();
+  if (S.view === "releases") renderReleases();
   renderDetail(was);
   syncQuery();
   syncHistory();
@@ -185,7 +186,7 @@ function renderBar(): void {
   }
   el.className = "bar";
   const tab = (v: string, g: string, l: string) => {
-    const on = S.view === v || (v === "more" && S.view === "graph");
+    const on = S.view === v || (v === "more" && (S.view === "graph" || S.view === "releases"));
     return `<button class="${on ? "on" : ""}" data-view="${v}" aria-current="${on ? "page" : "false"}"><span class="g" aria-hidden="true">${g}</span>${l}</button>`;
   };
   el.innerHTML = brand + (listLayout() ? tab("tree", "☰", "List") : tab("tree", "≣", "Tree")) + tab("board", "▥", "Board") + tab("memory", "◇", "Memory") + tab("search", "⌕", "Search") + tab("more", "⋯", "More") + foot;
@@ -732,6 +733,7 @@ function renderMore(): void {
     + it("health", "●", "Data source health", "source · watcher · fallbacks (D)", h ? (h.ok ? "ok" : "problem") : "…", !!h && h.ok)
     + it("identity", "@", "Acting as", "author of your issues and comments", D.actor || "unknown")
     + `<div class="sec">Views</div>`
+    + it("releases", "◷", "Releases", "milestones, their state, progress and epics", String(D.releases.length))
     + it("graph", "⋔", "Dependency graph", "blocked-by and blocks from the cursor", null)
     + it("treeopts", "≣", "Tree options", "sort, columns, wrap, text size, expand and collapse all", null)
     + it("boardopts", "▥", "Board options", "group, epic lanes, folded columns", S.board.group)
@@ -744,6 +746,55 @@ function renderMore(): void {
     + it("help", "?", "Gestures", "every gesture and its TUI key", null)
     + `<div class="sec">About</div>`
     + it("about", "ⓘ", "b9s version", "the release and the commit it was built from", buildLabel());
+}
+
+/** RELEASE_STATE gives each release state (ADR 0026) its word and its mark colour. */
+const RELEASE_STATE: Record<string, { w: string; c: string }> = {
+  overdue: { w: "overdue", c: "var(--danger)" },
+  ready_to_ship: { w: "ready to ship", c: "var(--open)" },
+  planned: { w: "planned", c: "var(--progress)" },
+  released: { w: "released", c: "var(--muted)" },
+};
+
+/**
+ * renderReleases lists every milestone in the server's order. The bar shows
+ * the closed share of the epics' issues, or of the epics while they have no
+ * issues below them. A tap on the head opens the milestone, a tap on an epic
+ * opens the epic.
+ */
+function renderReleases(): void {
+  const list = $("#relList");
+  const top = list.scrollTop;
+  if (!D.releases.length) {
+    list.innerHTML = `<div class="empty">No releases. A release is a <code>milestone</code> issue that depends on its epics:<br><code>bd create -t milestone --due DATE</code> then <code>bd dep add MILESTONE EPIC</code>.</div>`;
+    return;
+  }
+  const pct = (done: number, all: number) => (all ? Math.round((done / all) * 100) : 0);
+  list.innerHTML = `<div class="sec">Releases · ${D.releases.length}</div>` + D.releases.map(r => {
+    const st = RELEASE_STATE[r.state] || { w: r.state, c: "var(--muted)" };
+    const byIssues = r.issues_total > 0;
+    const done = byIssues ? r.issues_closed : r.epics_closed, all = byIssues ? r.issues_total : r.epics.length;
+    const meta = [
+      r.due ? `due ${esc(r.due.slice(0, 10))}` : "no due date",
+      `${r.epics_closed}/${r.epics.length} epics`,
+      ...(byIssues ? [`${r.issues_closed}/${r.issues_total} issues`] : []),
+    ].join(metaSep);
+    const shared = new Set(r.shared);
+    const epics = r.epics.map(id => {
+      const e = get(id);
+      if (!e) return "";
+      const pr = progress(id);
+      return `<button class="repic" data-open="${esc(id)}" aria-label="${esc(`Epic ${shortId(id)} ${e.t}, ${stOf(eff(e)).w}`)}">${statusDotHTML(eff(e))}<span class="id">${esc(shortId(id))}</span><span class="t">${esc(e.t)}</span>${shared.has(id) ? `<span class="rshared" title="another open release also depends on this epic">also in another release</span>` : ""}${pr ? `<span class="count">${pr.done}/${pr.all}</span>` : ""}</button>`;
+    }).join("");
+    const title = String(r.title || "").replace(/^\[[^\]]+\]\s*/, "");
+    return `<section class="rls" data-release="${esc(r.id)}" data-state="${esc(r.state)}" aria-label="${esc(`Release ${title}, ${st.w}`)}">
+      <button class="rhead" data-open="${esc(r.id)}"><span class="rstate" style="--sc:${st.c}"><span class="sdot" aria-hidden="true"></span>${esc(st.w)}</span><span class="t">${esc(title)}</span><span class="id">${esc(shortId(r.id))}</span></button>
+      <div class="rmeta">${meta}</div>
+      <div class="rbar" role="progressbar" aria-label="${byIssues ? "Issues" : "Epics"} closed" aria-valuemin="0" aria-valuemax="${all}" aria-valuenow="${done}" aria-valuetext="${done} of ${all} ${byIssues ? "issues" : "epics"} closed"><i style="width:${pct(done, all)}%;--sc:${st.c}"></i></div>
+      ${epics || `<div class="rnone">No epics yet.</div>`}
+    </section>`;
+  }).join("");
+  list.scrollTop = top;
 }
 
 interface GRow { id: string; depth: number; cycle: boolean }

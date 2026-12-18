@@ -12,7 +12,7 @@ import (
 // tsTypes are the types the browser reads or sends, in the order they are
 // written to web/src/api.gen.ts.
 var tsTypes = []any{
-	Issue{}, Comment{}, Snapshot{}, ProjectInfo{}, Health{}, Person{},
+	Issue{}, Comment{}, Snapshot{}, Release{}, ProjectInfo{}, Health{}, Person{},
 	ProjectEntry{}, ProjectList{}, OpenProjectRequest{}, QueryResult{},
 	WriteRequest{}, WriteResult{}, Session{}, Event{},
 	MemoryGraphResponse{}, MemoryGraphNode{}, MemoryGraphEdge{}, IssueMemoryLink{},

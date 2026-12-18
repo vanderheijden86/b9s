@@ -403,12 +403,13 @@ func (s *Store) Snapshot(bdFound bool) Snapshot {
 		actor = registry.Resolve(ui.ResolveActor(s.actorDir)).Name
 	}
 	return Snapshot{
-		Version: s.version,
-		Project: s.info,
-		Issues:  leanIssues(s.issues),
-		Actor:   actor,
-		People:  people(registry, s.issues),
-		Health:  s.healthLocked(bdFound),
+		Version:  s.version,
+		Project:  s.info,
+		Issues:   leanIssues(s.issues),
+		Releases: releasesOf(s.issues, time.Now()),
+		Actor:    actor,
+		People:   people(registry, s.issues),
+		Health:   s.healthLocked(bdFound),
 	}
 }
 

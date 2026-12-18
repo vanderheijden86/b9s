@@ -1,7 +1,7 @@
 // The issue snapshot and the indexes every view reads. The server owns the
 // data; this module only indexes what the last snapshot said.
 
-import type { Health, Issue, Person, ProjectInfo, Snapshot } from "./api.gen";
+import type { Health, Issue, Person, ProjectInfo, Release, Snapshot } from "./api.gen";
 import { parseTime } from "./util";
 
 export interface Item extends Issue {
@@ -21,6 +21,8 @@ export const D = {
   all: new Map<string, Item>(),
   kids: new Map<string, string[]>(),
   blocks: new Map<string, string[]>(),
+  /** the milestones with their epics, in the order the server ranks them */
+  releases: [] as Release[],
   loaded: false,
   /** a server anyone may open: one project, no switching */
   public: false,
@@ -49,6 +51,7 @@ export function load(snap: Snapshot): Set<string> {
   D.actor = snap.actor;
   D.people = snap.people || [];
   D.health = snap.health;
+  D.releases = snap.releases || [];
   D.loaded = true;
   reindex();
   return changed;

@@ -71,7 +71,8 @@ export default defineConfig({
     })),
     { name: "ipad", use: { ...devices["iPad Pro 11"] }, testMatch: /(wide|keys|accessibility|shell)\.spec/ },
     // desktop.spec.ts covers the desktop and wide classes; at 1440 px the three desktop browsers run it already.
-    ...sizes.map(size => ({ ...size, testMatch: size.name === "desktop-1920" || size.name === "wide-2560" ? /(shell|desktop|board-detail|accessibility)\.spec/ : /(shell|board-detail|accessibility)\.spec/ })),
+    // releases.spec.ts joins every size class, as docs/adr/0052 asks of a new screen.
+    ...sizes.map(size => ({ ...size, testMatch: size.name === "desktop-1920" || size.name === "wide-2560" ? /(shell|desktop|board-detail|accessibility|releases)\.spec/ : /(shell|board-detail|accessibility|releases)\.spec/ })),
     ...perfProjects.map(({ name, use, dependencies, timeout }) => ({
       name,
       use,

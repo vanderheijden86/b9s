@@ -107,9 +107,34 @@ type Snapshot struct {
 	Version uint64      `json:"version"`
 	Project ProjectInfo `json:"project"`
 	Issues  []Issue     `json:"issues"`
-	Actor   string      `json:"actor"`
-	People  []Person    `json:"people"`
-	Health  Health      `json:"health"`
+	// Releases are listed in the order the releases page shows them.
+	Releases []Release `json:"releases"`
+	Actor    string    `json:"actor"`
+	People   []Person  `json:"people"`
+	Health   Health    `json:"health"`
+}
+
+// Release is one milestone issue with the epics it depends on (ADR 0026).
+// The server derives State and the counts with model.BuildReleases, so the
+// browser and the TUI agree on what makes a release overdue or ready to ship.
+type Release struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
+	// State is planned, overdue, ready_to_ship or released.
+	State string `json:"state"`
+	Due   string `json:"due"`
+	// Epics are the IDs of the epics the milestone depends on, in dependency
+	// order. EpicsClosed counts the closed ones.
+	Epics       []string `json:"epics"`
+	EpicsClosed int      `json:"epics_closed"`
+	// IssuesTotal counts every issue below the epics through parent links,
+	// and IssuesClosed the closed-like ones, so a release whose epics are all
+	// still open can show how far their work has come.
+	IssuesTotal  int `json:"issues_total"`
+	IssuesClosed int `json:"issues_closed"`
+	// Shared lists the epics another open release also depends on. b9s
+	// refuses to make that state, but a plain bd dep add can.
+	Shared []string `json:"shared"`
 }
 
 // ProjectInfo describes the project on screen.

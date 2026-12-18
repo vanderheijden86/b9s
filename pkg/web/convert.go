@@ -1,6 +1,7 @@
 package web
 
 import (
+	"sort"
 	"time"
 
 	"github.com/vanderheijden86/b9s/pkg/model"
@@ -110,6 +111,94 @@ func convertIssue(src *model.Issue, status map[string]model.Status) Issue {
 		dst.Ready = !dst.Blocked
 	}
 	return dst
+}
+
+// releaseRank orders the releases page: the states that ask for action first.
+var releaseRank = map[model.ReleaseState]int{
+	model.ReleaseOverdue:     0,
+	model.ReleaseReadyToShip: 1,
+	model.ReleasePlanned:     2,
+	model.ReleaseReleased:    3,
+}
+
+// releasesOf derives the releases of a snapshot at now. Within a state the
+// earliest due date comes first and an undated release last; equal dates keep
+// snapshot order.
+func releasesOf(issues []model.Issue, now time.Time) []Release {
+	built := model.BuildReleases(issues, now)
+	sort.SliceStable(built, func(a, b int) bool {
+		ra, rb := releaseRank[built[a].State], releaseRank[built[b].State]
+		if ra != rb {
+			return ra < rb
+		}
+		da, db := built[a].Issue.DueDate, built[b].Issue.DueDate
+		switch {
+		case da == nil || db == nil:
+			return da != nil && db == nil
+		default:
+			return da.Before(*db)
+		}
+	})
+
+	openHolders := map[string]int{}
+	for _, r := range built {
+		if r.State == model.ReleaseReleased {
+			continue
+		}
+		for _, epic := range r.Epics {
+			openHolders[epic.ID]++
+		}
+	}
+	children := map[string][]*model.Issue{}
+	for i := range issues {
+		for _, dep := range issues[i].Dependencies {
+			if dep != nil && dep.Type == model.DepParentChild && dep.DependsOnID != "" {
+				children[dep.DependsOnID] = append(children[dep.DependsOnID], &issues[i])
+			}
+		}
+	}
+
+	out := make([]Release, 0, len(built))
+	for _, r := range built {
+		rel := Release{
+			ID:     r.Issue.ID,
+			Title:  r.Issue.Title,
+			State:  string(r.State),
+			Due:    formatTimePtr(r.Issue.DueDate),
+			Epics:  make([]string, 0, len(r.Epics)),
+			Shared: []string{},
+		}
+		// One seen set per release: an issue reached through two epics counts once.
+		seen := map[string]bool{}
+		var walk func(id string)
+		walk = func(id string) {
+			for _, c := range children[id] {
+				if seen[c.ID] {
+					continue
+				}
+				seen[c.ID] = true
+				rel.IssuesTotal++
+				if ui.IsClosedLike(c.Status) {
+					rel.IssuesClosed++
+				}
+				walk(c.ID)
+			}
+		}
+		for _, epic := range r.Epics {
+			rel.Epics = append(rel.Epics, epic.ID)
+			// The same test that decides ready_to_ship in model.BuildReleases.
+			if epic.Status.IsClosed() {
+				rel.EpicsClosed++
+			}
+			if r.State != model.ReleaseReleased && openHolders[epic.ID] > 1 {
+				rel.Shared = append(rel.Shared, epic.ID)
+			}
+			seen[epic.ID] = true
+			walk(epic.ID)
+		}
+		out = append(out, rel)
+	}
+	return out
 }
 
 func formatTime(t time.Time) string {

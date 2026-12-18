@@ -252,6 +252,21 @@
   .gsec { padding: 10px 16px 4px; font-size: 0.846rem; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; display: flex; gap: 8px; }
   .gsec b { color: var(--dim); font-weight: 500; }
 
+  /* ---------- releases ---------- */
+  .rls { margin: 8px 12px 14px; padding: 4px 0 8px; border-bottom: 1px solid var(--row-rule); }
+  .rhead { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; text-align: left; padding: 0 4px; border-radius: 6px; }
+  .rhead .t { flex: 1; min-width: 0; color: var(--text); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rhead .id, .repic .id { flex: none; font-family: var(--mono); color: var(--muted); font-size: 0.885rem; }
+  .rstate { flex: none; display: inline-flex; align-items: center; gap: 5px; font-family: var(--mono); font-size: 0.846rem; color: var(--text-soft); }
+  .rmeta { padding: 0 4px 6px; color: var(--muted); font-size: 0.885rem; }
+  .rbar { height: 4px; margin: 0 4px 10px; border-radius: 2px; background: var(--surface-3); overflow: hidden; }
+  .rbar i { display: block; height: 100%; background: var(--sc, var(--muted)); }
+  .repic { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; text-align: left; padding: 0 10px; margin-bottom: 6px; border: 1px solid var(--line-soft); border-radius: 6px; background: var(--surface-1); white-space: nowrap; }
+  .repic .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .repic .count { flex: none; color: var(--muted); font-size: 0.885rem; }
+  .rshared { flex: none; color: var(--priority); font-size: 0.846rem; }
+  .rnone { padding: 4px; color: var(--muted); font-size: 0.885rem; }
+
   /* ---------- sheets ---------- */
   .detail {
     position: absolute; left: 0; right: 0; bottom: 0; z-index: 20;
@@ -496,14 +511,14 @@
   .app:is(.desktop, .wide) .row .rc { min-height: 40px; padding-top: 3px; padding-bottom: 3px; }
   .app:is(.desktop, .wide) .row.sel .rc { background: linear-gradient(var(--selected), var(--selected)) var(--bg); }
   .app:is(.desktop, .wide) .row.marked .rc { background: linear-gradient(var(--row-marked), var(--row-marked)) var(--bg); }
-  .app:is(.desktop, .wide) :is(.row, .card, .wepic, .rel, .lane, .ph, .item, .opt) { cursor: pointer; }
+  .app:is(.desktop, .wide) :is(.row, .card, .wepic, .rel, .repic, .rhead, .lane, .ph, .item, .opt) { cursor: pointer; }
   .app:is(.desktop, .wide) .bbody.dragging, .app:is(.desktop, .wide) .bbody.dragging * { cursor: grabbing; }
   /* Hover: one wash on everything a mouse can press, only where a pointer can hover. */
   @media (hover: hover) {
     .app:is(.desktop, .wide) .row:hover:not(.sel, .marked) .rc { background: linear-gradient(var(--hover), var(--hover)) var(--bg); }
     .app:is(.desktop, .wide) .card:hover:not(.sel), .app:is(.desktop, .wide) .wepic:hover:not(.sel) { background: var(--hover); }
     .app:is(.desktop, .wide) nav.bar button:hover { background: var(--hover); color: var(--text); }
-    .app:is(.desktop, .wide) :is(.hd .ib, .hd .proj, .hd .dot, .chip, .tab, .rel, .item, .opt, .lane, .ph, .crumbs button, .dtop button:not([disabled]), .dacts button, .dsec button, .fbar button, .shead button, .whead, .memoryTools button):hover { background: var(--hover); color: var(--text); }
+    .app:is(.desktop, .wide) :is(.hd .ib, .hd .proj, .hd .dot, .chip, .tab, .rel, .repic, .rhead, .item, .opt, .lane, .ph, .crumbs button, .dtop button:not([disabled]), .dacts button, .dsec button, .fbar button, .shead button, .whead, .memoryTools button):hover { background: var(--hover); color: var(--text); }
     .app:is(.desktop, .wide) :is(.dtop button:not([disabled]), .dacts button, .dsec button, .fbar button, .shead button):hover { border-radius: 4px; }
   }
   /* The context menu: the swipe actions for a mouse, at the pointer and inside #app. */
