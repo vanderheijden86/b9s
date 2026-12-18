@@ -1,0 +1,4 @@
+/tmp/14-pr93 50 navigations 49 dispatches, last } elapsed to last goto 28.90s, median 557ms, max 1139ms
+Go keys 76 visited in Go order: False missing 26
+/tmp/14-old 56 navigations 55 dispatches, last & elapsed to last goto 29.38s, median 495ms, max 1002ms
+Go keys 76 visited in Go order: False missing 20
