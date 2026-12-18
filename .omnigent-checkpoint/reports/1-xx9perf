@@ -1,0 +1,4 @@
+=== RUN   TestViewSwitchingPerformance
+--- PASS: TestViewSwitchingPerformance (2.00s)
+PASS
+ok  	github.com/vanderheijden86/b9s/pkg/ui	2.124s
