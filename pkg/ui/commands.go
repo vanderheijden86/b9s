@@ -21,6 +21,7 @@ const (
 	CommandUpdate
 	CommandForget
 	CommandPreview
+	CommandReleases
 )
 
 // Command is a resolved ':' command.
@@ -41,7 +42,7 @@ func typeFilterCommand(t model.IssueType) Command {
 // commandNames are the canonical spellings offered as suggestions. The alias
 // table below must resolve every one of them. The first name that extends the
 // typed text wins, so project comes before preview to keep :pr on project.
-var commandNames = []string{"branch", "bug", "chore", "epic", "feature", "forget", "issues", "layout", "mouse", "project", "preview", "task", "update", "wrap"}
+var commandNames = []string{"branch", "bug", "chore", "epic", "feature", "forget", "issues", "layout", "mouse", "project", "preview", "releases", "task", "update", "wrap"}
 
 // commandAliases is a closed table in code rather than config: the set of
 // entity views is fixed by the Beads schema, and tests can check it is total.
@@ -53,13 +54,14 @@ var commandAliases = map[string]Command{
 	"bug": typeFilterCommand(model.TypeBug), "bugs": typeFilterCommand(model.TypeBug),
 	"chore": typeFilterCommand(model.TypeChore), "chores": typeFilterCommand(model.TypeChore),
 	"issues": {Kind: CommandClearType}, "all": {Kind: CommandClearType},
-	"mouse":   {Kind: CommandMouse},
-	"layout":  {Kind: CommandLayout},
-	"wrap":    {Kind: CommandWrap},
-	"update":  {Kind: CommandUpdate},
-	"forget":  {Kind: CommandForget},
-	"preview": {Kind: CommandPreview},
-	"project": {Kind: CommandProjects}, "projects": {Kind: CommandProjects}, "proj": {Kind: CommandProjects},
+	"mouse":    {Kind: CommandMouse},
+	"layout":   {Kind: CommandLayout},
+	"wrap":     {Kind: CommandWrap},
+	"update":   {Kind: CommandUpdate},
+	"forget":   {Kind: CommandForget},
+	"preview":  {Kind: CommandPreview},
+	"releases": {Kind: CommandReleases},
+	"project":  {Kind: CommandProjects}, "projects": {Kind: CommandProjects}, "proj": {Kind: CommandProjects},
 }
 
 // ResolveCommand maps prompt text to a command. A type or issues command may
