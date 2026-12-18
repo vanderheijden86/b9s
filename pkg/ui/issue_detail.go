@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/vanderheijden86/b9s/internal/attachref"
@@ -125,6 +126,12 @@ func renderIssueDetail(item model.Issue, issueMap map[string]*model.Issue, ident
 			tags[i] = r.NewStyle().Foreground(t.Primary).Render("#" + sanitizeTerminalLine(l))
 		}
 		blocks = append(blocks, wrap.Render(strings.Join(tags, " ")))
+	}
+	// Without an issue map the pane cannot see the milestones, so it shows
+	// no release line rather than claim the epic has none.
+	if item.IssueType == model.TypeEpic && issueMap != nil {
+		release, ok := detailEpicRelease(rawID, issueMap)
+		blocks = append(blocks, renderDetailRelease(t, width, release, ok)...)
 	}
 	blocks = append(blocks, "")
 
@@ -332,6 +339,89 @@ func detailRelations(rawID string, item model.Issue, issueMap map[string]*model.
 	out := append(parents, blockedBy...)
 	out = append(out, byID(blocks)...)
 	return append(out, related...), byID(children)
+}
+
+// detailEpicRelease finds the release that holds the epic. It derives
+// releases only from the milestones that point at the epic and the issues
+// those milestones depend on, which is all a release's state reads.
+func detailEpicRelease(rawID string, issueMap map[string]*model.Issue) (model.EpicRelease, bool) {
+	var issues []model.Issue
+	seen := map[string]bool{}
+	add := func(is *model.Issue) {
+		if is != nil && !seen[is.ID] {
+			seen[is.ID] = true
+			issues = append(issues, *is)
+		}
+	}
+	for _, other := range issueMap {
+		if other == nil || other.IssueType != model.TypeMilestone || !blocksOn(*other, rawID) {
+			continue
+		}
+		add(other)
+		for _, dep := range other.Dependencies {
+			if dep != nil && dep.Type.IsBlocking() {
+				add(issueMap[dep.DependsOnID])
+			}
+		}
+	}
+	if len(issues) == 0 {
+		return model.EpicRelease{}, false
+	}
+	release, ok := model.EpicReleases(model.BuildReleases(issues, time.Now()))[rawID]
+	return release, ok
+}
+
+// blocksOn reports whether issue has a blocking dependency on id.
+func blocksOn(issue model.Issue, id string) bool {
+	for _, dep := range issue.Dependencies {
+		if dep != nil && dep.DependsOnID == id && dep.Type.IsBlocking() {
+			return true
+		}
+	}
+	return false
+}
+
+// renderDetailRelease draws an epic's release, wrapped to width:
+//
+//	⚑ release v1.4.0 · planned · due 2026-12-20
+//	also in open release v2.0.0
+//
+// The second line names the other open releases that hold the epic, which
+// ADR 0026 forbids and the reader reports. An epic without one reads
+// "⚑ no release".
+func renderDetailRelease(t Theme, width int, er model.EpicRelease, ok bool) []string {
+	r := t.Renderer
+	muted := r.NewStyle().Foreground(t.Muted)
+	wrap := r.NewStyle().Width(width)
+	if !ok {
+		return []string{wrap.Render(muted.Render("⚑ no release"))}
+	}
+	release := er.Release.Issue
+	state := r.NewStyle().Foreground(releaseStateColor(t, er.Release.State))
+	line := state.Render("⚑") + muted.Render(" release ") +
+		r.NewStyle().Bold(true).Foreground(t.Base.GetForeground()).Render(detailReleaseTitle(release)) +
+		muted.Render(" · ") + state.Render(strings.ReplaceAll(string(er.Release.State), "_", " "))
+	if release.DueDate != nil && !release.DueDate.IsZero() {
+		line += muted.Render(" · due " + release.DueDate.Local().Format("2006-01-02"))
+	}
+	out := []string{wrap.Render(line)}
+	if len(er.Conflicts) > 0 {
+		titles := make([]string, len(er.Conflicts))
+		for i, c := range er.Conflicts {
+			titles[i] = detailReleaseTitle(c.Issue)
+		}
+		label := "also in open release "
+		if len(titles) > 1 {
+			label = "also in open releases "
+		}
+		out = append(out, wrap.Render(r.NewStyle().Foreground(overdueColor).Render(label+strings.Join(titles, ", "))))
+	}
+	return out
+}
+
+// detailReleaseTitle is a milestone's title without its own ID prefix.
+func detailReleaseTitle(milestone model.Issue) string {
+	return withoutOwnIDPrefix(sanitizeTerminalLine(milestone.Title), milestone.ID)
 }
 
 // detailChildIDs lists the issue's children in the order the detail's
