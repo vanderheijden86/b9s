@@ -119,7 +119,7 @@ func (w *IssueWriter) CloseIssue(id, reason string) tea.Cmd {
 	if !w.available {
 		return w.unavailableCmd(BdOpClose, id)
 	}
-	args := w.buildCloseArgs(id, reason)
+	args := w.buildCloseArgs([]string{id}, reason)
 	return w.runBdCmd(BdOpClose, id, args)
 }
 
@@ -167,7 +167,12 @@ func (w *IssueWriter) DeleteIssue(id string) tea.Cmd {
 
 // CloseIssues closes every id with a single bd close invocation.
 func (w *IssueWriter) CloseIssues(ids []string) tea.Cmd {
-	return w.runBatch(BdOpClose, ids, append([]string{"close"}, ids...))
+	return w.CloseIssuesWithReason(ids, "")
+}
+
+// CloseIssuesWithReason applies the same optional reason to every issue.
+func (w *IssueWriter) CloseIssuesWithReason(ids []string, reason string) tea.Cmd {
+	return w.runBatch(BdOpClose, ids, w.buildCloseArgs(ids, reason))
 }
 
 // DeleteIssues deletes every id with a single bd delete --force invocation.
@@ -259,8 +264,8 @@ func (w *IssueWriter) buildCreateArgs(fields map[string]string) []string {
 }
 
 // buildCloseArgs constructs the argument list for bd close
-func (w *IssueWriter) buildCloseArgs(id, reason string) []string {
-	args := []string{"close", id}
+func (w *IssueWriter) buildCloseArgs(ids []string, reason string) []string {
+	args := append([]string{"close"}, ids...)
 	if reason != "" {
 		args = append(args, fmt.Sprintf("--reason=%s", reason))
 	}
