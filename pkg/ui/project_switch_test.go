@@ -17,6 +17,47 @@ import (
 	"github.com/vanderheijden86/b9s/pkg/model"
 )
 
+func TestDoltWatchCmdStopsWithProject(t *testing.T) {
+	w, err := datasource.NewDoltWatcher(datasource.DataSource{
+		Type: datasource.SourceTypeDoltEmbedded, Path: t.TempDir(),
+	}, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Start(); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan tea.Msg, 1)
+	go func() { done <- DoltWatchCmd(w)() }()
+	w.Stop()
+	select {
+	case msg := <-done:
+		if msg != nil {
+			t.Fatalf("stopped watcher requested reload: %T", msg)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("project switch left a command waiting for a change")
+	}
+}
+
+func TestModelStopReleasesAllProjects(t *testing.T) {
+	reader := &datasource.MultiDoltReader{}
+	w := datasource.NewMultiDoltWatcher(reader, time.Hour)
+	defer w.Stop()
+	m := Model{multiDoltWatcher: w, multiDoltReader: reader, allProjectsMode: true}
+	m.Stop()
+	if m.multiDoltWatcher != nil || m.multiDoltReader != nil {
+		t.Fatal("shutdown retained the all-projects watcher or reader")
+	}
+	done := make(chan bool, 1)
+	go func() { done <- w.WaitForChange() }()
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("shutdown did not cancel the multi-project poll")
+	}
+}
+
 func TestProjectSwitchTreePersistence(t *testing.T) {
 	for _, saved := range []string{"bookmarked", "empty-bookmarks", "missing"} {
 		t.Run(saved, func(t *testing.T) {
