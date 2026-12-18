@@ -1,0 +1,14 @@
+=== RUN   TestMultiDoltReaderClosesReplacedDatabase
+--- PASS: TestMultiDoltReaderClosesReplacedDatabase (0.02s)
+=== RUN   TestDoltWatcherStopBeforeStart
+--- PASS: TestDoltWatcherStopBeforeStart (0.00s)
+=== RUN   TestDoltInvalidHandshakeHint
+--- PASS: TestDoltInvalidHandshakeHint (0.00s)
+PASS
+ok  	github.com/vanderheijden86/b9s/internal/datasource	0.066s
+=== RUN   TestDoltWatchCmdStopsWithProject
+--- PASS: TestDoltWatchCmdStopsWithProject (0.00s)
+=== RUN   TestModelStopReleasesAllProjects
+--- PASS: TestModelStopReleasesAllProjects (0.00s)
+PASS
+ok  	github.com/vanderheijden86/b9s/pkg/ui	0.082s
