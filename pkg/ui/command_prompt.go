@@ -2,6 +2,7 @@ package ui
 
 import (
 	"strings"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 
@@ -116,6 +117,8 @@ func (m Model) executeCommand(command Command) (Model, tea.Cmd) {
 		m.setQueryText(withTypeFilter(base, command.IssueType))
 	case CommandProjects:
 		return m, func() tea.Msg { return OpenProjectTableMsg{} }
+	case CommandReleases:
+		m.releaseTable = newReleaseTable(m.issues, time.Now())
 	case CommandForget:
 		return m.forgetRecentProject(command.Arg), nil
 	case CommandMouse:
