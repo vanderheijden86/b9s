@@ -1,0 +1,28 @@
+=== RUN   TestQueryTabCompletesPlainLabelAndSearchTerms
+=== RUN   TestQueryTabCompletesPlainLabelAndSearchTerms/label
+=== RUN   TestQueryTabCompletesPlainLabelAndSearchTerms/structured_label
+=== RUN   TestQueryTabCompletesPlainLabelAndSearchTerms/search_term
+=== RUN   TestQueryTabCompletesPlainLabelAndSearchTerms/release_version
+=== RUN   TestQueryTabCompletesPlainLabelAndSearchTerms/unscheduled
+--- PASS: TestQueryTabCompletesPlainLabelAndSearchTerms (0.02s)
+    --- PASS: TestQueryTabCompletesPlainLabelAndSearchTerms/label (0.00s)
+    --- PASS: TestQueryTabCompletesPlainLabelAndSearchTerms/structured_label (0.00s)
+    --- PASS: TestQueryTabCompletesPlainLabelAndSearchTerms/search_term (0.01s)
+    --- PASS: TestQueryTabCompletesPlainLabelAndSearchTerms/release_version (0.00s)
+    --- PASS: TestQueryTabCompletesPlainLabelAndSearchTerms/unscheduled (0.00s)
+=== RUN   TestReleaseQuery
+=== RUN   TestReleaseQuery/release:v0.9.0
+=== RUN   TestReleaseQuery/release:none
+=== RUN   TestReleaseQuery/release:V0.9.01
+=== RUN   TestReleaseQuery/release:none_release:v0.9.0_type:task
+=== RUN   TestReleaseQuery/!release:v0.9.0_type:epic
+--- PASS: TestReleaseQuery (0.02s)
+    --- PASS: TestReleaseQuery/release:v0.9.0 (0.01s)
+    --- PASS: TestReleaseQuery/release:none (0.00s)
+    --- PASS: TestReleaseQuery/release:V0.9.01 (0.00s)
+    --- PASS: TestReleaseQuery/release:none_release:v0.9.0_type:task (0.00s)
+    --- PASS: TestReleaseQuery/!release:v0.9.0_type:epic (0.00s)
+=== RUN   TestReleaseQueryReload
+--- PASS: TestReleaseQueryReload (0.01s)
+PASS
+ok  	github.com/vanderheijden86/b9s/pkg/ui	0.131s

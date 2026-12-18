@@ -1,0 +1,12 @@
+=== RUN   TestViewSwitchingPerformance
+    integration_test.go:333: View switching too slow: 2.166870515s for 600 switches
+--- FAIL: TestViewSwitchingPerformance (2.17s)
+=== RUN   TestViewSwitchingPerformance
+    integration_test.go:333: View switching too slow: 2.102468585s for 600 switches
+--- FAIL: TestViewSwitchingPerformance (2.11s)
+=== RUN   TestViewSwitchingPerformance
+    integration_test.go:333: View switching too slow: 2.226702504s for 600 switches
+--- FAIL: TestViewSwitchingPerformance (2.23s)
+FAIL
+FAIL	github.com/vanderheijden86/b9s/pkg/ui	6.629s
+FAIL

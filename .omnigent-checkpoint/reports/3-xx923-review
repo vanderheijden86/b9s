@@ -1,0 +1,12 @@
+gofmt -l on changed Go files: no paths. git diff --check: exit 0
+ README.md                  |  2 ++
+ docs/ARCHITECTURE.md       |  4 ++-
+ pkg/ui/board.go            |  9 ++++++-
+ pkg/ui/hotkeys.go          |  2 +-
+ pkg/ui/model.go            | 32 +++++++++++++++++++---
+ pkg/ui/query_state.go      | 65 +++++++++++++++++++++++++++++++++++++++++---
+ pkg/ui/query_state_test.go | 67 ++++++++++++++++++++++++++++++++++++++++++++++
+ pkg/ui/tree.go             |  5 +++-
+ pkg/web/server.go          |  2 +-
+ pkg/web/server_test.go     |  1 +
+ 10 files changed, 177 insertions(+), 12 deletions(-)
