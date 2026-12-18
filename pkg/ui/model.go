@@ -1784,6 +1784,7 @@ func (m Model) dispatchMsg(msg tea.Msg) (Model, tea.Cmd) {
 			// commentsLoadErr instead of dropping the whole load (bd-t8j5.18).
 			m.commentsLoadErr = err
 			m.issues = allIssues
+			m.resolveQuery()
 			m.graph.SetIssues(allIssues)
 			m.isLoading = false
 			m.issueMap = make(map[string]*model.Issue, len(allIssues))
@@ -1815,6 +1816,9 @@ func (m Model) dispatchMsg(msg tea.Msg) (Model, tea.Cmd) {
 			m.tree.Build(m.issues)
 			m.tree.SetSize(m.treeLayoutSize())
 			m.tree.SetGlobalIssueMap(m.issueMap)
+			if m.queryState.query.releaseIDs != nil {
+				m.applyFilter()
+			}
 			if err != nil {
 				debug.Log("AllProjectsLoadMsg: comments unavailable: %v", err)
 				m.statusMsg = fmt.Sprintf("All projects: %d issues (comments unavailable)", len(allIssues))
@@ -1932,6 +1936,7 @@ func (m Model) dispatchMsg(msg tea.Msg) (Model, tea.Cmd) {
 		// Eventually these will be removed when all code reads from snapshot
 		m.isLoading = false
 		m.issues = msg.Snapshot.Issues
+		m.resolveQuery()
 		m.graph.SetIssues(msg.Snapshot.Issues)
 		m.issueMap = msg.Snapshot.IssueMap
 		m.countOpen = msg.Snapshot.CountOpen
@@ -2033,6 +2038,9 @@ func (m Model) dispatchMsg(msg tea.Msg) (Model, tea.Cmd) {
 			m.board.SetIssues(boardIssues)
 		}
 		m.board.SetEpicUniverse(m.issues)
+		if m.queryState.query.releaseIDs != nil {
+			m.board.SetIssueQuery(m.queryState.Query())
+		}
 
 		// Restore selection if possible
 		if selectedID != "" {
@@ -5324,12 +5332,20 @@ func (m *Model) passesScopeFilters(issue model.Issue) bool {
 	}
 }
 
+// Refresh the tree's query before a rebuild without moving its cursor to
+// the first hit as SetIssueQuery does on an edit.
+func (m *Model) resolveQuery() {
+	m.queryState.query = m.queryState.Query().WithIssues(m.issues)
+	m.tree.issueQuery = m.queryState.Query()
+}
+
 // setQueryText is the single write path for the cross-view issue query.
 func (m *Model) setQueryText(text string) {
 	// Synchronizing derived views must preserve the caret of an in-place edit.
 	if text != m.queryState.Text() {
 		m.queryState.SetText(text)
 	}
+	m.resolveQuery()
 	m.applyFilter()
 	m.tree.SetIssueQuery(m.queryState.Query(), m.queryState.Find())
 	m.syncTreeToDetail()
@@ -5467,7 +5483,7 @@ func (m Model) queryCompletions() []string {
 	}
 
 	if !strings.Contains(lookupToken, ":") {
-		fields := []string{"assignee:", "branch:", "id:", "label:", "priority:", "project:", "status:", "title:", "type:"}
+		fields := queryFieldNames()
 		matches := make(map[string]string)
 		addMatch := func(value string) {
 			if value == "" || !strings.HasPrefix(strings.ToLower(value), strings.ToLower(lookupToken)) {
@@ -5476,7 +5492,7 @@ func (m Model) queryCompletions() []string {
 			matches[strings.ToLower(value)] = value
 		}
 		for _, field := range fields {
-			addMatch(field)
+			addMatch(field + ":")
 		}
 		for _, issue := range m.issues {
 			for _, value := range issuePlainSearchValues(issue) {
@@ -5505,8 +5521,17 @@ func (m Model) queryCompletions() []string {
 			values[value] = struct{}{}
 		}
 	}
+	if field == QueryFieldRelease {
+		add("none")
+	}
 	for _, issue := range m.issues {
 		switch field {
+		case QueryFieldRelease:
+			if issue.IssueType == model.TypeMilestone {
+				for _, term := range strings.Fields(issue.Title) {
+					add(term)
+				}
+			}
 		case QueryFieldID, QueryFieldBranch:
 			add(issue.ID)
 		case QueryFieldTitle:
@@ -7510,6 +7535,7 @@ func (m Model) applyReload(newIssues []model.Issue, err error, reloadWarnings []
 	}
 
 	m.issues = newIssues
+	m.resolveQuery()
 	m.graph.SetIssues(newIssues)
 	m.isLoading = false
 
@@ -7609,7 +7635,7 @@ func (m Model) applyReload(newIssues []model.Issue, err error, reloadWarnings []
 	}
 
 	// Re-apply persisted label/assignee filters to tree and list after reload (bd-v2lx)
-	if m.labelFilter != "" || m.assigneeFilter != "" {
+	if m.labelFilter != "" || m.assigneeFilter != "" || m.queryState.query.releaseIDs != nil {
 		m.tree.SetLabelFilter(m.labelFilter)
 		m.tree.SetAssigneeFilter(m.assigneeFilter)
 		m.applyFilter()

@@ -62,6 +62,7 @@ type BoardModel struct {
 	// Search state (bv-yg39)
 	searchMode    bool
 	searchQuery   string
+	issueQuery    IssueQuery
 	searchMatches []searchMatch // Cards matching current query
 	searchCursor  int           // Current match index
 
@@ -886,6 +887,7 @@ func (b *BoardModel) IsSearchMode() bool { return b.searchMode }
 
 // StartSearch enters search mode
 func (b *BoardModel) StartSearch() {
+	b.issueQuery = IssueQuery{}
 	b.searchMode = true
 	b.searchQuery = ""
 	b.searchMatches = nil
@@ -894,6 +896,7 @@ func (b *BoardModel) StartSearch() {
 
 // CancelSearch exits search mode and clears results
 func (b *BoardModel) CancelSearch() {
+	b.issueQuery = IssueQuery{}
 	b.searchMode = false
 	b.searchQuery = ""
 	b.searchMatches = nil
@@ -907,6 +910,7 @@ func (b *BoardModel) FinishSearch() {
 
 // SetIssueQuery applies the shared query after the board's filtered issue set changes.
 func (b *BoardModel) SetIssueQuery(query IssueQuery) {
+	b.issueQuery = query
 	b.searchMode = false
 	b.searchQuery = query.Raw()
 	b.updateSearchMatches()
@@ -948,7 +952,10 @@ func (b *BoardModel) updateSearchMatches() {
 	if b.searchQuery == "" {
 		return
 	}
-	query := ParseIssueQuery(b.searchQuery)
+	query := b.issueQuery
+	if query.Raw() != b.searchQuery {
+		query = ParseIssueQuery(b.searchQuery).WithIssues(b.allIssues)
+	}
 	for colIdx, issues := range b.columns {
 		for rowIdx, issue := range issues {
 			if query.Matches(issue) {
