@@ -383,7 +383,9 @@ func WatchFileCmd(w *watcher.Watcher) tea.Cmd {
 // DoltWatchCmd returns a command that waits for Dolt database changes and sends FileChangedMsg.
 func DoltWatchCmd(w *datasource.DoltWatcher) tea.Cmd {
 	return func() tea.Msg {
-		<-w.Changed()
+		if !w.WaitForChange() {
+			return nil
+		}
 		return FileChangedMsg{}
 	}
 }
@@ -6475,6 +6477,7 @@ func (m *Model) showSelfUpdateModal() {
 // Stop cleans up resources (file watcher, instance lock, background worker, etc.)
 // Should be called when the program exits
 func (m *Model) Stop() {
+	m.leaveAllProjectsMode()
 	if m.backgroundWorker != nil {
 		m.backgroundWorker.Stop()
 	}
@@ -6543,14 +6546,7 @@ func (m *Model) enterAllProjectsMode() tea.Cmd {
 		m.backgroundWorker = nil
 	}
 
-	// Clean up previous multi reader
-	if m.multiDoltReader != nil {
-		m.multiDoltReader.Close()
-	}
-	if m.multiDoltWatcher != nil {
-		m.multiDoltWatcher.Stop()
-	}
-
+	m.leaveAllProjectsMode()
 	m.multiDoltReader = reader
 	m.allProjectsMode = true
 	m.tree.SetDecisionLookup(nil)

@@ -5,6 +5,22 @@ import (
 	"time"
 )
 
+func TestDoltWatcherStopBeforeStart(t *testing.T) {
+	closes := 0
+	w := newHashWatcher(func() (string, error) {
+		t.Fatal("stopped watcher polled its closed reader")
+		return "", nil
+	}, func() { closes++ }, time.Hour)
+	w.Stop()
+	w.Stop()
+	if closes != 1 {
+		t.Fatalf("source closed %d times, want exactly once", closes)
+	}
+	if w.Start() == nil {
+		t.Fatal("started a stopped watcher")
+	}
+}
+
 // TestDoltWatcher_NewFailsWithBadAddress verifies that NewDoltWatcher returns a
 // non-nil error when the target address has no Dolt server listening. This test
 // does NOT require B9S_TEST_DOLT_DSN to be set.

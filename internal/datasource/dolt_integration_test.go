@@ -207,11 +207,41 @@ func TestDoltServerSetupUnavailable(t *testing.T) {
 }
 
 func TestDoltServerSetupAvailable(t *testing.T) {
+	addr, result := serveTestPing(t, false)
+	dsn := buildDSN("root", "", addr, "unused_database")
+	for range 3 {
+		requireDoltTestServer(t, dsn)
+	}
+	awaitTestPing(t, result)
+}
+
+func TestMultiDoltReaderClosesReplacedDatabase(t *testing.T) {
+	t.Setenv("BEADS_DOLT_PASSWORD", "")
+	first, firstClosed := serveTestPing(t, true)
+	second, secondClosed := serveTestPing(t, true)
+	reader, err := NewMultiDoltReader([]DoltDBInfo{
+		{Host: first, Database: "same"},
+		{Host: second, Database: "same"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Close()
+	if names := reader.DBNames(); len(names) != 1 || names[0] != "same" {
+		t.Errorf("duplicate database names: %v", names)
+	}
+	awaitTestPing(t, firstClosed)
+	reader.Close()
+	awaitTestPing(t, secondClosed)
+}
+
+func serveTestPing(t *testing.T, expectDatabase bool) (string, <-chan error) {
+	t.Helper()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer listener.Close()
+	t.Cleanup(func() { listener.Close() })
 	result := make(chan error, 1)
 	go func() {
 		conn, err := listener.Accept()
@@ -244,7 +274,7 @@ func TestDoltServerSetupAvailable(t *testing.T) {
 		greeting := append([]byte{10}, []byte("5.7.0\x00")...)
 		greeting = append(greeting, 1, 0, 0, 0)
 		greeting = append(greeting, []byte("12345678\x00")...)
-		greeting = append(greeting, 1, 130, 33, 2, 0, 0, 0, 0)
+		greeting = append(greeting, 9, 130, 33, 2, 0, 0, 0, 0) // Allow CLIENT_CONNECT_WITH_DB.
 		greeting = append(greeting, make([]byte, 10)...)
 		greeting = append(greeting, []byte("abcdefghijkl\x00")...)
 		if err := writePacket(0, greeting); err != nil {
@@ -252,8 +282,8 @@ func TestDoltServerSetupAvailable(t *testing.T) {
 			return
 		}
 		login, err := readPacket()
-		if err == nil && (len(login) < 4 || login[0]&8 != 0) {
-			err = fmt.Errorf("setup login selected a database")
+		if err == nil && (len(login) < 4 || (login[0]&8 != 0) != expectDatabase) {
+			err = fmt.Errorf("expected database selection: %t", expectDatabase)
 		}
 		if err != nil {
 			result <- err
@@ -271,12 +301,25 @@ func TestDoltServerSetupAvailable(t *testing.T) {
 		if err == nil {
 			err = writePacket(1, ok)
 		}
+		if err == nil && expectDatabase {
+			var quit []byte
+			quit, err = readPacket()
+			if err == nil && (len(quit) != 1 || quit[0] != 1) {
+				err = fmt.Errorf("command = %v, want COM_QUIT", quit)
+			}
+			if err == nil {
+				if _, end := conn.Read(make([]byte, 1)); end != io.EOF {
+					err = fmt.Errorf("expected client EOF after COM_QUIT, got %v", end)
+				}
+			}
+		}
 		result <- err
 	}()
-	dsn := buildDSN("root", "", listener.Addr().String(), "unused_database")
-	for range 3 {
-		requireDoltTestServer(t, dsn)
-	}
+	return listener.Addr().String(), result
+}
+
+func awaitTestPing(t *testing.T, result <-chan error) {
+	t.Helper()
 	select {
 	case err := <-result:
 		if err != nil {

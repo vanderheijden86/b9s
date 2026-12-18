@@ -89,6 +89,9 @@ func (w *DoltWatcher) Start() error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 
+	if err := w.ctx.Err(); err != nil {
+		return err
+	}
 	if w.started {
 		return nil
 	}
@@ -108,18 +111,28 @@ func (w *DoltWatcher) Start() error {
 }
 
 // Stop cancels the poll goroutine and closes the underlying DoltReader. It is
-// safe to call Stop multiple times.
+// safe to call Stop multiple times, including before Start.
 func (w *DoltWatcher) Stop() {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 
-	if !w.started {
+	if w.ctx.Err() != nil {
 		return
 	}
 
 	w.cancel()
 	w.closeSource()
 	w.started = false
+}
+
+// WaitForChange lets a pending TUI command exit when its project is closed.
+func (w *DoltWatcher) WaitForChange() bool {
+	select {
+	case <-w.changeCh:
+		return w.ctx.Err() == nil
+	case <-w.ctx.Done():
+		return false
+	}
 }
 
 // Changed returns a channel that receives an empty struct whenever the Dolt

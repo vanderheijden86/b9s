@@ -75,8 +75,14 @@ func NewMultiDoltReader(dbs []DoltDBInfo) (*MultiDoltReader, error) {
 			debug.Log("multi-dolt: skip %s/%s: %v", db.Host, db.Database, err)
 			continue
 		}
+		// Several checkouts can name the same database. The last successful
+		// connection owns the slot, even if a later login fails.
+		if previous := readers[db.Database]; previous != nil {
+			previous.Close()
+		} else {
+			dbNames = append(dbNames, db.Database)
+		}
 		readers[db.Database] = reader
-		dbNames = append(dbNames, db.Database)
 		debug.Log("multi-dolt: connected to %s/%s", db.Host, db.Database)
 	}
 

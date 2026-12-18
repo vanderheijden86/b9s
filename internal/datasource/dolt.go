@@ -25,6 +25,9 @@ func (l debugMySQLLogger) Print(v ...any) {
 
 var initMySQLLogger sync.Once
 
+// The driver can report ErrInvalidConn both during setup and on later queries.
+var errDoltConnect = errors.New("cannot connect to Dolt")
+
 func init() {
 	// Suppress MySQL driver stderr logging on first import (bd-gc9o).
 	initMySQLLogger.Do(func() {
@@ -82,7 +85,7 @@ func NewDoltReader(source DataSource) (*DoltReader, error) {
 
 	if err := db.Ping(); err != nil {
 		db.Close()
-		return nil, fmt.Errorf("cannot connect to Dolt at %s: %w", source.Path, err)
+		return nil, fmt.Errorf("%w at %s: %w", errDoltConnect, addr, err)
 	}
 
 	return &DoltReader{
