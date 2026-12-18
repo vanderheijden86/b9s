@@ -1,0 +1,6 @@
+67/67 exact numbered lines in filename order with matching titles and links. Two ADR 0030 bullets. Base text unchanged.
+Both whitespace checks passed. Clean working tree.
+ docs/ARCHITECTURE.md | 68 ++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 68 insertions(+)
+## omnigent/bd-x2me
+2453f60e66ff532807c7e57825c0cf3a99235ce6
