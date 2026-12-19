@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -183,25 +184,43 @@ func TestIssueWriter_RunBdCmd_RunsInCheckout(t *testing.T) {
 	}
 }
 
+// hungBdLifetime is how long the fake hung bd sleeps before it exits by
+// itself. The hang tests bound a call by this lifetime rather than by a
+// wall-clock budget: a call that returns before it has not waited for bd,
+// whatever the host's speed, while one that blocks on bd (no kill, or Wait
+// held by a pipe the sleep keeps open) cannot return earlier. A fixed
+// wall-clock budget would measure the host: under shared CPU the same code
+// runs several times slower (bd-n1sh). The lifetime sits far above
+// bdRunTimeout plus bdrun's WaitDelay, so a working call never nears it.
+const hungBdLifetime = 30 * time.Second
+
+// writeHungBd writes a fake bd that sleeps for hungBdLifetime and returns
+// its path.
+func writeHungBd(t *testing.T) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "bd")
+	script := fmt.Sprintf("#!/bin/sh\nsleep %d\n", int(hungBdLifetime/time.Second))
+	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
 // TestIssueWriter_RunBdCmd_HungBdReturnsErroredResult proves runBdCmd's
 // bounded ctx (bd-t8j5.20): a bd that never exits must not leave the footer
-// busy forever, but return a BdResultMsg carrying the timeout error within
-// bdRunTimeout plus bdrun's WaitDelay.
+// busy forever, but return a BdResultMsg carrying the timeout error before
+// the hung bd would exit by itself.
 func TestIssueWriter_RunBdCmd_HungBdReturnsErroredResult(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("fake bd script needs a POSIX shell")
 	}
-	binDir := t.TempDir()
-	script := "#!/bin/sh\nsleep 30\n"
-	if err := os.WriteFile(filepath.Join(binDir, "bd"), []byte(script), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	bdPath := writeHungBd(t)
 
 	original := bdRunTimeout
 	bdRunTimeout = 200 * time.Millisecond
 	t.Cleanup(func() { bdRunTimeout = original })
 
-	w := &IssueWriter{bdPath: filepath.Join(binDir, "bd"), available: true}
+	w := &IssueWriter{bdPath: bdPath, available: true}
 	w.SetCheckout(testCheckout(t))
 
 	start := time.Now()
@@ -209,8 +228,8 @@ func TestIssueWriter_RunBdCmd_HungBdReturnsErroredResult(t *testing.T) {
 	msg := cmd()
 	elapsed := time.Since(start)
 
-	if elapsed > 5*time.Second {
-		t.Fatalf("runBdCmd took %v, want it bounded by bdRunTimeout plus WaitDelay, not the 30s sleep", elapsed)
+	if elapsed >= hungBdLifetime {
+		t.Fatalf("runBdCmd took %v, want it to return before the hung bd exits by itself after %v", elapsed, hungBdLifetime)
 	}
 	result, ok := msg.(BdResultMsg)
 	if !ok {
@@ -234,18 +253,14 @@ func TestIssueWriter_RunBatch_TimeoutMessageWarnsOfPartialWrite(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("fake bd script needs a POSIX shell")
 	}
-	binDir := t.TempDir()
-	script := "#!/bin/sh\nsleep 30\n"
-	if err := os.WriteFile(filepath.Join(binDir, "bd"), []byte(script), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	bdPath := writeHungBd(t)
 
 	originalTimeout, originalPerID := bdRunTimeout, batchPerIDBudget
 	bdRunTimeout = 50 * time.Millisecond
 	batchPerIDBudget = 50 * time.Millisecond
 	t.Cleanup(func() { bdRunTimeout, batchPerIDBudget = originalTimeout, originalPerID })
 
-	w := &IssueWriter{bdPath: filepath.Join(binDir, "bd"), available: true}
+	w := &IssueWriter{bdPath: bdPath, available: true}
 	w.SetCheckout(testCheckout(t))
 
 	ids := []string{"bd-1", "bd-2"}
@@ -254,8 +269,8 @@ func TestIssueWriter_RunBatch_TimeoutMessageWarnsOfPartialWrite(t *testing.T) {
 	msg := cmd()
 	elapsed := time.Since(start)
 
-	if elapsed > 5*time.Second {
-		t.Fatalf("runBatch took %v, want it bounded by bdRunTimeout+batchPerIDBudget*len(ids) plus WaitDelay", elapsed)
+	if elapsed >= hungBdLifetime {
+		t.Fatalf("runBatch took %v, want it to return before the hung bd exits by itself after %v", elapsed, hungBdLifetime)
 	}
 	result, ok := msg.(BdResultMsg)
 	if !ok {
