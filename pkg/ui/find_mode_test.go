@@ -169,3 +169,117 @@ func TestCtrlFWithoutQueryOpensQueryBarInFindMode(t *testing.T) {
 		t.Fatalf("find mode has %d hits, want 2", got)
 	}
 }
+
+// findReloadSnapshot hands the tree freshly allocated nodes for issues, as a
+// live reload does, so a match kept from the previous build is a stale pointer.
+func findReloadSnapshot(issues []model.Issue, hash string) *DataSnapshot {
+	roots, nodeMap := buildIssueTreeNodes(issues)
+	issueMap := make(map[string]*model.Issue, len(issues))
+	for i := range issues {
+		issueMap[issues[i].ID] = &issues[i]
+	}
+	return &DataSnapshot{Issues: issues, IssueMap: issueMap, TreeRoots: roots, TreeNodeMap: nodeMap, DataHash: hash}
+}
+
+// retitle returns findModeIssues with the titles in titles replaced.
+func retitle(titles map[string]string) []model.Issue {
+	issues := findModeIssues()
+	for i := range issues {
+		if title, ok := titles[issues[i].ID]; ok {
+			issues[i].Title = title
+		}
+	}
+	return issues
+}
+
+// assertFreshFindHits checks that the find hits are exactly want, in tree
+// order, and that each one is the node the tree holds now, not one left over
+// from the build before the reload.
+func assertFreshFindHits(t *testing.T, tree *TreeModel, want ...string) {
+	t.Helper()
+	var got []string
+	for _, node := range tree.searchMatches {
+		got = append(got, node.Issue.ID)
+		if fresh := tree.issueMap[node.Issue.ID]; fresh != node {
+			t.Errorf("hit %s points at a node from an earlier build", node.Issue.ID)
+		}
+	}
+	if strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Fatalf("find hits = %v, want %v", got, want)
+	}
+	if len(tree.searchMatchIDs) != len(want) {
+		t.Fatalf("highlighted IDs = %v, want exactly %v", tree.searchMatchIDs, want)
+	}
+	for _, id := range want {
+		if !tree.searchMatchIDs[id] {
+			t.Fatalf("hit %s is not highlighted; highlighted = %v", id, tree.searchMatchIDs)
+		}
+	}
+}
+
+// A reload that changes which issues match must move the find hits with it:
+// a hit whose title no longer matches loses its highlight and its n/N stop,
+// and an issue that starts to match gains both. Find mode with no status,
+// label or assignee filter keeps no filter matches, which is the path a
+// rebuild once took without recomputing the hits (bd-wjvh).
+func TestFindHitsFollowReload(t *testing.T) {
+	t.Setenv("B9S_TEST_MODE", "1")
+	reloads := map[string]func(tree *TreeModel, issues []model.Issue){
+		"snapshot": func(tree *TreeModel, issues []model.Issue) {
+			tree.BuildFromSnapshot(findReloadSnapshot(issues, "second"))
+		},
+		"build": func(tree *TreeModel, issues []model.Issue) {
+			tree.Build(issues)
+		},
+	}
+	queries := map[string]string{
+		"text":       "tunnel",
+		"structured": "title:tunnel type:task",
+	}
+	for reloadName, reload := range reloads {
+		for queryName, query := range queries {
+			t.Run(reloadName+"/"+queryName, func(t *testing.T) {
+				tree := NewTreeModel(newTreeTestTheme())
+				tree.SetSize(120, 30)
+				tree.BuildFromSnapshot(findReloadSnapshot(findModeIssues(), "first"))
+				tree.ExpandAll()
+				tree.SetIssueQuery(ParseIssueQuery(query), true)
+				assertFreshFindHits(t, &tree, "ta-1", "tb-2")
+
+				reload(&tree, retitle(map[string]string{"tb-2": "Second chore", "tb-1": "Other tunnel"}))
+
+				assertFreshFindHits(t, &tree, "ta-1", "tb-1")
+				visited := map[string]bool{}
+				for i := 0; i < 4; i++ {
+					tree.NextSearchMatch()
+					visited[tree.SelectedIssue().ID] = true
+				}
+				tree.PrevSearchMatch()
+				visited[tree.SelectedIssue().ID] = true
+				if len(visited) != 2 || !visited["ta-1"] || !visited["tb-1"] {
+					t.Fatalf("n/N visited %v, want only ta-1 and tb-1", visited)
+				}
+			})
+		}
+	}
+}
+
+// A reload that leaves the hits as they were keeps the focused hit, so n
+// after a live refresh steps on from where the user was rather than starting
+// over at the first hit.
+func TestFindHitFocusSurvivesReload(t *testing.T) {
+	t.Setenv("B9S_TEST_MODE", "1")
+	tree := NewTreeModel(newTreeTestTheme())
+	tree.SetSize(120, 30)
+	tree.BuildFromSnapshot(findReloadSnapshot(findModeIssues(), "first"))
+	tree.ExpandAll()
+	tree.SetIssueQuery(ParseIssueQuery("tunnel"), true)
+	tree.NextSearchMatch()
+	focused := tree.searchMatches[tree.SearchMatchIndex()].Issue.ID
+
+	tree.BuildFromSnapshot(findReloadSnapshot(findModeIssues(), "second"))
+
+	if got := tree.searchMatches[tree.SearchMatchIndex()].Issue.ID; got != focused {
+		t.Fatalf("focused hit after reload = %s, want %s", got, focused)
+	}
+}
