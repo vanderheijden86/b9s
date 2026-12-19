@@ -19,7 +19,7 @@ var tsTypes = []any{
 	AgentSession{}, AgentsResponse{}, AgentEvent{}, AgentLogResponse{}, ContextSource{}, ContextLayer{}, AgentContext{},
 	FleetCard{}, FleetStage{}, FleetProject{}, FleetResponse{},
 	MatrixSession{}, MatrixCell{}, MatrixRow{}, Insight{}, MatrixResponse{},
-	TimelineSegment{}, TimelineMarker{}, TimelineLane{}, TimelineResponse{}, CommitInfo{}, CommitsResponse{},
+	TimelineSegment{}, TimelineMarker{}, TimelineLane{}, TimelineResponse{}, CommitInfo{}, CommitsResponse{}, CommitFile{}, CommitDetailResponse{},
 }
 
 var tsWriteOps = []WriteOp{OpStatus, OpClose, OpDelete, OpUpdate, OpCreate, OpComment, OpDefer}

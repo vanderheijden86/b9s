@@ -1,29 +1,43 @@
 // The fleet view: the coding agents that run on the machine b9s web serves,
-// drawn six ways. Board, Agent page, Constellation, Context matrix, Timeline
-// and Projects share one view (#vFleet) and one sub-navigation. The server
+// drawn six ways, and the open project's git log. Board, Agent page,
+// Constellation, Context matrix, Timeline, Projects, Commits and a commit's
+// detail share one view (#vFleet) and one sub-navigation. The server
 // scans the transcripts, so this module only fetches and draws; it polls
 // while the view is on screen and stops when another view takes over.
 
 import type {
-  AgentContext, AgentEvent, AgentLogResponse, AgentSession, FleetCard, FleetProject, FleetResponse, MatrixResponse, MatrixRow, TimelineResponse,
+  AgentContext, AgentEvent, AgentLogResponse, AgentSession, CommitDetailResponse, CommitInfo, CommitsResponse, FleetCard, FleetProject, FleetResponse,
+  MatrixResponse, MatrixRow, TimelineResponse,
 } from "./api.gen";
 import { ApiError, getJSON } from "./api";
 import { get } from "./data";
 import { S } from "./state";
 import { $opt, esc, parseTime } from "./util";
 
-export type FleetPage = "board" | "agent" | "constellation" | "context" | "timeline" | "projects";
+export type FleetPage = "board" | "agent" | "constellation" | "context" | "timeline" | "projects" | "commits" | "commit";
+/** the pages that open from a list rather than from the navigation bar */
+type DetailPage = "agent" | "commit";
+type RootPage = Exclude<FleetPage, DetailPage>;
+const isDetail = (p: FleetPage): p is DetailPage => p === "agent" || p === "commit";
 
-const PAGES: { id: Exclude<FleetPage, "agent">; label: string }[] = [
+const PAGES: { id: RootPage; label: string }[] = [
   { id: "board", label: "Fleet" },
   { id: "context", label: "Context" },
   { id: "constellation", label: "Constellation" },
   { id: "timeline", label: "Timeline" },
   { id: "projects", label: "Projects" },
+  { id: "commits", label: "Commits" },
 ];
+
+const COMMITS_LIMIT = 100;
 
 const POLL_MS = 3000;
 const KINDS = ["TASK", "USER", "AI", "TOOL", "RESULT", "BD", "CTX", "ERR"] as const;
+
+interface CommitPage {
+  detail: CommitDetailResponse | null;
+  error: string;
+}
 
 interface AgentPage {
   session: AgentSession | null;
@@ -34,12 +48,15 @@ interface AgentPage {
 
 const F = {
   page: "board" as FleetPage,
-  /** the page the agent page returns to */
-  from: "board" as Exclude<FleetPage, "agent">,
+  /** the page a detail page returns to */
+  from: "board" as RootPage,
   agentId: "",
+  commitHash: "",
   fleet: null as FleetResponse | null,
   matrix: null as MatrixResponse | null,
   timeline: null as TimelineResponse | null,
+  commits: null as CommitsResponse | null,
+  commit: { detail: null, error: "" } as CommitPage,
   hours: 2,
   agent: { session: null, log: null, ctx: null, error: "" } as AgentPage,
   kinds: new Set<string>(KINDS),
@@ -58,7 +75,8 @@ async function load(): Promise<void> {
   const mine = ++seq;
   const page = F.page;
   try {
-    if (page === "board" || page === "projects" || page === "constellation") {
+    // The commit pages name each commit's agents, and the fleet scan holds their names.
+    if (page === "board" || page === "projects" || page === "constellation" || page === "commits" || page === "commit") {
       const fleet = await getJSON<FleetResponse>("api/fleet");
       if (mine !== seq) return;
       F.fleet = fleet;
@@ -73,6 +91,18 @@ async function load(): Promise<void> {
       if (mine !== seq) return;
       F.timeline = timeline;
     }
+    if (page === "commits") {
+      const commits = await getJSON<CommitsResponse>("api/commits?limit=" + COMMITS_LIMIT);
+      if (mine !== seq) return;
+      F.commits = commits;
+    }
+    // A commit never changes, so a poll reads it once.
+    if (page === "commit" && F.commit.detail?.commit.hash !== F.commitHash) {
+      const detail = await getJSON<CommitDetailResponse>("api/commit?hash=" + encodeURIComponent(F.commitHash));
+      if (mine !== seq) return;
+      F.commit = { detail, error: "" };
+      F.commitHash = detail.commit.hash;
+    }
     if (page === "agent") {
       const id = encodeURIComponent(F.agentId);
       const [session, log, ctx] = await Promise.all([
@@ -86,7 +116,8 @@ async function load(): Promise<void> {
     F.error = "";
   } catch (e) {
     if (mine !== seq) return;
-    if (page === "agent" && e instanceof ApiError && e.status === 404) F.agent = { session: null, log: null, ctx: null, error: "This session is gone: its transcript is older than the scan window." };
+    if (page === "commit" && e instanceof ApiError && e.status === 404) F.commit = { detail: null, error: "This commit is not in the project's repository." };
+    else if (page === "agent" && e instanceof ApiError && e.status === 404) F.agent = { session: null, log: null, ctx: null, error: "This session is gone: its transcript is older than the scan window." };
     else F.error = e instanceof Error ? e.message : String(e);
   }
   F.loading = false;
@@ -104,8 +135,8 @@ function ensurePolling(): void {
   }, POLL_MS);
 }
 
-function go(page: FleetPage): void {
-  if (page !== "agent") F.from = page;
+function go(page: RootPage): void {
+  F.from = page;
   F.page = page;
   F.error = "";
   F.loading = true;
@@ -116,7 +147,7 @@ function go(page: FleetPage): void {
 
 /** openAgent shows one session's page, as a click on an agent chip does. */
 export function openAgent(id: string): void {
-  if (F.page !== "agent") F.from = F.page;
+  if (!isDetail(F.page)) F.from = F.page;
   F.agentId = id;
   F.agent = { session: null, log: null, ctx: null, error: "" };
   F.page = "agent";
@@ -126,9 +157,21 @@ export function openAgent(id: string): void {
   void load();
 }
 
-/** fleetBack steps the agent page back to the page it came from. It reports whether it used the key. */
+/** openCommit shows one commit's detail, as a click on a row of the Commits page does. */
+export function openCommit(hash: string): void {
+  if (!isDetail(F.page)) F.from = F.page;
+  F.commitHash = hash;
+  F.commit = { detail: null, error: "" };
+  F.page = "commit";
+  F.loading = true;
+  lastSig = "";
+  draw();
+  void load();
+}
+
+/** fleetBack steps a detail page back to the page it came from. It reports whether it used the key. */
 export function fleetBack(): boolean {
-  if (S.view !== "fleet" || F.page !== "agent") return false;
+  if (S.view !== "fleet" || !isDetail(F.page)) return false;
   go(F.from);
   return true;
 }
@@ -136,7 +179,7 @@ export function fleetBack(): boolean {
 /** renderFleet draws the view; render() calls it when the view is on screen. */
 export function renderFleet(): void {
   ensurePolling();
-  if (!F.fleet && !F.matrix && !F.timeline && !F.agent.session && !F.loading) { F.loading = true; void load(); }
+  if (!F.fleet && !F.matrix && !F.timeline && !F.commits && !F.commit.detail && !F.agent.session && !F.loading) { F.loading = true; void load(); }
   draw();
 }
 
@@ -437,6 +480,71 @@ function projectInsights(ps: FleetProject[]): { title: string; text: string }[] 
   return out;
 }
 
+/* ================= W7 commits ================= */
+
+const day = (iso: string): string => {
+  const t = parseTime(iso);
+  return t ? new Date(t).toLocaleDateString([], { month: "short", day: "numeric" }) : "";
+};
+
+function issueLinks(ids: string[]): string {
+  if (!ids.length) return `<span class="fl-norefs" title="No Refs:, Closes: or Fixes: trailer">⚠ no Refs</span>`;
+  return ids.map(id => (get(id) ? `<button class="fl-id" data-nav="${esc(id)}">${esc(id)}</button>` : `<span class="fl-id">${esc(id)}</span>`)).join(" ");
+}
+
+function agentChips(c: CommitInfo, by: Map<string, AgentSession>): string {
+  return c.agents.map(id => by.get(id)).filter((s): s is AgentSession => !!s).map(chip).join("");
+}
+
+function commitsHTML(): string {
+  const list = F.commits;
+  if (!list) return empty("Reading the git log…");
+  if (!list.commits.length) return empty("This repository has no commits yet.");
+  const by = sessionsById();
+  const rows = list.commits.map(c => `<tr>`
+    + `<td class="fl-hash"><button data-fl-commit="${esc(c.hash)}" title="Open ${esc(c.short)}">${esc(c.short)}</button></td>`
+    + `<td class="fl-when" title="${esc(c.time)}">${esc(day(c.time))} ${esc(clock(c.time))}</td>`
+    + `<td class="fl-subj"><button data-fl-commit="${esc(c.hash)}">${esc(c.subject)}</button>${c.refs.map(r => `<span class="fl-ref">${esc(r)}</span>`).join("")}</td>`
+    + `<td class="fl-iss">${issueLinks(c.issues)}</td>`
+    + `<td class="fl-who2">${agentChips(c, by) || `<span class="fl-mut">${esc(c.author)}</span>`}</td></tr>`).join("");
+  return `<div class="fl-scroll"><div class="fl-note"><span class="fl-path">${esc(list.repo)}</span> · last ${list.commits.length} commits · the agent is the session that worked in the project at the time</div>`
+    + `<div class="fl-tablewrap"><table class="fl-commits"><thead><tr><th>Commit</th><th>When</th><th>Subject</th><th>Issues</th><th>Agent</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+}
+
+/* ================= W8 commit detail ================= */
+
+function diffLine(line: string): string {
+  const cls = line.startsWith("+++") || line.startsWith("---") || line.startsWith("diff ") || line.startsWith("index ") ? "fh"
+    : line.startsWith("@@") ? "hk" : line.startsWith("+") ? "ad" : line.startsWith("-") ? "de" : "";
+  return cls ? `<span class="${cls}">${esc(line)}</span>` : esc(line);
+}
+
+function commitHTML(): string {
+  const back = `<button data-fl="back">‹ ${esc(PAGES.find(p => p.id === F.from)?.label ?? "Back")}</button>`;
+  const cp = F.commit;
+  if (cp.error) return `<div class="fl-bar2">${back}</div>${empty(cp.error)}`;
+  const d = cp.detail;
+  if (!d) return `<div class="fl-bar2">${back}</div>${empty("Reading the commit…")}`;
+  const c = d.commit;
+  const row = (label: string, value: string) => value ? `<div class="fl-kv"><span>${label}</span><span>${value}</span></div>` : "";
+  const added = d.files.reduce((n, f) => n + f.added, 0), deleted = d.files.reduce((n, f) => n + f.deleted, 0);
+  const files = d.files.map(f => `<div class="fl-file"><span class="fl-path" title="${esc(f.path)}">${esc(f.path)}</span>`
+    + (f.binary ? `<span class="fl-mut">binary</span>` : `<span class="ad">+${f.added}</span><span class="de">−${f.deleted}</span>`) + `</div>`).join("");
+  const agents = agentChips(c, sessionsById());
+  return `<div class="fl-bar2">${back}<span class="fl-title"><b class="fl-path">${esc(c.short)}</b><b>${esc(c.subject)}</b></span></div>`
+    + `<div class="fl-commitgrid"><section class="fl-col">`
+    + `<div class="fl-eyebrow">Commit</div>`
+    + row("Hash", `<span class="fl-path">${esc(c.hash)}</span>`) + row("Author", `${esc(c.author)}${d.email ? ` <span class="fl-mut">&lt;${esc(d.email)}&gt;</span>` : ""}`)
+    + row("When", `${esc(day(c.time))} ${esc(clock(c.time, true))}`) + row("Parents", d.parents.map(p => `<button class="fl-plink" data-fl-commit="${esc(p)}">${esc(p.slice(0, 8))}</button>`).join(" ") || "root commit")
+    + row("Refs", c.refs.map(r => `<span class="fl-ref">${esc(r)}</span>`).join(""))
+    + row("Issues", issueLinks(c.issues))
+    + `<div class="fl-eyebrow">Agent</div>${agents || `<div class="fl-mut">No session worked in this project at the time.</div>`}`
+    + (d.body ? `<div class="fl-eyebrow">Message</div><pre class="fl-msg">${esc(d.body)}</pre>` : "")
+    + `<div class="fl-eyebrow">Files · ${d.files.length} · <span class="ad">+${added}</span> <span class="de">−${deleted}</span></div>${files}`
+    + `</section><section class="fl-col"><div class="fl-eyebrow">Diff${d.truncated ? " · cut at 4000 lines" : ""}</div>`
+    + `<pre class="fl-diff">${d.diff ? d.diff.split("\n").map(diffLine).join("\n") : "No changes."}</pre></section></div>`;
+}
+
 /* ================= frame ================= */
 
 function pageHTML(): string {
@@ -448,6 +556,8 @@ function pageHTML(): string {
     case "context": return matrixHTML();
     case "timeline": return timelineHTML();
     case "projects": return projectsHTML();
+    case "commits": return commitsHTML();
+    case "commit": return commitHTML();
   }
 }
 
@@ -462,9 +572,9 @@ function summary(): string {
 function draw(): void {
   const host = $opt("#vFleet");
   if (!host || host.hidden) return;
-  const tab = F.page === "agent" ? F.from : F.page;
-  const nav = F.page === "agent" ? "" : `<nav class="fl-nav" aria-label="Fleet pages">${PAGES.map(p => `<button class="${p.id === tab ? "on" : ""}" data-fl="${p.id}" aria-current="${p.id === tab ? "page" : "false"}">${p.label}</button>`).join("")}${summary()}</nav>`;
-  const html = nav + `<div class="fl-body" id="flBody">${F.loading && !F.fleet && !F.matrix && !F.timeline && F.page !== "agent" ? empty("Reading agent sessions…") : pageHTML()}</div>`;
+  const tab = isDetail(F.page) ? F.from : F.page;
+  const nav = isDetail(F.page) ? "" : `<nav class="fl-nav" aria-label="Fleet pages">${PAGES.map(p => `<button class="${p.id === tab ? "on" : ""}" data-fl="${p.id}" aria-current="${p.id === tab ? "page" : "false"}">${p.label}</button>`).join("")}${summary()}</nav>`;
+  const html = nav + `<div class="fl-body" id="flBody">${F.loading && !F.fleet && !F.matrix && !F.timeline && !F.commits && !isDetail(F.page) ? empty("Reading agent sessions…") : pageHTML()}</div>`;
   // A poll that changed nothing must not redraw: it would close open log details and reset scrolling.
   const sig = F.page + "|" + F.hours + "|" + [...F.kinds].join() + "|" + html;
   if (sig === lastSig) return;
@@ -486,8 +596,10 @@ document.addEventListener("click", ev => {
   const t = ev.target as HTMLElement;
   const agent = t.closest<HTMLElement>("[data-fl-agent]");
   if (agent) { openAgent(agent.dataset.flAgent!); return; }
+  const commit = t.closest<HTMLElement>("[data-fl-commit]");
+  if (commit) { openCommit(commit.dataset.flCommit!); return; }
   const nav = t.closest<HTMLElement>("[data-fl]");
-  if (nav) { const page = nav.dataset.fl!; if (page === "back") go(F.from); else go(page as FleetPage); return; }
+  if (nav) { const page = nav.dataset.fl!; if (page === "back") go(F.from); else go(page as RootPage); return; }
   const kind = t.closest<HTMLElement>("[data-fl-kind]");
   if (kind) {
     const v = kind.dataset.flKind!;

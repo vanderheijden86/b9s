@@ -5,6 +5,7 @@ package gitlog
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os/exec"
 	"regexp"
@@ -171,8 +172,22 @@ type Detail struct {
 
 const maxDiffLines = 4000
 
+// ErrUnknownCommit says the repository holds no single commit by that name.
+var ErrUnknownCommit = errors.New("no such commit")
+
 // Show reads one commit's message, numstat and patch.
 func Show(ctx context.Context, dir, hash string) (Detail, error) {
+	// --verify --quiet exits 1 with no output when the name resolves to no
+	// single commit (missing or an ambiguous short hash). Any other failure is
+	// git's own and keeps its message.
+	resolved, err := exec.CommandContext(ctx, "git", "-C", dir, "rev-parse", "--verify", "--quiet", hash+"^{commit}").Output()
+	if err != nil {
+		if ee, ok := err.(*exec.ExitError); ok && ee.ExitCode() == 1 && len(ee.Stderr) == 0 {
+			return Detail{}, fmt.Errorf("%s: %w", hash, ErrUnknownCommit)
+		}
+		return Detail{}, gitErr(err)
+	}
+	hash = strings.TrimSpace(string(resolved))
 	out, err := exec.CommandContext(ctx, "git", "-C", dir, "show", "--no-color", "--numstat", "--format="+logFormat, hash).Output()
 	if err != nil {
 		return Detail{}, gitErr(err)
