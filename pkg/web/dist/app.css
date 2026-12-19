@@ -251,6 +251,25 @@
   .gnode .l2 { padding-left: 0; }
   .gsec { padding: 10px 16px 4px; font-size: 0.846rem; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; display: flex; gap: 8px; }
   .gsec b { color: var(--dim); font-weight: 500; }
+  /* releases: one card per milestone; the title and each epic are 44 px links */
+  .rls { margin: 6px 12px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface-1); overflow: hidden; }
+  .rls a { color: inherit; text-decoration: none; }
+  .rlh { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 12px; font-weight: 700; color: var(--text); }
+  .rlh .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rls .ei { flex: none; color: var(--muted); font-family: var(--mono); font-size: 0.885rem; font-weight: 400; }
+  .rst { flex: none; display: inline-flex; align-items: center; gap: 5px; font-size: 0.846rem; font-weight: 500; color: var(--text-soft); }
+  .rst::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--sc, var(--muted)); }
+  .rlm { padding: 0 12px 6px; font-size: 0.885rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px; }
+  .rls .ep { height: 3px; margin: 0 12px 8px; background: var(--line); border-radius: 2px; overflow: hidden; }
+  .rls .ep i { display: block; height: 100%; background: var(--accent); }
+  .rlist { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line-soft); }
+  .rle { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 12px; border-bottom: 1px solid var(--row-rule); }
+  .rlist li:last-child .rle { border-bottom: 0; }
+  .rle .x { flex: 1; min-width: 0; }
+  .rle .t { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-soft); }
+  .rle .rlw { display: block; font-size: 0.846rem; color: var(--priority); }
+  .rle .n { flex: none; color: var(--muted); font-size: 0.885rem; }
+  .empty code { font-family: var(--mono); color: var(--text-soft); }
 
   /* ---------- sheets ---------- */
   .detail {
