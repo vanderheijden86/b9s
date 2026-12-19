@@ -1,0 +1,12 @@
+{"task":"bd-xx9w.4.1","base":"origin/main b2f3899111b19ec6fd43b47caf5ad3b972733591",
+ "env":{"go":"go1.25.5 linux/amd64","node":"v22.24.0","playwright":"1.63.0","native_runtime_sha256":"0db9528e2b8655fa006697cec1cbcea1472c32f178e23da14f604ded9a5b8b8f"},
+ "runs":[
+  {"argv":["go","build","./..."],"exit":0},
+  {"argv":["go","vet","./..."],"exit":0},
+  {"argv":["make","test-stable"],"exit":0,"packages_ok":27,"packages_failed":0},
+  {"argv":["go","test","./pkg/web","-run","Release"],"counts":{"passed":5,"failed":0,"skipped":0,"interrupted":0,"unrun":0}},
+  {"argv":["npx","playwright","test","tests/releases.spec.ts","--project","pixel","--project","iphone","--workers=2"],"report":"/tmp/rel-run3.json","counts":{"passed":14,"failed":0,"skipped":0,"interrupted":0,"unrun":0}},
+  {"argv":["npx","playwright","test","--project","tokens","--project","pixel","--project","iphone","--project","desktop","--project","ipad","--workers=3"],"report":"/tmp/gate.json","counts":{"passed":604,"failed":30,"skipped":24,"interrupted":0,"unrun":0}},
+  {"argv":["npx","playwright","test","tests/accessibility.spec.ts","tests/mermaid.spec.ts","--project","pixel","--project","desktop","--workers=1"],"branch":{"passed":20,"failed":0,"skipped":1,"interrupted":0,"unrun":0},"origin_main":{"passed":20,"failed":0,"skipped":1,"interrupted":0,"unrun":0}},
+  {"argv":["npx","playwright","test","tests/keys.spec.ts","tests/read.spec.ts","--project","desktop","--project","ipad","--project","iphone","-g","TUI|flat list: type queries|comments default to newest","--workers=1"],"report":"/tmp/rest.json","counts":{"passed":7,"failed":1,"skipped":0,"interrupted":0,"unrun":0},"note":"failure is ipad TUI builtinKeys; fails identically on origin/main (bd-rn8a)"}
+ ]}
