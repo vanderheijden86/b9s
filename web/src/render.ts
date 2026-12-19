@@ -3,7 +3,7 @@
 // render never has to rebind anything.
 
 import * as api from "./api";
-import type { Issue } from "./api.gen";
+import type { Issue, Release } from "./api.gen";
 import { D, ancestors, blocksOf, descendants, eff, get, isReady, kids, laneOf, openBlockers, pool, progress, projectOf, shortId, type Item } from "./data";
 import { DEFAULT_CHIPS, PC, S, SORTS, chipRowVisible, currentEditRead, laneHeight, listLayout, matches, nextLaneHeight, pinnedQueries, queryString, stOf, textMatches, treeRows, tyOf, typeTerms, type LaneHeight, type TreeRow } from "./state";
 import { syncHistory } from "./nav";
@@ -82,7 +82,7 @@ export function render(selectedTreeRow?: HTMLElement | null): void {
     ? cachedDetailPlace
     : currentPlace;
   renderHeader(); renderChips(); renderBar(); renderStale();
-  (["tree", "board", "search", "more", "graph", "memory"] as const).forEach(v => { $("#v" + v[0].toUpperCase() + v.slice(1)).hidden = S.view !== v; });
+  (["tree", "board", "search", "more", "graph", "memory", "releases"] as const).forEach(v => { $("#v" + v[0].toUpperCase() + v.slice(1)).hidden = S.view !== v; });
   if (S.view === "tree") {
     if (selectedTreeRow) {
       $opt("#treeRows .row.sel")?.classList.remove("sel");
@@ -94,6 +94,7 @@ export function render(selectedTreeRow?: HTMLElement | null): void {
   if (S.view === "search") renderSearch();
   if (S.view === "more") renderMore();
   if (S.view === "graph") renderGraph();
+  if (S.view === "releases") renderReleases();
   if (S.view === "memory") renderMemory();
   renderDetail(was);
   syncQuery();
@@ -185,7 +186,7 @@ function renderBar(): void {
   }
   el.className = "bar";
   const tab = (v: string, g: string, l: string) => {
-    const on = S.view === v || (v === "more" && S.view === "graph");
+    const on = S.view === v || (v === "more" && (S.view === "graph" || S.view === "releases"));
     return `<button class="${on ? "on" : ""}" data-view="${v}" aria-current="${on ? "page" : "false"}"><span class="g" aria-hidden="true">${g}</span>${l}</button>`;
   };
   el.innerHTML = brand + (listLayout() ? tab("tree", "☰", "List") : tab("tree", "≣", "Tree")) + tab("board", "▥", "Board") + tab("memory", "◇", "Memory") + tab("search", "⌕", "Search") + tab("more", "⋯", "More") + foot;
@@ -733,6 +734,7 @@ function renderMore(): void {
     + it("identity", "@", "Acting as", "author of your issues and comments", D.actor || "unknown")
     + `<div class="sec">Views</div>`
     + it("graph", "⋔", "Dependency graph", "blocked-by and blocks from the cursor", null)
+    + it("releases", "◆", "Releases", "state, progress and epics of each milestone", String(D.releases.filter(r => r.state !== "released").length) + " open")
     + it("treeopts", "≣", "Tree options", "sort, columns, wrap, text size, expand and collapse all", null)
     + it("boardopts", "▥", "Board options", "group, epic lanes, folded columns", S.board.group)
     + it("follow", "F", "Follow mode", "jump to each issue a live change touches", S.follow ? "on" : "off", S.follow)
@@ -744,6 +746,59 @@ function renderMore(): void {
     + it("help", "?", "Gestures", "every gesture and its TUI key", null)
     + `<div class="sec">About</div>`
     + it("about", "ⓘ", "b9s version", "the release and the commit it was built from", buildLabel());
+}
+
+/** RELEASE_STATES name model.ReleaseState for people, with the token that colours its badge. */
+const RELEASE_STATES: Record<string, { w: string; c: string }> = {
+  overdue: { w: "Overdue", c: "var(--danger)" },
+  planned: { w: "Planned", c: "var(--progress)" },
+  ready_to_ship: { w: "Ready to ship", c: "var(--open)" },
+  released: { w: "Released", c: "var(--muted)" },
+};
+
+const stripTitle = (t: string) => t.replace(/^\[[^\]]+\]\s*/, "");
+
+function releaseDate(iso: string): string {
+  const d = iso ? new Date(iso) : null;
+  return d && !isNaN(+d) ? `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}` : "";
+}
+
+/**
+ * releaseHTML is one release card. Its title and each epic are links to the
+ * issue's detail, so a release page link can be opened in a new tab as well
+ * as tapped. The bar fills with the issues below the epics, or with the
+ * epics when they have none.
+ */
+function releaseHTML(r: Release): string {
+  const st = RELEASE_STATES[r.state] || { w: r.state, c: "var(--muted)" };
+  const href = (id: string) => `#/releases/${encodeURIComponent(id)}`;
+  const [done, all] = r.issues_total ? [r.issues_done, r.issues_total] : [r.epics_done, r.epics_total];
+  const pct = all ? Math.round((100 * done) / all) : 0;
+  const when = r.state === "released" ? (r.closed_at ? `released ${releaseDate(r.closed_at)}` : "") : r.due ? `due ${releaseDate(r.due)}` : "no due date";
+  const meta = [when, `${r.epics_done}/${r.epics_total} epics`, `${r.issues_done}/${r.issues_total} issues`].filter(Boolean).map(esc).join("<span>·</span>");
+  const epics = r.epics.map(e => {
+    const i = get(e.id);
+    const shared = e.shared_with.length ? `<small class="rlw">also in ${e.shared_with.map(x => esc(shortId(x))).join(", ")}</small>` : "";
+    return `<li><a class="rle" href="${href(e.id)}" data-open="${esc(e.id)}">${statusDotHTML(i ? eff(i) : e.status)}<span class="ei">${esc(shortId(e.id))}</span>`
+      + `<span class="x"><span class="t">${esc(stripTitle(e.title))}</span>${shared}</span><span class="n">${e.total ? `${e.done}/${e.total}` : e.closed_like ? "done" : "–"}</span></a></li>`;
+  }).join("");
+  const title = stripTitle(r.title);
+  return `<article class="rls" data-id="${esc(r.id)}" aria-label="Release ${esc(title)}, ${esc(st.w)}">`
+    + `<a class="rlh" href="${href(r.id)}" data-open="${esc(r.id)}"><span class="ei">${esc(shortId(r.id))}</span><span class="t">${esc(title)}</span><span class="rst" style="--sc:${st.c}">${esc(st.w)}</span></a>`
+    + `<div class="rlm">${meta}</div>`
+    + `<div class="ep" role="progressbar" aria-label="${esc(title)} progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>`
+    + (epics ? `<ul class="rlist" aria-label="Epics in ${esc(title)}">${epics}</ul>` : `<div class="rlm">No epics yet: bd dep add ${esc(r.id)} EPIC</div>`)
+    + `</article>`;
+}
+
+function renderReleases(): void {
+  const v = $("#vReleases"), keep = $opt("#relList")?.scrollTop ?? 0;
+  const open = D.releases.filter(r => r.state !== "released"), done = D.releases.filter(r => r.state === "released");
+  const sec = (label: string, rs: Release[]) => rs.length ? `<div class="gsec">${label} <b>${rs.length}</b></div>${rs.map(releaseHTML).join("")}` : "";
+  v.innerHTML = `<div class="scroll" id="relList">${D.releases.length
+    ? sec("Open", open) + sec("Released", done)
+    : `<div class="empty">No releases. A release is a milestone issue that depends on its epics:<br><code>bd create -t milestone</code>, then <code>bd dep add RELEASE EPIC</code>.</div>`}</div>`;
+  $("#relList").scrollTop = keep;
 }
 
 interface GRow { id: string; depth: number; cycle: boolean }

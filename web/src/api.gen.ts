@@ -50,9 +50,34 @@ export interface Snapshot {
   version: number;
   project: ProjectInfo;
   issues: Issue[];
+  releases: Release[];
   actor: string;
   people: Person[];
   health: Health;
+}
+
+export interface Release {
+  id: string;
+  title: string;
+  status: string;
+  state: string;
+  due: string;
+  closed_at: string;
+  epics_done: number;
+  epics_total: number;
+  issues_done: number;
+  issues_total: number;
+  epics: ReleaseEpic[];
+}
+
+export interface ReleaseEpic {
+  id: string;
+  title: string;
+  status: string;
+  closed_like: boolean;
+  done: number;
+  total: number;
+  shared_with: string[];
 }
 
 export interface ProjectInfo {
