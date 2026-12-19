@@ -121,6 +121,7 @@ function pagePane(): HTMLElement | null {
   if (S.view === "graph") return $opt("#gList");
   if (S.view === "search") return $opt("#sList");
   if (S.view === "more") return $opt("#moreList");
+  if (S.view === "releases") return $opt("#relList");
   return null;
 }
 

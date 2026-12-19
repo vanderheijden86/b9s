@@ -107,9 +107,43 @@ type Snapshot struct {
 	Version uint64      `json:"version"`
 	Project ProjectInfo `json:"project"`
 	Issues  []Issue     `json:"issues"`
-	Actor   string      `json:"actor"`
-	People  []Person    `json:"people"`
-	Health  Health      `json:"health"`
+	// Releases are the project's milestones with their epics (ADR 0026),
+	// derived on the server with the TUI's rules.
+	Releases []Release `json:"releases"`
+	Actor    string    `json:"actor"`
+	People   []Person  `json:"people"`
+	Health   Health    `json:"health"`
+}
+
+// Release is one milestone on the releases page. State is one of planned,
+// overdue, ready_to_ship and released (model.ReleaseState). The epic counts
+// cover the epics the release depends on, and the issue counts every issue
+// below those epics, as the board's epic cell counts them.
+type Release struct {
+	ID          string        `json:"id"`
+	Title       string        `json:"title"`
+	Status      string        `json:"status"`
+	State       string        `json:"state"`
+	Due         string        `json:"due"`
+	ClosedAt    string        `json:"closed_at"`
+	EpicsDone   int           `json:"epics_done"`
+	EpicsTotal  int           `json:"epics_total"`
+	IssuesDone  int           `json:"issues_done"`
+	IssuesTotal int           `json:"issues_total"`
+	Epics       []ReleaseEpic `json:"epics"`
+}
+
+// ReleaseEpic is one epic of a release. Done and Total count the issues
+// below it. SharedWith names the other open releases that also hold it, a
+// state ADR 0026 forbids but a plain bd dep add can still create.
+type ReleaseEpic struct {
+	ID         string   `json:"id"`
+	Title      string   `json:"title"`
+	Status     string   `json:"status"`
+	ClosedLike bool     `json:"closed_like"`
+	Done       int      `json:"done"`
+	Total      int      `json:"total"`
+	SharedWith []string `json:"shared_with"`
 }
 
 // ProjectInfo describes the project on screen.

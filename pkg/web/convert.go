@@ -1,6 +1,7 @@
 package web
 
 import (
+	"sort"
 	"time"
 
 	"github.com/vanderheijden86/b9s/pkg/model"
@@ -110,6 +111,108 @@ func convertIssue(src *model.Issue, status map[string]model.Status) Issue {
 		dst.Ready = !dst.Blocked
 	}
 	return dst
+}
+
+// convertReleases builds the releases page from model.BuildReleases, so a
+// release's state and epics mean what they mean in the TUI. Open releases
+// come first by due date, undated last, then released ones, the most
+// recently closed first.
+func convertReleases(issues []model.Issue, now time.Time) []Release {
+	releases := model.BuildReleases(issues, now)
+	children := map[string][]string{}
+	closed := make(map[string]bool, len(issues))
+	for i := range issues {
+		closed[issues[i].ID] = ui.IsClosedLike(issues[i].Status)
+		for _, dep := range issues[i].Dependencies {
+			if dep != nil && dep.Type == model.DepParentChild && dep.DependsOnID != "" {
+				children[dep.DependsOnID] = append(children[dep.DependsOnID], issues[i].ID)
+				break
+			}
+		}
+	}
+	holders := map[string][]string{}
+	for _, r := range releases {
+		if r.State == model.ReleaseReleased {
+			continue
+		}
+		for _, e := range r.Epics {
+			holders[e.ID] = append(holders[e.ID], r.Issue.ID)
+		}
+	}
+
+	out := make([]Release, 0, len(releases))
+	for _, r := range releases {
+		dst := Release{
+			ID:       r.Issue.ID,
+			Title:    r.Issue.Title,
+			Status:   string(r.Issue.Status),
+			State:    string(r.State),
+			Due:      formatTimePtr(r.Issue.DueDate),
+			ClosedAt: formatTimePtr(r.Issue.ClosedAt),
+			Epics:    make([]ReleaseEpic, 0, len(r.Epics)),
+		}
+		for _, e := range r.Epics {
+			re := ReleaseEpic{
+				ID:         e.ID,
+				Title:      e.Title,
+				Status:     string(e.Status),
+				ClosedLike: ui.IsClosedLike(e.Status),
+				SharedWith: []string{},
+			}
+			seen := map[string]bool{e.ID: true}
+			stack := append([]string(nil), children[e.ID]...)
+			for len(stack) > 0 {
+				id := stack[len(stack)-1]
+				stack = stack[:len(stack)-1]
+				if seen[id] {
+					continue
+				}
+				seen[id] = true
+				re.Total++
+				if closed[id] {
+					re.Done++
+				}
+				stack = append(stack, children[id]...)
+			}
+			if r.State != model.ReleaseReleased {
+				for _, other := range holders[e.ID] {
+					if other != r.Issue.ID {
+						re.SharedWith = append(re.SharedWith, other)
+					}
+				}
+			}
+			dst.EpicsTotal++
+			if re.ClosedLike {
+				dst.EpicsDone++
+			}
+			dst.IssuesTotal += re.Total
+			dst.IssuesDone += re.Done
+			dst.Epics = append(dst.Epics, re)
+		}
+		out = append(out, dst)
+	}
+	sort.SliceStable(out, func(i, j int) bool { return releaseBefore(out[i], out[j]) })
+	return out
+}
+
+// releaseBefore orders the releases page. The times are RFC 3339 in UTC, so
+// they compare as strings.
+func releaseBefore(a, b Release) bool {
+	aDone, bDone := a.State == string(model.ReleaseReleased), b.State == string(model.ReleaseReleased)
+	switch {
+	case aDone != bDone:
+		return bDone
+	case aDone:
+		if a.ClosedAt != b.ClosedAt {
+			return a.ClosedAt > b.ClosedAt
+		}
+	case a.Due != b.Due:
+		if a.Due == "" || b.Due == "" {
+			return b.Due == ""
+		}
+		return a.Due < b.Due
+	}
+	return a.ID < b.ID
 }
 
 func formatTime(t time.Time) string {

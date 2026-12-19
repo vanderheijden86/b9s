@@ -5,7 +5,7 @@ import { D, ancestors, descendants, eff, get, isReady, kids, pool, projectOf, ty
 import { split, store } from "./util";
 import type { Issue } from "./api.gen";
 
-export type View = "tree" | "board" | "search" | "more" | "graph" | "memory";
+export type View = "tree" | "board" | "search" | "more" | "graph" | "memory" | "releases";
 export type SortKey = "priority" | "updated" | "created" | "id" | "status";
 
 export interface Sheet {
