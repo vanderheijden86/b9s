@@ -1,0 +1,5 @@
+TestViewSwitchingPerformance pass 0.78
+top {'pass': 2268, 'fail': 0, 'skip': 18}
+subtest {'pass': 2909, 'fail': 0, 'skip': 2}
+package {'pass': 27, 'fail': 0, 'skip': 0}
+plain make test-stable: exit=0 elapsed=109s, ok packages=27

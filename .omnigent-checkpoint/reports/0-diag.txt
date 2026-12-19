@@ -1,0 +1,5 @@
+Diagnosis TestViewSwitchingPerformance (pkg/ui/integration_test.go:315-335, 2s wall bound for 600 E/b/g switches)
+- CPU profile of the test alone: no WithIssues/resolveQuery/SetIssueQuery/updateSearchMatches/refreshSearchMatches/EpicReleases samples. ~50% GC (gcBgMarkWorker, scanobject), mallocgcLarge 13.5%, convT 8.8% from Model.Update/update.
+- unsafe.Sizeof(ui.Model{}): patch 170664 B, main 170600 B (+64 B, 0.04%). Each Update boxes the Model into tea.Model -> ~170 KB large allocation per key (pre-existing on main).
+- Environment: cgroup cpu.max 400000/100000 (4 CPUs) vs nproc 12; loadavg 56.88 66.58 69.58; nr_throttled 91. make test-stable runs packages in parallel (pkg/loader 19s, bdrun 9s, datasource 9s) next to pkg/ui. Tester log was verbose (=== RUN lines).
+- Conclusion: no in-scope cause; failure is CPU contention on a GC-bound wall-clock test.
