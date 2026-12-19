@@ -154,6 +154,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /api/context-matrix", s.paired(s.agentsOnly(s.handleContextMatrix)))
 	s.mux.HandleFunc("GET /api/timeline", s.paired(s.agentsOnly(s.handleTimeline)))
 	s.mux.HandleFunc("GET /api/commits", s.paired(s.agentsOnly(s.handleCommits)))
+	s.mux.HandleFunc("GET /api/commit", s.paired(s.agentsOnly(s.handleCommit)))
 	s.mux.HandleFunc("GET /api/health", s.paired(s.handleHealth))
 	s.mux.HandleFunc("GET /api/events", s.paired(s.handleEvents))
 	s.mux.HandleFunc("GET /api/projects", s.paired(s.handleProjects))
