@@ -1,0 +1,8 @@
+branch=omnigent/bd-9va5.15 (created from origin/main; remote ls-remote exit 2, no local branch)
+HEAD=b93a61e10d9346a8ca34e8cabda6876e82797a04
+fetched_base=origin/main b93a61e10d9346a8ca34e8cabda6876e82797a04
+merge-base --is-ancestor origin/main HEAD: 0
+required_commits: none
+source: origin/omnigent/bd-9va5.14 1c79f918909d44528216fff594d6f504435656ba (1 commit over 313ea4f0)
+keys.spec.ts/docs/testing.md/hotkeys.go unchanged on main since 313ea4f0
+checkpoint: none
