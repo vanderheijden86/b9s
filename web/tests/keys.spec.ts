@@ -46,8 +46,19 @@ const domKeys: Record<string, string> = {
   pgup: "PageUp", pgdown: "PageDown", home: "Home", end: "End", delete: "Delete", "ctrl+@": " ",
 };
 
-for (const name of ["reservedKeys", "builtinKeys"]) {
-  test(`browser handles the TUI ${name}`, async ({ page, project }) => {
+testKeys("reservedKeys", inventory("reservedKeys"));
+
+// Each key boots the app. At about 600 ms per boot on a busy WebKit runner,
+// 20 keys leave room for setup and writes within the 30-second test deadline.
+const builtinKeys = inventory("builtinKeys");
+const batchSize = 20;
+for (let start = 0; start < builtinKeys.length; start += batchSize) {
+  const keys = builtinKeys.slice(start, start + batchSize);
+  testKeys("builtinKeys", keys, ` (${start + 1}-${start + keys.length})`);
+}
+
+function testKeys(name: string, keys: string[], range = ""): void {
+  test(`browser handles the TUI ${name}${range}`, async ({ page, project }) => {
     await page.addInitScript(() => localStorage.clear());
     // Each key gets a fresh page, and leaving a page cuts short what the key or its setup
     // started there: a write and the snapshot refresh after it, whose cancelled fetch WebKit
@@ -77,7 +88,7 @@ for (const name of ["reservedKeys", "builtinKeys"]) {
         nodes: [{ id: "m-1", kind: "memory", title: "Record", type: "memory", body: "Line\n".repeat(200) }],
       } });
     });
-    for (const key of inventory(name)) {
+    for (const key of keys) {
       // Changing only the hash can reuse the previous view and its open sheet.
       await open(page, { ...project, url: project.url + "?key=" + encodeURIComponent(key) });
       if (["left", "right", "i", "z", "y", "$", "E"].includes(key)) await page.keyboard.press("b");
