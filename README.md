@@ -95,6 +95,8 @@ Each paragraph names the key to press and links to the [user guide](docs/USER_GU
 
 **Query, do not scroll.** `/` searches as you type. Plain words match IDs, titles and labels, and predicates narrow by field: `status:open label:backend`, `type:bug !assignee:andre`. `Tab` completes names, values and labels from the loaded issues. With a typed query, `Up` and `Down` keep the query and move into the results. With an empty query, they recall submitted queries. `Alt-Up` and `Alt-Down` recall history with a typed draft. `--filter` starts b9s with a query, which suits shell scripts and tmux bindings. [Search](docs/USER_GUIDE.md#search).
 
+Use `release:v0.9.0` to find the epics in that release and all their descendants. The version must be a whole word in the milestone title, such as `Release v0.9.0`. Add `type:task` to see only tasks. Use `release:none` to find only epics with no open release, including epics whose releases have all closed.
+
 **Work the board.** `b` groups the issues into status columns, one swimlane per epic, with the epic's completion, open P0 and P1 count and last change in a rail on the left. `h` and `l` change the column, `Tab` folds a lane, `z` folds a column into a rail, and `s` regroups by priority or type. [Board view](docs/USER_GUIDE.md#board-view).
 
 **Change many at once.** `Space` marks an issue, `m` marks it and moves down as in Emacs dired, `V` marks a range, and `S`, `K` and `Delete` then act on every marked issue, after a confirmation that lists them. [Marks and bulk actions](docs/USER_GUIDE.md#marks-and-bulk-actions).

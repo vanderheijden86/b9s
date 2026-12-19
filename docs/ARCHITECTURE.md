@@ -191,7 +191,9 @@ Plain words match issue IDs, titles and labels fuzzily and nothing else, so ever
 
 `branch:<id>` matches one issue by its exact ID, and the tree adds that issue's subtree as context. `f`, `:branch` and `b9s ctl branch` write it, so a level such as `bd-x.1` never pulls in `bd-x.10` or a reparented `bd-x.1.N`. See [ADR 0056](adr/0056-limit-the-branch-filter-with-an-exact-branch-predicate.md).
 
-The query runs against the loaded issues in memory. There is no round trip to the store, so results update on every keystroke.
+`release:v0.9.0` matches a whole, whitespace-delimited word in a milestone title, ignoring case. `IssueQuery.WithIssues` uses `model.BuildReleases` to find the milestone's member epics and follows `parent-child` edges to include all descendants. The milestone itself is not a hit. `release:none` matches only epics that `model.EpicReleases` leaves out, which are the epics with no open release, so the query and the release badges agree on what is unscheduled. A closed milestone still matches by version but does not schedule its epics ([ADR 0026](adr/0026-model-releases-as-milestone-issues.md)).
+
+The TUI and `/api/query` resolve release membership against the full in-memory snapshot before applying other filters. A hidden milestone or parent therefore cannot break the path to a matching task. The TUI resolves membership again when the query or snapshot changes. There is no round trip to the store on each keystroke.
 
 ## Writes go through bd
 
