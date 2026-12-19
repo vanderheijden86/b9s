@@ -481,7 +481,15 @@ function bindClicks(): void {
     const cr = t.closest<HTMLElement>("[data-crumb]");
     if (cr) { S.graph = S.graph.slice(0, +cr.dataset.crumb! + 1); render(); return; }
     const op = t.closest<HTMLElement>("[data-open]");
-    if (op) { openDetail(op.dataset.open!); return; }
+    if (op) {
+      // A link with a modifier opens its #/view/id in a new tab, as a browser does.
+      if (op instanceof HTMLAnchorElement) {
+        if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+      }
+      openDetail(op.dataset.open!);
+      return;
+    }
     const unpin = t.closest<HTMLButtonElement>("[data-unpin]");
     if (unpin) {
       setQueryPinned(unpin.dataset.unpin!, false);
