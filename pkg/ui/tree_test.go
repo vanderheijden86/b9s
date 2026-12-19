@@ -4886,13 +4886,13 @@ func TestTreeEpicReleaseBadgeFitsNarrowPanes(t *testing.T) {
 	}
 }
 
-// Rows read releases from a map the build fills, so drawing a row never
-// walks the issues.
+// Rows read releases derived from the current issue map, and a new map
+// replaces them.
 func TestTreeEpicReleasesFollowTheIssueMap(t *testing.T) {
 	tree := NewTreeModel(newTreeTestTheme())
 	tree.Build(releaseTreeIssues())
-	if got := tree.epicReleases["p-e1"].Release.Issue.ID; got != "p-r1" {
-		t.Fatalf("after Build, release of p-e1 = %q, want p-r1", got)
+	if er, _ := tree.epicRelease("p-e1"); er.Release.Issue.ID != "p-r1" {
+		t.Fatalf("after Build, release of p-e1 = %q, want p-r1", er.Release.Issue.ID)
 	}
 	issues := releaseTreeIssues()
 	m := make(map[string]*model.Issue, len(issues)-1)
@@ -4900,8 +4900,58 @@ func TestTreeEpicReleasesFollowTheIssueMap(t *testing.T) {
 		m[issues[i].ID] = &issues[i]
 	}
 	tree.SetGlobalIssueMap(m)
-	if _, ok := tree.epicReleases["p-e1"]; ok {
+	if _, ok := tree.epicRelease("p-e1"); ok {
 		t.Fatal("a new issue map without the milestone must drop the release")
+	}
+}
+
+// A reload hands the tree its issue map more than once (Build or
+// BuildFromSnapshot, then Model's SetGlobalIssueMap), and Model.View draws
+// from a copy of the tree. The releases walk runs once per reload all the
+// same, and later frames reuse it.
+func TestTreeReloadDerivesEpicReleasesOnce(t *testing.T) {
+	derivations := 0
+	t.Cleanup(func() { deriveEpicReleases = epicReleasesOf })
+	deriveEpicReleases = func(m map[string]*model.Issue) map[string]model.EpicRelease {
+		derivations++
+		return epicReleasesOf(m)
+	}
+	drawFromCopy := func(tree TreeModel) string { return tree.View() }
+	issueMapOf := func(issues []model.Issue) map[string]*model.Issue {
+		m := make(map[string]*model.Issue, len(issues))
+		for i := range issues {
+			m[issues[i].ID] = &issues[i]
+		}
+		return m
+	}
+
+	reloads := map[string]func(tree *TreeModel, issues []model.Issue, issueMap map[string]*model.Issue){
+		"Build": func(tree *TreeModel, issues []model.Issue, issueMap map[string]*model.Issue) {
+			tree.Build(issues)
+			tree.SetSize(120, 20)
+			tree.SetGlobalIssueMap(issueMap)
+		},
+		"BuildFromSnapshot": func(tree *TreeModel, issues []model.Issue, issueMap map[string]*model.Issue) {
+			tree.BuildFromSnapshot(&DataSnapshot{Issues: issues, IssueMap: issueMap})
+			tree.SetSize(120, 20)
+			tree.SetGlobalIssueMap(issueMap)
+		},
+	}
+	for name, reload := range reloads {
+		t.Run(name, func(t *testing.T) {
+			tree := NewTreeModel(newTreeTestTheme())
+			issues := releaseTreeIssues()
+			derivations = 0
+			reload(&tree, issues, issueMapOf(issues))
+			for frame := 0; frame < 3; frame++ {
+				if view := stripANSI(drawFromCopy(tree)); !strings.Contains(view, "Events pipeline ⚑ v1.4.0") {
+					t.Fatalf("frame %d lost the release badge:\n%s", frame, view)
+				}
+			}
+			if derivations != 1 {
+				t.Fatalf("one reload and three frames derived the epic releases %d times, want 1", derivations)
+			}
+		})
 	}
 }
 
