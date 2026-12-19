@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"sort"
 	"strconv"
 	"time"
 )
@@ -358,6 +359,75 @@ func BuildReleases(issues []Issue, now time.Time) []Release {
 		releases = append(releases, release)
 	}
 	return releases
+}
+
+// EpicRelease is the release a view shows for one epic.
+type EpicRelease struct {
+	Release Release
+	// Conflicts holds the other open releases that also hold the epic. ADR
+	// 0026 allows one, but a plain bd dep add can add more, and views report
+	// them rather than pick one silently.
+	Conflicts []Release
+}
+
+// EpicReleases maps each epic to the release that holds it. An open release
+// wins, the earliest due date first and then the lowest ID, so the pick does
+// not depend on snapshot order. An epic held only by released milestones
+// gets the one closed last. Epics without a release are absent.
+func EpicReleases(releases []Release) map[string]EpicRelease {
+	open := map[string][]Release{}
+	shipped := map[string]Release{}
+	for _, r := range releases {
+		for _, epic := range r.Epics {
+			if r.State != ReleaseReleased {
+				open[epic.ID] = append(open[epic.ID], r)
+				continue
+			}
+			if prev, ok := shipped[epic.ID]; !ok || closedAfter(r.Issue, prev.Issue) {
+				shipped[epic.ID] = r
+			}
+		}
+	}
+	out := make(map[string]EpicRelease, len(open)+len(shipped))
+	for epic, r := range shipped {
+		out[epic] = EpicRelease{Release: r}
+	}
+	for epic, rs := range open {
+		sort.SliceStable(rs, func(i, j int) bool { return releaseDueBefore(rs[i].Issue, rs[j].Issue) })
+		er := EpicRelease{Release: rs[0]}
+		if len(rs) > 1 {
+			er.Conflicts = rs[1:]
+		}
+		out[epic] = er
+	}
+	return out
+}
+
+// releaseDueBefore orders open releases by due date, undated last, then ID.
+func releaseDueBefore(a, b Issue) bool {
+	aDue, bDue := a.DueDate != nil && !a.DueDate.IsZero(), b.DueDate != nil && !b.DueDate.IsZero()
+	switch {
+	case aDue && bDue && !a.DueDate.Equal(*b.DueDate):
+		return a.DueDate.Before(*b.DueDate)
+	case aDue != bDue:
+		return aDue
+	}
+	return a.ID < b.ID
+}
+
+// closedAfter reports whether a closed later than b, the ID breaking ties.
+func closedAfter(a, b Issue) bool {
+	var aAt, bAt time.Time
+	if a.ClosedAt != nil {
+		aAt = *a.ClosedAt
+	}
+	if b.ClosedAt != nil {
+		bAt = *b.ClosedAt
+	}
+	if !aAt.Equal(bAt) {
+		return aAt.After(bAt)
+	}
+	return a.ID > b.ID
 }
 
 func deriveReleaseState(milestone Issue, allEpicsClosed bool, now time.Time) ReleaseState {

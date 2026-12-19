@@ -418,3 +418,96 @@ func TestRenderIssueDetail_ExactUpdatedTimeSurvivesLongTitle(t *testing.T) {
 		t.Errorf("title missing:\n%s", out)
 	}
 }
+
+// releaseDetailFixture is the epic p-e1 and the milestones that hold it
+// through blocks edges (docs/adr/0026), keyed as the Model's issue map is.
+func releaseDetailFixture(milestones ...model.Issue) (model.Issue, map[string]*model.Issue) {
+	epic := model.Issue{ID: "p-e1", Title: "Events", IssueType: model.TypeEpic, Status: model.StatusOpen}
+	issueMap := map[string]*model.Issue{epic.ID: &epic}
+	for i := range milestones {
+		m := milestones[i]
+		m.IssueType = model.TypeMilestone
+		m.Dependencies = append(m.Dependencies, &model.Dependency{IssueID: m.ID, DependsOnID: epic.ID, Type: model.DepBlocks})
+		issueMap[m.ID] = &m
+	}
+	return epic, issueMap
+}
+
+func detailReleaseLine(t *testing.T, issue model.Issue, issueMap map[string]*model.Issue, width int) string {
+	t.Helper()
+	theme := DefaultTheme(lipgloss.NewRenderer(nil))
+	for _, line := range strings.Split(stripANSI(renderIssueDetail(issue, issueMap, nil, theme, width, nil, nil, nil, false)), "\n") {
+		if strings.HasPrefix(line, "release ") || strings.HasPrefix(line, "⚑") {
+			return strings.TrimRight(line, " ")
+		}
+	}
+	return ""
+}
+
+func TestRenderIssueDetail_EpicShowsItsRelease(t *testing.T) {
+	due := time.Date(2026, 12, 20, 0, 0, 0, 0, time.Local)
+	epic, issueMap := releaseDetailFixture(model.Issue{ID: "p-r1", Title: "[r1] v1.4.0", Status: model.StatusOpen, DueDate: &due})
+	if got, want := detailReleaseLine(t, epic, issueMap, 70), "⚑ release v1.4.0 · planned · due 2026-12-20"; got != want {
+		t.Fatalf("release line = %q, want %q", got, want)
+	}
+	closed := time.Now()
+	epic, issueMap = releaseDetailFixture(model.Issue{ID: "p-r0", Title: "v1.3.0", Status: model.StatusClosed, ClosedAt: &closed})
+	if got, want := detailReleaseLine(t, epic, issueMap, 70), "⚑ release v1.3.0 · released"; got != want {
+		t.Fatalf("release line = %q, want %q", got, want)
+	}
+}
+
+func TestRenderIssueDetail_EpicWithoutReleaseSaysSo(t *testing.T) {
+	epic, issueMap := releaseDetailFixture()
+	if got, want := detailReleaseLine(t, epic, issueMap, 70), "⚑ no release"; got != want {
+		t.Fatalf("release line = %q, want %q", got, want)
+	}
+	// Without an issue map the pane cannot tell, so it claims nothing.
+	if got := detailReleaseLine(t, epic, nil, 70); got != "" {
+		t.Fatalf("without an issue map there is no release line, got %q", got)
+	}
+	task := model.Issue{ID: "p-t1", Title: "Task", IssueType: model.TypeTask, Status: model.StatusOpen}
+	issueMap[task.ID] = &task
+	if got := detailReleaseLine(t, task, issueMap, 70); got != "" {
+		t.Fatalf("a task has no release line, got %q", got)
+	}
+}
+
+func TestRenderIssueDetail_EpicInTwoOpenReleasesNamesTheConflict(t *testing.T) {
+	due := time.Date(2026, 12, 20, 0, 0, 0, 0, time.Local)
+	epic, issueMap := releaseDetailFixture(
+		model.Issue{ID: "p-r2", Title: "v2.0.0", Status: model.StatusOpen},
+		model.Issue{ID: "p-r1", Title: "v1.4.0", Status: model.StatusOpen, DueDate: &due},
+	)
+	theme := DefaultTheme(lipgloss.NewRenderer(nil))
+	out := stripANSI(renderIssueDetail(epic, issueMap, nil, theme, 70, nil, nil, nil, false))
+	if !strings.Contains(out, "⚑ release v1.4.0 · planned · due 2026-12-20") || !strings.Contains(out, "also in open release v2.0.0") {
+		t.Fatalf("detail must name the release and the conflicting one:\n%s", out)
+	}
+}
+
+func TestRenderIssueDetail_ReleaseLineFitsANarrowPane(t *testing.T) {
+	due := time.Date(2026, 12, 20, 0, 0, 0, 0, time.Local)
+	epic, issueMap := releaseDetailFixture(
+		model.Issue{ID: "p-r1", Title: "Release " + strings.Repeat("long name ", 6), Status: model.StatusOpen, DueDate: &due},
+		model.Issue{ID: "p-r2", Title: "v2.0.0", Status: model.StatusOpen},
+	)
+	theme := DefaultTheme(lipgloss.NewRenderer(nil))
+	for _, width := range []int{20, 30} {
+		out := renderIssueDetail(epic, issueMap, nil, theme, width, nil, nil, nil, false)
+		// The release block runs from the ⚑ line to the blank line after it.
+		start := strings.Index(stripANSI(out), "⚑")
+		if start < 0 {
+			t.Fatalf("width %d: no release line:\n%s", width, stripANSI(out))
+		}
+		block, _, _ := strings.Cut(stripANSI(out)[start:], "\n\n")
+		if !strings.Contains(strings.ReplaceAll(block, "\n", " "), "v2.0.0") {
+			t.Fatalf("width %d: the wrapped block must keep the conflict:\n%s", width, block)
+		}
+		for _, line := range strings.Split(block, "\n") {
+			if w := lipgloss.Width(line); w > width {
+				t.Fatalf("line wider than pane (%d > %d): %q", w, width, stripANSI(line))
+			}
+		}
+	}
+}
