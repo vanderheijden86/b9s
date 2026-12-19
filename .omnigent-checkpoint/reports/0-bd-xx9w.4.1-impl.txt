@@ -1,0 +1,44 @@
+$ go build ./...
+exit=0
+$ go vet ./...
+exit=0
+$ gofmt -l pkg
+pkg/ui/background_worker.go
+pkg/ui/background_worker_test.go
+pkg/ui/detail_edit_key_test.go
+pkg/ui/integration_test.go
+pkg/ui/model_test.go
+pkg/ui/status_picker_test.go
+pkg/ui/tree_bench_test.go
+pkg/ui/tree_debug_test.go
+pkg/ui/tree_detail_filtered_child_test.go
+pkg/ui/truncate_test.go
+exit=0
+$ go test ./pkg/web -run Release -v -count=1
+=== RUN   TestConvertReleasesOrderAndState
+--- PASS: TestConvertReleasesOrderAndState (0.00s)
+=== RUN   TestConvertReleasesProgress
+--- PASS: TestConvertReleasesProgress (0.00s)
+=== RUN   TestConvertReleasesSharedEpicNamesOpenReleasesOnly
+--- PASS: TestConvertReleasesSharedEpicNamesOpenReleasesOnly (0.00s)
+=== RUN   TestConvertReleasesEmptyIsNotNil
+--- PASS: TestConvertReleasesEmptyIsNotNil (0.00s)
+=== RUN   TestSnapshotCarriesReleases
+--- PASS: TestSnapshotCarriesReleases (0.00s)
+PASS
+ok  	github.com/vanderheijden86/b9s/pkg/web	0.061s
+exit=0
+$ npm run typecheck
+
+> typecheck
+> tsc --noEmit
+
+exit=0
+$ npm run build
+
+> build
+> node build.mjs
+
+exit=0
+$ git diff --stat pkg/web/dist after rebuild vs restored
+dist-identical
