@@ -49,6 +49,33 @@ The default kubeconfig is `/mnt/secrets/preview/preview.kubeconfig`, a
 project-scoped credential the cluster mounts into the deploying Pod. The
 default context is `preview`.
 
+`preview-status` waits for the Deployment's ready replica, reading it every
+`B9S_PREVIEW_READY_INTERVAL` seconds until `B9S_PREVIEW_READY_TIMEOUT` passes.
+A preempted or evicted Pod's replacement is Pending for a while, so one read
+can report a healthy preview as `0/1`. Each read has a ten-second request
+timeout, and a timeout of `0` reads once. On a timeout, the command logs every
+preview Pod (phase, scheduling condition, container states) and the
+namespace's newest 20 Warning and `Preempted` events, oldest first by last
+occurrence (`lastTimestamp`, else `eventTime`, else creation time), then names the cause in a
+`ready-cause=` line and in the failed check, for example
+`FAIL  ready: 0/1 after 120s (cause=capacity)`:
+
+| Cause | Meaning |
+| --- | --- |
+| `capacity` | A live Pod's `PodScheduled` condition is `False/Unschedulable`, a `FailedScheduling` event (for example `Insufficient cpu`) names a live Pod that is not yet scheduled, or a quota refused the only Pod. The cluster lacks room, not the application. |
+| `image` | The node cannot pull the preview image. |
+| `app` | A container crashed, exited with an error, or fails its readiness probe. |
+| `starting` | The Pod is not ready and shows no failure: it is scheduled with no warning event, or the scheduler has not yet evaluated it. |
+| `no-pods` | The Deployment has no Pod. |
+
+Several causes can apply at once and are joined with commas. A terminating Pod,
+events for Pods that no longer exist, and a `FailedScheduling` event for a Pod
+the scheduler has since placed are logged but do not set the cause, so a
+preempted Pod that is rescheduled and then fails its probe reports `app`.
+The check names, the `1/1` and `N/1` counts, the final count line and the exit
+status keep their meaning: a ready preview prints `PASS  ready: 1/1`, and an
+unready one exits non-zero.
+
 ## Deployment values
 
 This repository does not know the cluster it deploys to. Every value that names
@@ -333,6 +360,8 @@ Tuning knobs, all optional:
 | `B9S_DOLT_PORT` | `3306` | Database port the NetworkPolicy opens, when no reader env file names one |
 | `B9S_PREVIEW_QUOTA_TIMEOUT` | `60` | Bounded wait for the quota's status, in seconds |
 | `B9S_PREVIEW_ROLLOUT_TIMEOUT` | `180` | Bounded rollout wait in seconds |
+| `B9S_PREVIEW_READY_TIMEOUT` | `120` | Bounded `preview-status` readiness wait in seconds, `0` to 9999 |
+| `B9S_PREVIEW_READY_INTERVAL` | `5` | Seconds between `preview-status` readiness reads, 1 to 999 |
 | `B9S_PREVIEW_DELETE_TIMEOUT` | `180` | Bounded namespace deletion wait in seconds |
 
 `preview-provision-reader` reads `B9S_PREVIEW_ADMIN_KUBECONFIG` (default
