@@ -1,0 +1,15 @@
+=== RUN   TestFindHitsFollowReload
+=== RUN   TestFindHitsFollowReload/build/text
+=== RUN   TestFindHitsFollowReload/build/structured
+=== RUN   TestFindHitsFollowReload/snapshot/text
+=== RUN   TestFindHitsFollowReload/snapshot/structured
+--- PASS: TestFindHitsFollowReload (0.00s)
+    --- PASS: TestFindHitsFollowReload/build/text (0.00s)
+    --- PASS: TestFindHitsFollowReload/build/structured (0.00s)
+    --- PASS: TestFindHitsFollowReload/snapshot/text (0.00s)
+    --- PASS: TestFindHitsFollowReload/snapshot/structured (0.00s)
+=== RUN   TestFindHitFocusSurvivesReload
+--- PASS: TestFindHitFocusSurvivesReload (0.00s)
+PASS
+ok  	github.com/vanderheijden86/b9s/pkg/ui	0.078s
+exit=0

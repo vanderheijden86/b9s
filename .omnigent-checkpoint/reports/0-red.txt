@@ -1,0 +1,28 @@
+=== RUN   TestFindHitsFollowReload
+=== RUN   TestFindHitsFollowReload/snapshot/text
+    find_mode_test.go:251: hit ta-1 points at a node from an earlier build
+    find_mode_test.go:251: hit tb-2 points at a node from an earlier build
+    find_mode_test.go:251: find hits = [ta-1 tb-2], want [ta-1 tb-1]
+=== RUN   TestFindHitsFollowReload/snapshot/structured
+    find_mode_test.go:251: hit ta-1 points at a node from an earlier build
+    find_mode_test.go:251: hit tb-2 points at a node from an earlier build
+    find_mode_test.go:251: find hits = [ta-1 tb-2], want [ta-1 tb-1]
+=== RUN   TestFindHitsFollowReload/build/structured
+    find_mode_test.go:251: hit ta-1 points at a node from an earlier build
+    find_mode_test.go:251: hit tb-2 points at a node from an earlier build
+    find_mode_test.go:251: find hits = [ta-1 tb-2], want [ta-1 tb-1]
+=== RUN   TestFindHitsFollowReload/build/text
+    find_mode_test.go:251: hit ta-1 points at a node from an earlier build
+    find_mode_test.go:251: hit tb-2 points at a node from an earlier build
+    find_mode_test.go:251: find hits = [ta-1 tb-2], want [ta-1 tb-1]
+--- FAIL: TestFindHitsFollowReload (0.00s)
+    --- FAIL: TestFindHitsFollowReload/snapshot/text (0.00s)
+    --- FAIL: TestFindHitsFollowReload/snapshot/structured (0.00s)
+    --- FAIL: TestFindHitsFollowReload/build/structured (0.00s)
+    --- FAIL: TestFindHitsFollowReload/build/text (0.00s)
+=== RUN   TestFindHitFocusSurvivesReload
+--- PASS: TestFindHitFocusSurvivesReload (0.00s)
+FAIL
+FAIL	github.com/vanderheijden86/b9s/pkg/ui	0.121s
+FAIL
+exit=1
