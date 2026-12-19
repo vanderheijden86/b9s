@@ -392,10 +392,9 @@ type TreeModel struct {
 	appliedFilterKey   string                  // filterKey whose context ancestors were last opened
 	contextDescendants map[string]bool         // Descendant IDs of query hits shown for context (dimmed) (bd-xkxb)
 	globalIssueMap     map[string]*model.Issue // Reference to global issue map (for blocker checks in "ready" filter)
-	// epicReleases holds the release of each epic, derived from
-	// globalIssueMap whenever it is replaced, so drawing a row is a lookup
-	// rather than a walk over every issue.
-	epicReleases map[string]model.EpicRelease
+	// epicReleases holds the release of each epic in globalIssueMap, so
+	// drawing a row is a lookup rather than a walk over every issue.
+	epicReleases *epicReleaseCache
 
 	// Sort popup state (bd-t4e)
 	sortPopupOpen   bool // Is the sort popup overlay visible?
@@ -1340,7 +1339,36 @@ func (t *TreeModel) RenderColumnPopup() string {
 // filters (bd-e3w) and derives the epic releases the rows show from it.
 func (t *TreeModel) SetGlobalIssueMap(m map[string]*model.Issue) {
 	t.globalIssueMap = m
-	t.epicReleases = epicReleasesOf(m)
+	t.epicReleases = &epicReleaseCache{issueMap: m}
+}
+
+// deriveEpicReleases is the walk over every issue that maps epics to their
+// releases. Tests replace it to count how often a reload pays for it.
+var deriveEpicReleases = epicReleasesOf
+
+// epicReleaseCache derives the epic releases of one issue map on the first
+// lookup. A reload replaces the map several times before the next frame, so
+// deriving on replacement would walk the issues once per replacement.
+// TreeModel holds the cache by pointer because Model.View draws from a copy
+// of the tree: the copy fills the cache the next frame reads.
+type epicReleaseCache struct {
+	issueMap map[string]*model.Issue
+	derived  bool
+	releases map[string]model.EpicRelease
+}
+
+// epicRelease is the release that holds the epic, when one does.
+func (t *TreeModel) epicRelease(id string) (model.EpicRelease, bool) {
+	c := t.epicReleases
+	if c == nil {
+		return model.EpicRelease{}, false
+	}
+	if !c.derived {
+		c.releases = deriveEpicReleases(c.issueMap)
+		c.derived = true
+	}
+	er, ok := c.releases[id]
+	return er, ok
 }
 
 func (t *TreeModel) openBlockerIDs(issue *model.Issue) []string {
@@ -2358,7 +2386,7 @@ func (t *TreeModel) epicReleaseBadge(issue *model.Issue) (string, lipgloss.Termi
 	if issue.IssueType != model.TypeEpic {
 		return "", nil
 	}
-	er, ok := t.epicReleases[issue.ID]
+	er, ok := t.epicRelease(issue.ID)
 	if !ok {
 		return "", nil
 	}
