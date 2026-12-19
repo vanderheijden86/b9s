@@ -311,26 +311,49 @@ func TestRapidViewSwitchingWithNavigation(t *testing.T) {
 
 // Performance Tests
 
-// TestViewSwitchingPerformance verifies reasonable performance for view switching
-func TestViewSwitchingPerformance(t *testing.T) {
-	issues := createTestIssues(100)
-	m := ui.NewModel(issues, "")
+// viewSwitchCycle is the tree, board and graph round trip shared by the
+// switching test and its benchmark, with the focus each key must land on.
+// It takes every switch between the three views and ends on tree. Board has
+// no direct switch to graph: there g addresses rows.
+var viewSwitchCycle = []struct {
+	key   string
+	focus string
+}{
+	{"b", "board"}, {"E", "tree"}, {"g", "graph"}, {"E", "tree"},
+	{"g", "graph"}, {"b", "board"}, {"b", "tree"},
+}
 
-	keys := []string{"E", "b", "g", "E", "b", "g"}
-
-	start := time.Now()
+// TestViewSwitchingCycle runs 700 switches across tree, board and graph and
+// checks every one lands on its view. It carries no wall-clock budget: under
+// shared CPU the same code took 1.3s alone and 4.3s on a contended core, so a
+// budget there measures the host. BenchmarkViewSwitching measures the cost.
+func TestViewSwitchingCycle(t *testing.T) {
+	m := ui.NewModel(createTestIssues(100), "")
 
 	for i := 0; i < 100; i++ {
-		for _, k := range keys {
-			newM, _ := m.Update(integrationKeyMsg(k))
+		for _, step := range viewSwitchCycle {
+			newM, _ := m.Update(integrationKeyMsg(step.key))
 			m = newM.(ui.Model)
+			if got := m.FocusState(); got != step.focus {
+				t.Fatalf("round %d, key %q: focus %q, want %q", i, step.key, got, step.focus)
+			}
+			if got := m.IsBoardView(); got != (step.focus == "board") {
+				t.Fatalf("round %d, key %q: IsBoardView %v with focus %q", i, step.key, got, step.focus)
+			}
 		}
 	}
+}
 
-	elapsed := time.Since(start)
-
-	if elapsed > 2*time.Second {
-		t.Errorf("View switching too slow: %v for 600 switches", elapsed)
+// BenchmarkViewSwitching measures one tree, board and graph round trip of
+// seven switches on 100 issues.
+func BenchmarkViewSwitching(b *testing.B) {
+	m := ui.NewModel(createTestIssues(100), "")
+	b.ReportAllocs()
+	for i := 0; i < b.N; i++ {
+		for _, step := range viewSwitchCycle {
+			newM, _ := m.Update(integrationKeyMsg(step.key))
+			m = newM.(ui.Model)
+		}
 	}
 }
 
