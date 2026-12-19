@@ -1,0 +1,15 @@
+--- FAIL: TestTreeKeepsChildrenOfAHiddenMilestone (0.00s)
+    --- FAIL: TestTreeKeepsChildrenOfAHiddenMilestone/tree (0.00s)
+        tree_test.go:5055: rows [p-e2 p-e1 p-t1] lack p-n1, the task under the milestone
+    --- FAIL: TestTreeKeepsChildrenOfAHiddenMilestone/status_filter (0.00s)
+        tree_test.go:5055: rows [p-e2 p-e1 p-t1] lack p-n1, the task under the milestone
+    --- FAIL: TestTreeKeepsChildrenOfAHiddenMilestone/text_query (0.00s)
+        tree_test.go:5055: rows [] lack p-n1, the task under the milestone
+    --- FAIL: TestTreeKeepsChildrenOfAHiddenMilestone/find (0.00s)
+        tree_test.go:5055: rows [p-e2 p-e1 p-t1] lack p-n1, the task under the milestone
+    tree_test.go:5064: find notes matched 0 rows, want 1
+--- FAIL: TestTreeAttachesMilestoneChildrenAtTheMilestoneLevel (0.00s)
+    tree_test.go:5084: p-n1 = &{Issue:0xc00070a728 Children:[] Expanded:false Depth:1 Parent:0xc00011f540}, want a top-level row beside its top-level milestone
+FAIL
+FAIL	github.com/vanderheijden86/b9s/pkg/ui	0.130s
+FAIL
