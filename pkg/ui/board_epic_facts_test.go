@@ -304,3 +304,123 @@ func TestBoardEpicFacts_OwnerEmailShowsItsLocalPart(t *testing.T) {
 		t.Fatalf("a registered address shows its name, got %q", got)
 	}
 }
+
+// releaseFactsIssues adds the open milestone p-r1 ("v1.4.0") holding the
+// facts epic through a blocks edge (docs/adr/0026).
+func releaseFactsIssues(extra ...model.Issue) []model.Issue {
+	issues := factsBoardIssues()
+	release := model.Issue{ID: "p-r1", Title: "[r1] v1.4.0", IssueType: model.TypeMilestone, Status: model.StatusOpen,
+		Dependencies: []*model.Dependency{{IssueID: "p-r1", DependsOnID: "p-e1", Type: model.DepBlocks}}}
+	return append(append(issues, release), extra...)
+}
+
+func TestBoardEpicFacts_ReleaseOfTheEpic(t *testing.T) {
+	b := newFactsBoard(releaseFactsIssues())
+	if got := b.epics["p-e1"].Release; got == nil || got.Title != "v1.4.0" || got.State != model.ReleasePlanned || got.Conflicts != 0 {
+		t.Fatalf("release = %+v, want v1.4.0 planned without conflicts", got)
+	}
+	if got := newFactsBoard(factsBoardIssues()).epics["p-e1"].Release; got != nil {
+		t.Fatalf("an epic without a release has none, got %+v", got)
+	}
+}
+
+func TestBoardEpicCell_ReleaseLeadsTheMetaLine(t *testing.T) {
+	b := newFactsBoard(releaseFactsIssues())
+	got := plainLines(b.railLines("p-e1", 60, false, false))
+	due := time.Now().Add(48 * time.Hour).Format("2 Jan")
+	if want := "⚑ v1.4.0 · #tui #web · @andre · due " + due + " · 2h"; got[len(got)-1] != want {
+		t.Fatalf("meta line = %q, want %q", got[len(got)-1], want)
+	}
+	// An epic with a release and no other facts still gets the meta line.
+	issues := releaseFactsIssues()
+	issues[0].Labels, issues[0].Assignee, issues[0].DueDate = nil, "", nil
+	bare := newFactsBoard(issues)
+	got = plainLines(bare.railLines("p-e1", 44, false, false))
+	if last := got[len(got)-1]; last != "⚑ v1.4.0 · 2h" {
+		t.Fatalf("meta line = %q, want the release and the activity", last)
+	}
+	for _, w := range []int{16, 20, 34} {
+		lines := b.railLines("p-e1", w, false, false)
+		for i, l := range lines {
+			if lw := lipgloss.Width(l); lw > railInner(w) {
+				t.Errorf("cell %d: line %d is %d cells, wider than %d", w, i, lw, railInner(w))
+			}
+		}
+		last := strings.TrimRight(stripANSI(lines[len(lines)-1]), " ")
+		if !strings.HasPrefix(last, "⚑") || !strings.HasSuffix(last, " · 2h") {
+			t.Errorf("cell %d: the release leads and the activity survives the cut, got %q", w, last)
+		}
+	}
+}
+
+func TestBoardEpicCell_ReleaseConflictShowsTheCount(t *testing.T) {
+	second := model.Issue{ID: "p-r2", Title: "v2.0.0", IssueType: model.TypeMilestone, Status: model.StatusOpen,
+		Dependencies: []*model.Dependency{{IssueID: "p-r2", DependsOnID: "p-e1", Type: model.DepBlocks}}}
+	b := newFactsBoard(releaseFactsIssues(second))
+	got := plainLines(b.railLines("p-e1", 60, false, false))
+	if last := got[len(got)-1]; !strings.HasPrefix(last, "⚑ v1.4.0 +1 · ") {
+		t.Fatalf("meta line = %q, want the release and +1 for the second open release", last)
+	}
+}
+
+func TestBoardEpicRows_ReleaseFollowsTheTitle(t *testing.T) {
+	b := newFactsBoard(releaseFactsIssues())
+	b.SetEpicView(BoardEpicRows)
+	line := plainLines(b.laneBox("p-e1", 140, false, false))[1]
+	if !strings.Contains(line, "▾ ◆ e1 Epic: Events  ⚑ v1.4.0 · wip 1") {
+		t.Fatalf("header line = %q, want the release right after the title", line)
+	}
+	if due := time.Now().Add(48 * time.Hour).Format("2 Jan"); !strings.Contains(line, "ready 2 · #tui #web · @andre · due "+due+" · 2h") {
+		t.Fatalf("header line = %q, want each fact once with one separator between", line)
+	}
+	// At 80 cells the counts are cut, and the release is still in view.
+	if line := plainLines(b.laneBox("p-e1", 80, false, false))[1]; !strings.Contains(line, "⚑ v1.4.0") {
+		t.Fatalf("header line at 80 = %q, want the release kept", line)
+	}
+	for _, w := range []int{40, 80, 140} {
+		for i, l := range b.laneBox("p-e1", w, false, false) {
+			if lw := lipgloss.Width(l); lw != w {
+				t.Errorf("header at %d: line %d is %d cells", w, i, lw)
+			}
+		}
+	}
+	unassigned := newFactsBoard(factsBoardIssues())
+	unassigned.SetEpicView(BoardEpicRows)
+	if line := plainLines(unassigned.laneBox("p-e1", 140, false, false))[1]; strings.Contains(line, "⚑") {
+		t.Fatalf("an epic without a release shows no badge, got %q", line)
+	}
+}
+
+func TestBoardEpicCell_OverdueReleaseIsRed(t *testing.T) {
+	renderer := lipgloss.NewRenderer(io.Discard)
+	renderer.SetColorProfile(termenv.TrueColor)
+	issues := releaseFactsIssues()
+	past := time.Now().Add(-24 * time.Hour)
+	issues[len(issues)-1].DueDate = &past
+	b := NewBoardModel(issues, DefaultTheme(renderer))
+	b.SetActiveProjectName("p")
+	lines := b.railLines("p-e1", 60, false, false)
+	red := renderer.NewStyle().Foreground(overdueColor).Render("⚑")
+	if !strings.Contains(lines[len(lines)-1], red[:strings.Index(red, "⚑")]+"⚑") {
+		t.Fatalf("an overdue release must be red: %q", lines[len(lines)-1])
+	}
+}
+
+// ADR 0026: an epic held only by released milestones is unscheduled, so the
+// rail and the rows show no badge.
+func TestBoardEpic_OnlyAReleasedMilestoneShowsNoBadge(t *testing.T) {
+	issues := releaseFactsIssues()
+	closed := time.Now()
+	issues[len(issues)-1].Status, issues[len(issues)-1].ClosedAt = model.StatusClosed, &closed
+	b := newFactsBoard(issues)
+	if got := b.epics["p-e1"].Release; got != nil {
+		t.Fatalf("release = %+v, want none", got)
+	}
+	if lines := plainLines(b.railLines("p-e1", 60, false, false)); strings.Contains(strings.Join(lines, "\n"), "⚑") {
+		t.Fatalf("rail shows a badge: %q", lines)
+	}
+	b.SetEpicView(BoardEpicRows)
+	if line := plainLines(b.laneBox("p-e1", 140, false, false))[1]; strings.Contains(line, "⚑") {
+		t.Fatalf("rows show a badge: %q", line)
+	}
+}
