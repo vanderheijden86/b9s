@@ -1,0 +1,146 @@
+
+> test:data
+> node --test --test-timeout=20000 tests/data.test.mjs
+
+TAP version 13
+# Subtest: load reports every issue of a first snapshot as changed
+ok 1 - load reports every issue of a first snapshot as changed
+  ---
+  duration_ms: 2.628073
+  type: 'test'
+  ...
+# Subtest: load reports an unchanged issue as unchanged and a new one as changed
+ok 2 - load reports an unchanged issue as unchanged and a new one as changed
+  ---
+  duration_ms: 0.496272
+  type: 'test'
+  ...
+# Subtest: load reports a change of the status alone
+ok 3 - load reports a change of the status alone
+  ---
+  duration_ms: 0.389965
+  type: 'test'
+  ...
+# Subtest: load reports a change of the comment count alone
+ok 4 - load reports a change of the comment count alone
+  ---
+  duration_ms: 0.506829
+  type: 'test'
+  ...
+# Subtest: load reports a change of the updated timestamp alone
+ok 5 - load reports a change of the updated timestamp alone
+  ---
+  duration_ms: 0.882041
+  type: 'test'
+  ...
+# Subtest: load reports a change of the blocked flag alone
+ok 6 - load reports a change of the blocked flag alone
+  ---
+  duration_ms: 0.496006
+  type: 'test'
+  ...
+# Subtest: load strips the [short-id] prefix into t and keeps the title
+ok 7 - load strips the [short-id] prefix into t and keeps the title
+  ---
+  duration_ms: 1.12585
+  type: 'test'
+  ...
+# Subtest: load parses the timestamps and reads a missing one as zero
+ok 8 - load parses the timestamps and reads a missing one as zero
+  ---
+  duration_ms: 0.233465
+  type: 'test'
+  ...
+# Subtest: descendants and ancestors follow the parent chain
+ok 9 - descendants and ancestors follow the parent chain
+  ---
+  duration_ms: 0.548064
+  type: 'test'
+  ...
+# Subtest: descendants and ancestors terminate without duplicates on a parent cycle
+ok 10 - descendants and ancestors terminate without duplicates on a parent cycle
+  ---
+  duration_ms: 0.605668
+  type: 'test'
+  ...
+# Subtest: descendants and ancestors terminate on an issue that is its own parent
+ok 11 - descendants and ancestors terminate on an issue that is its own parent
+  ---
+  duration_ms: 0.367671
+  type: 'test'
+  ...
+# Subtest: laneOf names the topmost epic above an issue
+ok 12 - laneOf names the topmost epic above an issue
+  ---
+  duration_ms: 0.436738
+  type: 'test'
+  ...
+# Subtest: laneOf returns null when no epic is above an issue
+ok 13 - laneOf returns null when no epic is above an issue
+  ---
+  duration_ms: 0.196943
+  type: 'test'
+  ...
+# Subtest: shortId drops the repository prefix up to the last hyphen of the base
+ok 14 - shortId drops the repository prefix up to the last hyphen of the base
+  ---
+  duration_ms: 0.179507
+  type: 'test'
+  ...
+# Subtest: progress counts closed-like children against all children
+ok 15 - progress counts closed-like children against all children
+  ---
+  duration_ms: 0.279316
+  type: 'test'
+  ...
+# Subtest: eff shows closed-like, then deferred, then blocked, then the stored status
+ok 16 - eff shows closed-like, then deferred, then blocked, then the stored status
+  ---
+  duration_ms: 0.261923
+  type: 'test'
+  ...
+# Subtest: stepLanes steps a status lane Compact, Open, Full and back to Compact
+ok 17 - stepLanes steps a status lane Compact, Open, Full and back to Compact
+  ---
+  duration_ms: 0.388384
+  type: 'test'
+  ...
+# Subtest: stepLanes steps a lane grouped by priority between Compact and Full
+ok 18 - stepLanes steps a lane grouped by priority between Compact and Full
+  ---
+  duration_ms: 0.209347
+  type: 'test'
+  ...
+# Subtest: stepLanes steps a lane grouped by type between Compact and Full
+ok 19 - stepLanes steps a lane grouped by type between Compact and Full
+  ---
+  duration_ms: 0.15186
+  type: 'test'
+  ...
+# Subtest: laneHeight reads Open as Compact once the board leaves the status grouping
+ok 20 - laneHeight reads Open as Compact once the board leaves the status grouping
+  ---
+  duration_ms: 0.151176
+  type: 'test'
+  ...
+# Subtest: stepLanes moves lanes at one height together
+ok 21 - stepLanes moves lanes at one height together
+  ---
+  duration_ms: 0.152288
+  type: 'test'
+  ...
+# Subtest: stepLanes sends lanes at mixed heights back to Compact, then steps them as one
+ok 22 - stepLanes sends lanes at mixed heights back to Compact, then steps them as one
+  ---
+  duration_ms: 0.19564
+  type: 'test'
+  ...
+1..22
+# tests 22
+# suites 0
+# pass 22
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 139.510361
