@@ -73,6 +73,8 @@ b9s --repo api
 
 The tree is always present. Every issue sits under its parent, and an issue without a parent sits at the top level.
 
+An epic's row names its release after the title, as `⚑ v1.4.0`, in the colours the [board](#board-view) uses, with `+1` when a second open release also holds it. A release name longer than 13 cells ends in `…`. The badge needs the title to keep 16 cells, so a narrow pane drops it before it cuts the title. An epic with no release has no badge.
+
 ### Moving
 
 | Keys | Action |
@@ -152,7 +154,7 @@ The flat layout stays on `t` (ADR 0027). Backtick opens the tutorial.
 
 `Enter` moves focus to the detail pane, and `Enter` or `Esc` moves it back. The focused pane has the bright border, and the footer shows its keys. The header shows the full issue ID, including the project prefix.
 
-The pane opens with a card framed in the issue's status colour: type, ID and last update (its age, with the exact local time below it), the title, then status, priority, creator and assignee. Below the card come the created date, owner, scheduling dates and labels, then the description, design, acceptance and notes as Markdown. Due and deferred-until dates include the local time in both terminal and web details, and in copied terminal Markdown. Unset scheduling dates are omitted. An issue with children lists them with a done count and a progress bar. A relations list shows the parent, blockers and the issues it blocks, then the [attachments](#attachments), and the comments come last.
+The pane opens with a card framed in the issue's status colour: type, ID and last update (its age, with the exact local time below it), the title, then status, priority, creator and assignee. Below the card come the created date, owner, scheduling dates and labels, then, for an epic, its release: `⚑ release v1.4.0 · planned · due 2026-12-20`, or `⚑ no release`. An epic in more than one open release also names the others, in red. Then come the description, design, acceptance and notes as Markdown. Due and deferred-until dates include the local time in both terminal and web details, and in copied terminal Markdown. Unset scheduling dates are omitted. An issue with children lists them with a done count and a progress bar. A relations list shows the parent, blockers and the issues it blocks, then the [attachments](#attachments), and the comments come last.
 
 Status and priority badges keep their background colours in light and dark
 terminals. Badge text keeps its theme colour when its contrast against the fill
@@ -426,10 +428,12 @@ Columns with issues share the width equally. Each issue is one line: the type ic
 
 An issue belongs to its nearest epic ancestor through parent-child links. The board puts the issues of each epic in one horizontal lane, aligned across the columns, and has two designs for the epic itself ([ADR 0018](adr/0018-show-epics-as-a-rail-or-rows-and-hide-closed.md), [ADR 0030](adr/0030-compact-board-with-one-line-cards-and-epic-context.md)). `v` switches between them and keeps the selection, and `ui.board_epics` in the config sets the one used at start.
 
+Both designs, like the tree, show the epic's release as a badge such as `⚑ v1.4.0`. A release is a `milestone` issue that blocks its epics ([ADR 0026](adr/0026-model-releases-as-milestone-issues.md)). The badge is the primary colour while the release is planned, red when it is overdue, green when every epic in it is closed, and muted once it is released. An open release wins over a released one. An epic in two open releases, which ADR 0026 forbids but a plain `bd dep add` can cause, shows the one due first and `+1` for the other. An epic with no release shows no badge. The badge leads the epic's facts, so a narrow cell or row cuts the other facts first.
+
 | Design | What it shows |
 |--------|---------------|
-| Epic rail (default) | A column on the left holds each lane's epic as a box as tall as the lane: its ID and title, the first sentence of its description, a completion bar with done/total and the open P0 and P1 count, the in-progress, waiting and ready counts, and its labels, owner, due date and last change. A due date in the past shows in red. A folded epic shows only its title and bar. The epic stays in view while its lane scrolls. A selected epic gets the same highlighted border and fill as a selected card. |
-| Epic rows | A full-width box above each lane. Its first line holds the epic's ID and title, its counts, labels, owner and last change, and the completion bar with done/total on the right. Its second line holds the first sentence of the description. A selected epic gets the highlighted border and fill of a selected card. |
+| Epic rail (default) | A column on the left holds each lane's epic as a box as tall as the lane: its ID and title, the first sentence of its description, a completion bar with done/total and the open P0 and P1 count, the in-progress, waiting and ready counts, and its release, labels, owner, due date and last change. A due date in the past shows in red. A folded epic shows only its title and bar. The epic stays in view while its lane scrolls. A selected epic gets the same highlighted border and fill as a selected card. |
+| Epic rows | A full-width box above each lane. Its first line holds the epic's ID and title, its release, its counts, labels, owner and last change, and the completion bar with done/total on the right. Its second line holds the first sentence of the description. A selected epic gets the highlighted border and fill of a selected card. |
 
 The web board uses borderless issue rows with status, short ID, title and only
 P0 or P1. Selection highlights the row and wraps a long title without adding

@@ -870,3 +870,67 @@ func TestIssueUnmarshal_ReadsCreatorAndOwner(t *testing.T) {
 		t.Errorf("Assignee = %q, want BrownBear (creator and assignee stay separate)", issue.Assignee)
 	}
 }
+
+func TestEpicReleases_PicksOneReleasePerEpic(t *testing.T) {
+	day := func(d int) *time.Time {
+		v := time.Date(2026, 12, d, 0, 0, 0, 0, time.UTC)
+		return &v
+	}
+	release := func(id string, status Status, due, closed *time.Time, epics ...string) Release {
+		r := Release{Issue: Issue{ID: id, Title: id, IssueType: TypeMilestone, Status: status, DueDate: due, ClosedAt: closed}, State: ReleasePlanned}
+		if status.IsClosed() {
+			r.State = ReleaseReleased
+		}
+		for _, e := range epics {
+			r.Epics = append(r.Epics, Issue{ID: e, IssueType: TypeEpic})
+		}
+		return r
+	}
+	ids := func(rs []Release) []string {
+		var out []string
+		for _, r := range rs {
+			out = append(out, r.Issue.ID)
+		}
+		return out
+	}
+	tests := []struct {
+		name      string
+		releases  []Release
+		epic      string
+		want      string
+		conflicts []string
+	}{
+		{"single open release", []Release{release("v1", StatusOpen, day(5), nil, "e")}, "e", "v1", nil},
+		{"open release beats a released one", []Release{
+			release("v0", StatusClosed, day(1), day(2), "e"),
+			release("v1", StatusOpen, day(5), nil, "e"),
+		}, "e", "v1", nil},
+		{"latest released when no open release", []Release{
+			release("v1", StatusClosed, day(5), day(9), "e"),
+			release("v0", StatusClosed, day(1), day(2), "e"),
+		}, "e", "v1", nil},
+		{"two open releases report a conflict, earliest due first", []Release{
+			release("v2", StatusOpen, nil, nil, "e"),
+			release("v3", StatusOpen, day(20), nil, "e"),
+			release("v1", StatusOpen, day(10), nil, "e"),
+		}, "e", "v1", []string{"v3", "v2"}},
+		{"unassigned epic", []Release{release("v1", StatusOpen, nil, nil, "other")}, "e", "", nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, ok := EpicReleases(tt.releases)[tt.epic]
+			if tt.want == "" {
+				if ok {
+					t.Fatalf("got %+v, want no release", got)
+				}
+				return
+			}
+			if !ok || got.Release.Issue.ID != tt.want {
+				t.Fatalf("got release %q (found %v), want %q", got.Release.Issue.ID, ok, tt.want)
+			}
+			if c := ids(got.Conflicts); !reflect.DeepEqual(c, tt.conflicts) {
+				t.Fatalf("got conflicts %v, want %v", c, tt.conflicts)
+			}
+		})
+	}
+}
