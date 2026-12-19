@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"sort"
 	"strconv"
 	"time"
 )
@@ -358,6 +359,54 @@ func BuildReleases(issues []Issue, now time.Time) []Release {
 		releases = append(releases, release)
 	}
 	return releases
+}
+
+// EpicRelease is the release a view shows for one epic.
+type EpicRelease struct {
+	Release Release
+	// Conflicts holds the other open releases that also hold the epic. ADR
+	// 0026 allows one, but a plain bd dep add can add more, and views report
+	// them rather than pick one silently.
+	Conflicts []Release
+}
+
+// EpicReleases maps each epic to the open release that holds it, the
+// earliest due date first and then the lowest ID, so the pick does not depend
+// on snapshot order. ADR 0026 counts an epic with no open release as
+// unscheduled, so an epic held only by released milestones is absent, like
+// an epic with no release at all.
+func EpicReleases(releases []Release) map[string]EpicRelease {
+	open := map[string][]Release{}
+	for _, r := range releases {
+		if r.State == ReleaseReleased {
+			continue
+		}
+		for _, epic := range r.Epics {
+			open[epic.ID] = append(open[epic.ID], r)
+		}
+	}
+	out := make(map[string]EpicRelease, len(open))
+	for epic, rs := range open {
+		sort.SliceStable(rs, func(i, j int) bool { return releaseDueBefore(rs[i].Issue, rs[j].Issue) })
+		er := EpicRelease{Release: rs[0]}
+		if len(rs) > 1 {
+			er.Conflicts = rs[1:]
+		}
+		out[epic] = er
+	}
+	return out
+}
+
+// releaseDueBefore orders open releases by due date, undated last, then ID.
+func releaseDueBefore(a, b Issue) bool {
+	aDue, bDue := a.DueDate != nil && !a.DueDate.IsZero(), b.DueDate != nil && !b.DueDate.IsZero()
+	switch {
+	case aDue && bDue && !a.DueDate.Equal(*b.DueDate):
+		return a.DueDate.Before(*b.DueDate)
+	case aDue != bDue:
+		return aDue
+	}
+	return a.ID < b.ID
 }
 
 func deriveReleaseState(milestone Issue, allEpicsClosed bool, now time.Time) ReleaseState {
