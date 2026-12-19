@@ -108,7 +108,9 @@ func (s *Server) buildFleet(sessions []agents.Session) []FleetProject {
 				key := ui.ProjectKey(p)
 				row := ensure(key, p.Name)
 				if c, ok := counts[key]; ok {
-					row.Open, row.InProgress, row.Ready, row.Blocked = c.Open, c.InProgress, c.Ready, c.Blocked
+					// Open is NotClosed, the definition countIssues gives the
+					// open project's row, so every tile counts the same way.
+					row.Open, row.InProgress, row.Ready, row.Blocked = c.NotClosed, c.InProgress, c.Ready, c.Blocked
 				}
 				if v, ok := reach[key]; ok {
 					row.Reach = v
@@ -169,8 +171,9 @@ func (s *Server) buildFleet(sessions []agents.Session) []FleetProject {
 	return out
 }
 
-// countIssues uses the rules of the project sheet: open counts every issue
-// that is not closed, ready only issues with status open that nothing blocks.
+// countIssues gives the fleet's counts: open counts every issue that is not
+// closed, in progress and blocked ones included, and matches the probe's
+// NotClosed. Ready counts only issues with status open that nothing blocks.
 func countIssues(issues []Issue) (open, inProgress, ready, blocked int) {
 	for _, issue := range issues {
 		if issue.ClosedLike {

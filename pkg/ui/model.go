@@ -266,7 +266,11 @@ type projectCountsLoadedMsg struct {
 }
 
 type projectCounts struct {
+	// open is the picker's open column: issues that are not closed, not in
+	// progress and not blocked by status. notClosed counts every issue that
+	// is not closed, the fleet's definition of open work.
 	open       int
+	notClosed  int
 	inProgress int
 	ready      int
 	blocked    int
@@ -987,6 +991,7 @@ func summarizeProjectIssues(issues []model.Issue) projectCounts {
 		if isClosedLikeStatus(issue.Status) {
 			continue
 		}
+		counts.notClosed++
 		switch {
 		case issue.Status == model.StatusInProgress:
 			counts.inProgress++
