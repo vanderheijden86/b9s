@@ -3,6 +3,7 @@ package bdrun
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -30,6 +31,18 @@ func writeFakeBd(t *testing.T, code int) string {
 	}
 	return dir
 }
+
+// hungBdLifetime is how long a fake bd, or a child it leaves behind, sleeps
+// before it exits by itself. The tests bound each run by this lifetime rather
+// than by a wall-clock budget: a call that returns before it has not waited for
+// the sleeper, whatever the host's speed, while a call that blocks on the
+// sleeper cannot return earlier. A fixed budget would measure the host instead,
+// because shared CPU runs the same code several times slower. The lifetime sits
+// far above the tests' deadlines plus waitDelay, so working code never nears it.
+const hungBdLifetime = 30 * time.Second
+
+// hungSleep is the shell command that sleeps for hungBdLifetime.
+var hungSleep = fmt.Sprintf("sleep %d", int(hungBdLifetime/time.Second))
 
 func itoa(n int) string {
 	if n == 0 {
@@ -129,14 +142,13 @@ func TestRun_ReturnsErrorOnNonZeroExit(t *testing.T) {
 
 // TestRun_TimesOutOnAHungProcess proves the deadline itself, not only the
 // process-group kill below: a fake bd that sleeps past ctx's deadline must
-// return a clear timeout error within the deadline plus WaitDelay, never
-// hang for the sleep's full duration.
+// return a clear timeout error before that bd would exit by itself.
 func TestRun_TimesOutOnAHungProcess(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("fake bd script needs a POSIX shell")
 	}
 	binDir := t.TempDir()
-	script := "#!/bin/sh\nsleep 30\n"
+	script := "#!/bin/sh\n" + hungSleep + "\n"
 	if err := os.WriteFile(filepath.Join(binDir, "bd"), []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -154,41 +166,90 @@ func TestRun_TimesOutOnAHungProcess(t *testing.T) {
 	if !strings.Contains(err.Error(), "timed out") {
 		t.Errorf("err = %v, want it to name the timeout clearly", err)
 	}
-	if elapsed > 5*time.Second {
-		t.Fatalf("Run took %v, want it bounded by the 200ms deadline plus WaitDelay, not the 30s sleep", elapsed)
+	if elapsed >= hungBdLifetime {
+		t.Fatalf("Run took %v, want it to return before the hung bd exits by itself after %v", elapsed, hungBdLifetime)
 	}
 }
 
-// TestRun_KillsWholeProcessGroupOnTimeout proves the process-group half of
-// the fix: a fake bd that forks a grandchild holding stdout open (a
-// backgrounded sh that never exits) must not block Run past its deadline.
-// Killing only the direct bd process would leave that grandchild holding the
-// CombinedOutput pipe open, and Wait would then block on it indefinitely.
+// TestRun_KillsWholeProcessGroupOnTimeout proves the process-group kill: when
+// the deadline elapses, Run must kill the child a fake bd forked as well as bd
+// itself. waitDelay lets Run return even while such a child still holds the
+// output pipe, so Run's duration cannot show the kill; the test checks the
+// child. The child sleeps for hungBdLifetime from a moment after Run starts,
+// so a child that is gone before hungBdLifetime has passed since then was
+// killed. The context expires once the child has written its pid, so the kill
+// always has a child to reach, however slowly the host starts the script.
 func TestRun_KillsWholeProcessGroupOnTimeout(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("fake bd script needs a POSIX shell")
 	}
 	binDir := t.TempDir()
-	// The backgrounded child inherits bd's stdout pipe and outlives bd
-	// itself; only a process-group kill reaches it.
-	script := "#!/bin/sh\n(sleep 2) &\nsleep 2\n"
+	marker := filepath.Join(t.TempDir(), "child-pid")
+	// A shell without job control leaves the background sleep in bd's own
+	// process group, holding bd's stdout, and outliving bd if only bd dies.
+	script := "#!/bin/sh\n" + hungSleep + " &\necho $! > " + marker + "\nwait\n"
 	if err := os.WriteFile(filepath.Join(binDir, "bd"), []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
-	defer cancel()
+	ctx := contextExpiringWhen(t, marker, func(int) bool { return true })
 
 	start := time.Now()
 	_, err := Run(ctx, filepath.Join(binDir, "bd"), t.TempDir(), "list")
 	elapsed := time.Since(start)
 
-	if err == nil {
-		t.Fatal("Run() err = nil, want a timeout error")
+	if !errors.Is(err, ErrTimeout) {
+		t.Fatalf("Run() err = %v, want ErrTimeout", err)
 	}
-	if elapsed > 5*time.Second {
-		t.Fatalf("Run took %v, want the grandchild's pipe hold to be bounded by WaitDelay, not the 3s sleep", elapsed)
+	if elapsed >= hungBdLifetime {
+		t.Fatalf("Run took %v, want it to return before the hung child exits by itself after %v", elapsed, hungBdLifetime)
 	}
+	child := readPid(t, marker)
+	t.Cleanup(func() { _ = syscall.Kill(child, syscall.SIGKILL) })
+	for !processGone(t, child) {
+		if time.Since(start) >= hungBdLifetime {
+			t.Fatalf("child %d of the fake bd was still running %v after Run started, want the deadline to kill bd's whole process group", child, hungBdLifetime)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// readPid reads the pid a fake bd or its child wrote to marker.
+func readPid(t *testing.T, marker string) int {
+	t.Helper()
+	b, err := os.ReadFile(marker)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pid, err := strconv.Atoi(strings.TrimSpace(string(b)))
+	if err != nil {
+		t.Fatalf("pid marker %s: %v", marker, err)
+	}
+	return pid
+}
+
+// processGone reports whether pid has exited. A zombie counts as exited:
+// nobody reaps an orphan whose parent bd is dead when PID 1 is not an init
+// that reaps orphans, as in many containers, and signal 0 still reaches a
+// zombie.
+func processGone(t *testing.T, pid int) bool {
+	t.Helper()
+	if runtime.GOOS != "linux" {
+		return errors.Is(syscall.Kill(pid, 0), syscall.ESRCH)
+	}
+	b, err := os.ReadFile(fmt.Sprintf("/proc/%d/stat", pid))
+	if errors.Is(err, os.ErrNotExist) {
+		return true
+	}
+	if err != nil {
+		t.Fatalf("reading state of pid %d: %v", pid, err)
+	}
+	// The state field follows the command name, which closes with the last ')'.
+	i := strings.LastIndexByte(string(b), ')')
+	if i < 0 || i+2 >= len(b) {
+		t.Fatalf("unexpected /proc/%d/stat: %q", pid, b)
+	}
+	return b[i+2] == 'Z' || b[i+2] == 'X'
 }
 
 // TestRun_CancelledBeforeStart_ReturnsCancelledError guards the error-shaping
@@ -227,7 +288,7 @@ func TestRun_CancelledDuringRun_ReturnsCancelledError(t *testing.T) {
 		t.Skip("fake bd script needs a POSIX shell")
 	}
 	binDir := t.TempDir()
-	script := "#!/bin/sh\nsleep 30\n"
+	script := "#!/bin/sh\n" + hungSleep + "\n"
 	if err := os.WriteFile(filepath.Join(binDir, "bd"), []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -251,8 +312,8 @@ func TestRun_CancelledDuringRun_ReturnsCancelledError(t *testing.T) {
 	if !errors.Is(err, context.Canceled) {
 		t.Errorf("err = %v, want errors.Is(err, context.Canceled)", err)
 	}
-	if elapsed > 5*time.Second {
-		t.Fatalf("Run took %v, want it bounded by the cancellation plus WaitDelay, not the 30s sleep", elapsed)
+	if elapsed >= hungBdLifetime {
+		t.Fatalf("Run took %v, want it to return before the hung bd exits by itself after %v", elapsed, hungBdLifetime)
 	}
 }
 
@@ -284,11 +345,19 @@ func (c *exitMarkerContext) Err() error {
 }
 
 // contextExpiringWhenScriptExits returns a context that expires once the
-// process whose pid the script wrote to marker has exited, and the script
-// to prepend: `echo $$ > marker`. Reading the pid and polling kill(pid, 0)
-// is bounded by markerWait so a script that never starts fails the test
-// rather than hanging it.
+// process whose pid the script wrote to marker has exited. The script
+// writes it with the line pidMarker returns.
 func contextExpiringWhenScriptExits(t *testing.T, marker string) context.Context {
+	t.Helper()
+	// Run reaps bd the moment it exits, so a signal-0 probe fails for a pid that is gone.
+	return contextExpiringWhen(t, marker, func(pid int) bool { return syscall.Kill(pid, 0) != nil })
+}
+
+// contextExpiringWhen returns a context that expires once a process has
+// written its pid to marker and expired reports true for that pid. Waiting
+// for the pid and polling expired is bounded by markerWait, so a script that
+// never starts fails the test rather than hanging it.
+func contextExpiringWhen(t *testing.T, marker string, expired func(pid int) bool) context.Context {
 	t.Helper()
 	const markerWait = 20 * time.Second
 	ctx := &exitMarkerContext{Context: context.Background(), done: make(chan struct{})}
@@ -308,8 +377,7 @@ func contextExpiringWhenScriptExits(t *testing.T, marker string) context.Context
 					pid, _ = strconv.Atoi(strings.TrimSpace(string(b)))
 				}
 			}
-			// Run reaps bd the moment it exits, so a signal-0 probe fails for a pid that is gone.
-			if pid != 0 && syscall.Kill(pid, 0) != nil {
+			if pid != 0 && expired(pid) {
 				close(ctx.done)
 				return
 			}
@@ -338,7 +406,7 @@ func TestRun_QuickNonZeroExitWithLingeringSameGroupChild_ReturnsExitError(t *tes
 	}
 	binDir := t.TempDir()
 	marker, writePid := pidMarker(t)
-	script := "#!/bin/sh\n" + writePid + "sleep 3 &\nprintf 'boom'\nexit 3\n"
+	script := "#!/bin/sh\n" + writePid + hungSleep + " &\nprintf 'boom'\nexit 3\n"
 	if err := os.WriteFile(filepath.Join(binDir, "bd"), []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -361,8 +429,8 @@ func TestRun_QuickNonZeroExitWithLingeringSameGroupChild_ReturnsExitError(t *tes
 	if out != "boom" {
 		t.Errorf("Run() out = %q, want %q", out, "boom")
 	}
-	if elapsed > 5*time.Second {
-		t.Fatalf("Run took %v, want it bounded by WaitDelay, not the 3s sleep", elapsed)
+	if elapsed >= hungBdLifetime {
+		t.Fatalf("Run took %v, want it bounded by WaitDelay, not by the lingering child's %v lifetime", elapsed, hungBdLifetime)
 	}
 }
 
@@ -379,7 +447,7 @@ func TestRun_QuickSuccessWithLingeringSameGroupChild_ReturnsOutputNoError(t *tes
 	}
 	binDir := t.TempDir()
 	marker, writePid := pidMarker(t)
-	script := "#!/bin/sh\n" + writePid + "sleep 3 &\nprintf 'written'\n"
+	script := "#!/bin/sh\n" + writePid + hungSleep + " &\nprintf 'written'\n"
 	if err := os.WriteFile(filepath.Join(binDir, "bd"), []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -396,8 +464,29 @@ func TestRun_QuickSuccessWithLingeringSameGroupChild_ReturnsOutputNoError(t *tes
 	if out != "written" {
 		t.Errorf("Run() out = %q, want %q", out, "written")
 	}
-	if elapsed > 5*time.Second {
-		t.Fatalf("Run took %v, want it bounded by WaitDelay, not the 3s sleep", elapsed)
+	if elapsed >= hungBdLifetime {
+		t.Fatalf("Run took %v, want it bounded by WaitDelay, not by the lingering child's %v lifetime", elapsed, hungBdLifetime)
+	}
+}
+
+// stopDetachedChild kills the child whose pid the fake bd's detached child
+// wrote to marker, once the test ends. The child may still be writing the
+// marker when Run returns, so reading it is bounded by markerWait.
+func stopDetachedChild(t *testing.T, marker string) {
+	t.Helper()
+	const markerWait = 20 * time.Second
+	deadline := time.Now().Add(markerWait)
+	for {
+		b, err := os.ReadFile(marker)
+		if pid, convErr := strconv.Atoi(strings.TrimSpace(string(b))); err == nil && convErr == nil {
+			t.Cleanup(func() { _ = syscall.Kill(pid, syscall.SIGKILL) })
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Errorf("detached child never wrote its pid to %s within %s", marker, markerWait)
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
 	}
 }
 
@@ -418,7 +507,12 @@ func TestRun_ErrWaitDelay_QuickSuccessWithLingeringDetachedChild_ReturnsOutputNo
 	}
 	binDir := t.TempDir()
 	marker, writePid := pidMarker(t)
-	script := "#!/bin/sh\n" + writePid + "perl -e 'setpgrp(0,0); exec(\"sleep\",\"3\")' &\nprintf 'written'\n"
+	// The detached child writes its own pid to childMarker, because nothing
+	// in Run reaches its process group and the test must stop it.
+	childMarker := filepath.Join(t.TempDir(), "child-pid")
+	detach := fmt.Sprintf(`perl -e 'setpgrp(0,0); open(my $f, ">", $ARGV[0]) or die; print $f $$; close $f; exec("sleep", $ARGV[1])' %s %d &`,
+		childMarker, int(hungBdLifetime/time.Second))
+	script := "#!/bin/sh\n" + writePid + detach + "\nprintf 'written'\n"
 	if err := os.WriteFile(filepath.Join(binDir, "bd"), []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -442,6 +536,7 @@ func TestRun_ErrWaitDelay_QuickSuccessWithLingeringDetachedChild_ReturnsOutputNo
 			start := time.Now()
 			out, err := Run(ctx, bdPath, t.TempDir(), "list")
 			elapsed := time.Since(start)
+			stopDetachedChild(t, childMarker)
 
 			if err != nil {
 				t.Fatalf("Run() err = %v, want nil", err)
@@ -449,8 +544,8 @@ func TestRun_ErrWaitDelay_QuickSuccessWithLingeringDetachedChild_ReturnsOutputNo
 			if out != "written" {
 				t.Errorf("Run() out = %q, want %q", out, "written")
 			}
-			if elapsed > 5*time.Second {
-				t.Fatalf("Run took %v, want it bounded by WaitDelay, not the 3s sleep", elapsed)
+			if elapsed >= hungBdLifetime {
+				t.Fatalf("Run took %v, want it bounded by WaitDelay, not by the lingering child's %v lifetime", elapsed, hungBdLifetime)
 			}
 		})
 	}
