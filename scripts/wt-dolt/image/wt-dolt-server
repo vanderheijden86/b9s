@@ -1,0 +1,82 @@
+#!/bin/sh
+# Entrypoint of the wt-dolt pod. Starts Dolt on the pod's empty data volume,
+# imports the mounted fixture with `bd init --from-jsonl`, creates the client
+# account, and marks the pod ready only when the imported issue count equals
+# the fixture's recorded count.
+set -eu
+
+db="${WT_DOLT_DATABASE:?required}"
+prefix="${WT_DOLT_PREFIX:?required}"
+user="${WT_DOLT_USER:?required}"
+port="${WT_DOLT_PORT:?required}"
+password="${WT_DOLT_PASSWORD:?required}"
+data="${WT_DOLT_DATA:-/var/lib/dolt}"
+fixture="${WT_DOLT_FIXTURE:-/fixture}"
+seed="${WT_DOLT_SEED:-/tmp/seed}"
+ready="${WT_DOLT_READY:-/tmp/wt-dolt-ready}"
+seeded="$data/.wt-dolt-seeded"
+
+server=''
+log() { printf '[wt-dolt] %s\n' "$*" >&2; }
+# A failed seed must not leave a half-loaded server answering clients.
+die() {
+  log "FATAL: $*"
+  if [ -n "$server" ]; then kill -TERM "$server" 2>/dev/null || true; wait "$server" || true; fi
+  exit 1
+}
+
+# Values are spliced into SQL, so only plain identifiers and hex pass.
+for value in "$db" "$prefix" "$user"; do
+  case "$value" in *[!A-Za-z0-9_]*|'') die "invalid identifier '$value'" ;; esac
+done
+case "$password" in *[!A-Za-z0-9]*|'') die "WT_DOLT_PASSWORD must be alphanumeric" ;; esac
+case "$port" in *[!0-9]*|'') die "invalid port" ;; esac
+
+rm -f "$ready"
+mkdir -p "$HOME" "$data" "$seed/.beads"
+dolt config --global --add metrics.disabled true >/dev/null 2>&1 || true
+
+if [ ! -f "$seeded" ] && [ -n "$(ls -A "$data")" ]; then
+  # A container restart keeps the pod's volume. Without the seeded marker the
+  # previous import stopped halfway, and only a new pod starts clean.
+  die "data directory holds a partial seed; run: go run ./scripts/wt-dolt reset"
+fi
+
+cd "$data"
+dolt sql-server --host 0.0.0.0 --port "$port" --data-dir "$data" &
+server=$!
+trap 'kill -TERM "$server" 2>/dev/null; wait "$server"; exit 143' TERM INT
+
+sql() { dolt --host 127.0.0.1 --port "$port" --no-tls -u root -p "" sql "$@"; }
+
+attempt=0
+until printf 'SELECT 1;\n' | sql >/dev/null 2>&1; do
+  kill -0 "$server" 2>/dev/null || die "dolt sql-server exited"
+  attempt=$((attempt + 1))
+  [ "$attempt" -lt 60 ] || die "dolt sql-server did not accept connections within 60s"
+  sleep 1
+done
+
+if [ ! -f "$seeded" ]; then
+  expected="$(cat "$fixture/count")"
+  gunzip -c "$fixture/issues.jsonl.gz" > "$seed/.beads/issues.jsonl"
+  log "importing $expected issues into database $db"
+  (
+    cd "$seed"
+    BEADS_DOLT_PASSWORD='' bd init --server --external \
+      --server-host 127.0.0.1 --server-port "$port" --server-user root \
+      --prefix "$prefix" --database "$db" --from-jsonl \
+      --non-interactive --skip-hooks --skip-agents
+  ) >&2 || die "bd init --from-jsonl failed"
+  # The statement goes through stdin so the password stays off argv.
+  printf "CREATE USER IF NOT EXISTS '%s'@'%%' IDENTIFIED BY '%s';\nGRANT ALL ON \`%s\`.* TO '%s'@'%%';\n" \
+    "$user" "$password" "$db" "$user" | sql >/dev/null || die "creating user $user failed"
+  actual="$(printf 'SELECT COUNT(*) FROM `%s`.issues;\n' "$db" | sql -r csv | tail -n 1)"
+  [ "$actual" = "$expected" ] || die "imported $actual issues, fixture records $expected"
+  printf '%s\n' "$actual" > "$seeded"
+  log "seeded $actual issues"
+fi
+
+cp "$seeded" "$ready"
+log "ready on port $port"
+wait "$server"
