@@ -31,9 +31,12 @@ func ProjectKey(project config.Project) string {
 	return projectKey(project)
 }
 
-// ProjectCounts is the header's issue summary of one project.
+// ProjectCounts is the header's issue summary of one project. Open, InProgress
+// and Blocked are disjoint columns split by status. NotClosed counts every
+// issue that is not closed, whatever its status.
 type ProjectCounts struct {
 	Open, InProgress, Ready, Blocked int
+	NotClosed                        int
 }
 
 // ProbeProjects loads every project in parallel, as the header does, and
@@ -42,7 +45,7 @@ func ProbeProjects(projects []config.Project, startupUser string) (map[string]Pr
 	counts, reach := probeProjects(projects, startupUser)
 	out := make(map[string]ProjectCounts, len(counts))
 	for key, c := range counts {
-		out[key] = ProjectCounts{Open: c.open, InProgress: c.inProgress, Ready: c.ready, Blocked: c.blocked}
+		out[key] = ProjectCounts{Open: c.open, InProgress: c.inProgress, Ready: c.ready, Blocked: c.blocked, NotClosed: c.notClosed}
 	}
 	return out, reach
 }

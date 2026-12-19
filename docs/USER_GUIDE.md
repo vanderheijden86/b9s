@@ -789,6 +789,8 @@ The commit log draws its own lane graph from `git log --topo-order` and caps it 
 | Timeline | One lane per session over the last hours, with its commits |
 | Project treemap | Projects sized by open work, with live agents per project |
 
+Open work on the board and the treemap counts every issue that is not closed, in progress and blocked ones included. Projects that are not on screen get the same count from a probe the server reuses for 15 seconds, so their tiles can trail an edit by that long.
+
 The API is `/api/agents`, `/api/agent`, `/api/agent/log`, `/api/agent/context`, `/api/fleet`, `/api/context-matrix`, `/api/commits` and `/api/timeline`, all read-only. A server started with `--public` refuses them with 403 and shows no Fleet tab, because transcripts hold local paths and prompt text.
 
 ## Data sources
