@@ -1,0 +1,8 @@
+bd-xx9w.2.2 checks on omnigent/bd-xx9w.2.2 (HEAD ea643387 + uncommitted patch, 9 files)
+go version: go version go1.25.5 linux/amd64
+go build ./...                 -> exit 0
+go vet ./...                   -> exit 0
+go test -count=1 -json -timeout 10m -skip '<STABLE_SKIP from Makefile>' $(go list ./... | grep -v /tests/e2e)
+                               -> exit 0, 62s; tests (incl. subtests): 5146 pass, 0 fail, 20 skip
+GOFLAGS=-count=1 make test-stable -> exit 0, 68s; 27 packages ok, 0 FAIL lines
+TestViewSwitchingPerformance passed in both runs
