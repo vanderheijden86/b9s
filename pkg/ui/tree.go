@@ -3581,7 +3581,10 @@ func (t *TreeModel) refreshSearchMatches() {
 		return
 	}
 
-	query := ParseIssueQuery(t.searchQuery)
+	query := t.issueQuery
+	if !t.sharedQuery {
+		query = ParseIssueQuery(t.searchQuery)
+	}
 
 	// Walk ALL nodes (including collapsed ones)
 	var walk func(node *IssueTreeNode)

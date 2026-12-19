@@ -235,6 +235,7 @@ func TestQueryUsesTheTUIQueryLanguage(t *testing.T) {
 		"label:web":      {"t-1.1"},
 		"blocker":        {"t-1.1", "t-2"},
 		"type:epic":      {"t-1"},
+		"release:none":   {"t-1"},
 		"":               {"t-1", "t-1.1", "t-2", "t-3", "t-4", "t-5"},
 	}
 	for q, want := range cases {
