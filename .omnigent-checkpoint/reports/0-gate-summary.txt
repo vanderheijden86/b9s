@@ -1,0 +1,9 @@
+bd-9va5.16 gate (working tree = origin/main b93a61e1 + a0142f5c staged, uncommitted)
+go build ./...                       exit 0
+go vet ./...                         exit 0
+gofmt -l .                           no changed .go files (12 pre-existing non-vendor files listed on main)
+npm --prefix web ci                  exit 0
+npm --prefix web run typecheck       exit 0
+npm --prefix web run test:data       exit 0  tests 22 pass 22 fail 0 skip 0 cancelled 0
+make test-stable                     exit 0  27 packages ok
+make test-stable cmd with go test -json: 5168 pass, 0 fail, 20 skip (counts include subtests), 27/27 packages pass
