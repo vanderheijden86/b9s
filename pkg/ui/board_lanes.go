@@ -477,9 +477,46 @@ func epicDoneText(info *boardEpic) string {
 	return s
 }
 
-// epicMetaParts lists the labels, the owner and the due date, separated, or
-// nothing when the epic has none of them. A past due date is red.
+// epicMetaParts lists the release, the labels, the owner and the due date,
+// separated, or nothing when the epic has none of them. The release leads, so
+// a narrow cell cuts the other facts first.
 func (b *BoardModel) epicMetaParts(info *boardEpic) []textPart {
+	return b.joinParts(append(b.epicReleaseParts(info), b.epicFactParts(info)...))
+}
+
+// epicReleaseParts is the release badge, "⚑ v1.4.0", with "+n" when n more
+// open releases hold the epic, which ADR 0026 forbids and the board reports.
+// The color carries the release state. An epic without a release has none.
+func (b *BoardModel) epicReleaseParts(info *boardEpic) []textPart {
+	r := info.Release
+	if r == nil {
+		return nil
+	}
+	text := "⚑ " + r.Title
+	if r.Conflicts > 0 {
+		text += fmt.Sprintf(" +%d", r.Conflicts)
+	}
+	return []textPart{{text: text, color: releaseStateColor(b.theme, r.State)}}
+}
+
+// releaseStateColor is the color of a release badge in the tree, the board
+// and the detail pane: red when overdue, the open color when ready to ship, muted
+// once released, and the primary color while planned.
+func releaseStateColor(t Theme, s model.ReleaseState) lipgloss.TerminalColor {
+	switch s {
+	case model.ReleaseOverdue:
+		return overdueColor
+	case model.ReleaseReadyToShip:
+		return t.Open
+	case model.ReleaseReleased:
+		return t.Secondary
+	}
+	return t.Primary
+}
+
+// epicFactParts lists the labels, the owner and the due date, unseparated. A
+// past due date is red.
+func (b *BoardModel) epicFactParts(info *boardEpic) []textPart {
 	t := b.theme
 	var facts []textPart
 	if len(info.Labels) > 0 {
@@ -499,7 +536,7 @@ func (b *BoardModel) epicMetaParts(info *boardEpic) []textPart {
 		}
 		facts = append(facts, textPart{text: "due " + info.Due.Format("2 Jan"), color: c})
 	}
-	return b.joinParts(facts)
+	return facts
 }
 
 // joinParts puts a muted " · " between parts.
@@ -664,8 +701,11 @@ func (b *BoardModel) laneRow(epic string, width int, folded, selected bool) stri
 		{text: " " + info.Title, color: t.Base.GetForeground(), bold: true},
 		{text: "  ", color: t.Secondary},
 	}
-	facts := []textPart{{text: fmt.Sprintf("wip %d · waiting %d · ready %d", info.InProgress, info.Waiting, info.Ready), color: t.Secondary}}
-	facts = append(facts, b.epicMetaParts(info)...)
+	// The release follows the title, so the cut from the right takes the
+	// counts before it.
+	facts := b.epicReleaseParts(info)
+	facts = append(facts, textPart{text: fmt.Sprintf("wip %d · waiting %d · ready %d", info.InProgress, info.Waiting, info.Ready), color: t.Secondary})
+	facts = append(facts, b.epicFactParts(info)...)
 	facts = append(facts, textPart{text: compactActivity(info.LastActivity), color: getAgeColor(info.LastActivity)})
 	left = append(left, b.joinParts(facts)...)
 
