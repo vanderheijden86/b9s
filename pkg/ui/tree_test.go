@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -4833,7 +4834,7 @@ func TestTreeEpicRowShowsItsRelease(t *testing.T) {
 	if row := treeRow(&tree, "Events pipeline"); !strings.Contains(row, "Events pipeline ⚑ v1.4.0 ") {
 		t.Fatalf("epic row = %q, want the release badge right after the title", row)
 	}
-	for _, text := range []string{"Search revamp", "Kafka consumer", "v1.4.0  "} {
+	for _, text := range []string{"Search revamp", "Kafka consumer"} {
 		row := treeRow(&tree, text)
 		if row == "" {
 			t.Fatalf("no row holds %q:\n%s", text, stripANSI(tree.View()))
@@ -4956,5 +4957,71 @@ func TestTreeEpicRowWithOnlyAReleasedMilestoneHasNoBadge(t *testing.T) {
 	tree.SetSize(120, 20)
 	if row := treeRow(&tree, "Events pipeline"); row == "" || strings.Contains(row, "⚑") {
 		t.Fatalf("epic row = %q, want no badge", row)
+	}
+}
+
+// treeRowIDs lists the issue IDs of the tree's visible rows.
+func treeRowIDs(tree *TreeModel) []string {
+	ids := make([]string, 0, len(tree.flatList))
+	for _, node := range tree.flatList {
+		if node != nil && node.Issue != nil {
+			ids = append(ids, node.Issue.ID)
+		}
+	}
+	return ids
+}
+
+// ADR 0026: a release is a milestone issue, and views that list work hide the
+// milestone type unless the user asks for it.
+func TestTreeHidesMilestoneRows(t *testing.T) {
+	cases := []struct {
+		name  string
+		setup func(tree *TreeModel)
+	}{
+		{"tree", func(tree *TreeModel) {}},
+		{"status filter", func(tree *TreeModel) { tree.ApplyFilter("open") }},
+		{"text query", func(tree *TreeModel) { tree.SetIssueQuery(ParseIssueQuery("v1.4.0"), false) }},
+		{"list view", func(tree *TreeModel) { tree.ToggleFlatMode() }},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			tree := NewTreeModel(newTreeTestTheme())
+			tree.Build(releaseTreeIssues())
+			tree.ExpandAll()
+			tc.setup(&tree)
+			for _, id := range treeRowIDs(&tree) {
+				if id == "p-r1" {
+					t.Fatalf("rows %v hold the milestone p-r1", treeRowIDs(&tree))
+				}
+			}
+		})
+	}
+}
+
+// A find over the tree never lands on a row the tree does not draw.
+func TestTreeFindSkipsHiddenMilestones(t *testing.T) {
+	tree := NewTreeModel(newTreeTestTheme())
+	tree.Build(releaseTreeIssues())
+	tree.SetIssueQuery(ParseIssueQuery("v1.4.0"), true)
+	if got := tree.SearchMatchCount(); got != 0 {
+		t.Fatalf("find v1.4.0 matched %d rows, want 0: the milestone is hidden", got)
+	}
+}
+
+func TestTreeShowsMilestonesWhenAQueryAsksForThem(t *testing.T) {
+	for _, find := range []bool{false, true} {
+		tree := NewTreeModel(newTreeTestTheme())
+		tree.Build(releaseTreeIssues())
+		tree.SetIssueQuery(ParseIssueQuery("type:milestone"), find)
+		if !slices.Contains(treeRowIDs(&tree), "p-r1") {
+			t.Fatalf("find=%v: rows %v lack p-r1 under type:milestone", find, treeRowIDs(&tree))
+		}
+	}
+	// A negated type predicate excludes milestones rather than asking for them.
+	tree := NewTreeModel(newTreeTestTheme())
+	tree.Build(releaseTreeIssues())
+	tree.SetIssueQuery(ParseIssueQuery("!type:task"), false)
+	if slices.Contains(treeRowIDs(&tree), "p-r1") {
+		t.Fatalf("rows %v hold p-r1 under !type:task", treeRowIDs(&tree))
 	}
 }
