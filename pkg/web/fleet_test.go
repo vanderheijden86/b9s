@@ -267,11 +267,48 @@ func TestFleetEndpointListsOtherProjectsWithTheirCounts(t *testing.T) {
 	if len(byName) != 2 || byName["b9s"].LiveAgents != 1 {
 		t.Fatalf("rows = %+v", fleet.Projects)
 	}
-	if o := byName["other"]; o.Current || o.Open != 3 || o.Key == "" || len(o.Stages) != 5 {
+	if o := byName["other"]; o.Current || o.Open != 5 || o.Key == "" || len(o.Stages) != 5 {
 		t.Errorf("other = %+v", o)
 	}
 	if fleet.Projects[0].Name != "b9s" {
 		t.Errorf("the row with a live agent should lead: %+v", fleet.Projects)
+	}
+}
+
+// A project that is not on screen gets its count from the probe, and the
+// treemap sizes its tile by it, so it must count the way the open project's
+// row does: in progress and blocked issues are open work too.
+func TestFleetCountsAnOtherProjectAsItsOpenRowWould(t *testing.T) {
+	other := t.TempDir()
+	writeTestFile(t, filepath.Join(other, ".beads", "issues.jsonl"), fixtureIssues)
+	e := newFleetEnv(t, false, func(o *Options) {
+		o.Projects = func() []config.Project { return []config.Project{{Name: "other", Path: other}} }
+	})
+	var fleet FleetResponse
+	e.get(t, "/api/fleet", &fleet)
+	var probed *FleetProject
+	for i := range fleet.Projects {
+		if fleet.Projects[i].Name == "other" {
+			probed = &fleet.Projects[i]
+		}
+	}
+	if probed == nil {
+		t.Fatalf("no row for other: %+v", fleet.Projects)
+	}
+
+	store := NewStore(50 * time.Millisecond)
+	t.Cleanup(store.Close)
+	if failure := store.Open(datasource.OpenTarget{Name: "other", Dir: other}, other); failure != nil {
+		t.Fatalf("open other: %s", failure.Message())
+	}
+	loaded, _ := store.Issues()
+	exact, _, _, _ := countIssues(convertIssues(loaded))
+	// t-1, t-1.1, t-2 (in progress), t-3 and t-5 (blocked). t-4 is closed.
+	if exact != 5 {
+		t.Fatalf("exact open count of the fixture = %d, want 5", exact)
+	}
+	if probed.Open != exact {
+		t.Errorf("probed open = %d, the open project would show %d", probed.Open, exact)
 	}
 }
 
