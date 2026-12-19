@@ -1,0 +1,5 @@
+--- FAIL: TestFleetCountsAnOtherProjectAsItsOpenRowWould (0.04s)
+    fleet_test.go:311: probed open = 3, the open project would show 5
+FAIL
+FAIL	github.com/vanderheijden86/b9s/pkg/web	0.115s
+FAIL

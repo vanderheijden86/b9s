@@ -1,0 +1,22 @@
+bd-m5js.16 verification 2026-12-19 15:11 UTC
+branch omnigent/bd-m5js.16, HEAD 81be2a24bac3951289d0a0131c8aceba964cb767 (uncommitted changes), base origin/feat/fleet-agents 81be2a24bac3951289d0a0131c8aceba964cb767
+go build ./...                exit 0
+go vet ./...                  exit 0
+gofmt -l .                    13 files listed (excl vendor), all unchanged from origin/feat/fleet-agents; none touched by this change
+make test-stable              exit 0, 28 packages ok
+go test -json (same argv as test-stable) exit 0: tests+subtests pass=5214 fail=0 skip=20
+RED  go test ./pkg/web/ -run TestFleetCountsAnOtherProjectAsItsOpenRowWould: FAIL probed open = 3, the open project would show 5
+GREEN go test ./pkg/web/ -run TestFleet: 7 PASS
+internal/agents/transcript.go
+internal/datasource/watch.go
+pkg/ui/background_worker.go
+pkg/ui/background_worker_test.go
+pkg/ui/detail_edit_key_test.go
+pkg/ui/integration_test.go
+pkg/ui/model_test.go
+pkg/ui/status_picker_test.go
+pkg/ui/tree_bench_test.go
+pkg/ui/tree_debug_test.go
+pkg/ui/tree_detail_filtered_child_test.go
+pkg/ui/truncate_test.go
+scripts/generate_testdata.go

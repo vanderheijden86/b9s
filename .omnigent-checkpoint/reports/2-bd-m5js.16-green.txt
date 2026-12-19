@@ -1,0 +1,9 @@
+--- PASS: TestFleetEndpointRollsUpTheOpenProject (0.01s)
+--- PASS: TestFleetEndpointListsOtherProjectsWithTheirCounts (0.02s)
+--- PASS: TestFleetCountsAnOtherProjectAsItsOpenRowWould (0.04s)
+--- PASS: TestFleetPlacesASessionOfAnUnknownProject (0.01s)
+--- PASS: TestFleetEndpointsRefuseAPublicServer (0.03s)
+--- PASS: TestFleetEndpointsRequirePairing (0.02s)
+--- PASS: TestFleetEndpointsAreReadOnly (0.01s)
+PASS
+ok  	github.com/vanderheijden86/b9s/pkg/web	0.206s
