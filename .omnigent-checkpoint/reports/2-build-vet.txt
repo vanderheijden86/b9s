@@ -1,0 +1,3 @@
+go build ./... exit 0
+go vet ./... exit 0
+gofmt -l pkg/ui/snapshot_tier_test.go: clean

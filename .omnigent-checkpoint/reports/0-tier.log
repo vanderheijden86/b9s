@@ -1,0 +1,30 @@
+=== RUN   TestDatasetTierForIssueCount
+--- PASS: TestDatasetTierForIssueCount (0.00s)
+=== RUN   TestDatasetTierString
+--- PASS: TestDatasetTierString (0.00s)
+=== RUN   TestSnapshotBuildConfigForTier
+--- PASS: TestSnapshotBuildConfigForTier (0.00s)
+=== RUN   TestCompactCountForTierLabels
+--- PASS: TestCompactCountForTierLabels (0.00s)
+=== RUN   TestLargeDatasetWarningForTier
+=== RUN   TestLargeDatasetWarningForTier/unknown_is_silent
+=== RUN   TestLargeDatasetWarningForTier/small_is_silent
+=== RUN   TestLargeDatasetWarningForTier/medium_is_silent
+=== RUN   TestLargeDatasetWarningForTier/large_prefers_source_hint
+=== RUN   TestLargeDatasetWarningForTier/large_without_source_hint_uses_loaded
+=== RUN   TestLargeDatasetWarningForTier/huge_open-only_with_source_hint
+=== RUN   TestLargeDatasetWarningForTier/huge_full_load_with_source_hint
+=== RUN   TestLargeDatasetWarningForTier/huge_open-only_without_source_hint_uses_loaded
+=== RUN   TestLargeDatasetWarningForTier/huge_full_load_without_source_hint_uses_loaded
+--- PASS: TestLargeDatasetWarningForTier (0.00s)
+    --- PASS: TestLargeDatasetWarningForTier/unknown_is_silent (0.00s)
+    --- PASS: TestLargeDatasetWarningForTier/small_is_silent (0.00s)
+    --- PASS: TestLargeDatasetWarningForTier/medium_is_silent (0.00s)
+    --- PASS: TestLargeDatasetWarningForTier/large_prefers_source_hint (0.00s)
+    --- PASS: TestLargeDatasetWarningForTier/large_without_source_hint_uses_loaded (0.00s)
+    --- PASS: TestLargeDatasetWarningForTier/huge_open-only_with_source_hint (0.00s)
+    --- PASS: TestLargeDatasetWarningForTier/huge_full_load_with_source_hint (0.00s)
+    --- PASS: TestLargeDatasetWarningForTier/huge_open-only_without_source_hint_uses_loaded (0.00s)
+    --- PASS: TestLargeDatasetWarningForTier/huge_full_load_without_source_hint_uses_loaded (0.00s)
+PASS
+ok  	github.com/vanderheijden86/b9s/pkg/ui	0.054s

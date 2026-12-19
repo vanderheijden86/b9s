@@ -1,0 +1,32 @@
+make test-stable (GOFLAGS=-v) exit 0
+--- PASS lines: 5168
+--- FAIL lines: 0
+--- SKIP lines: 20
+packages ok: 27
+ok  	github.com/vanderheijden86/b9s/cmd/b9s	1.553s
+ok  	github.com/vanderheijden86/b9s/internal/attach	0.574s
+ok  	github.com/vanderheijden86/b9s/internal/attachref	0.104s
+ok  	github.com/vanderheijden86/b9s/internal/bdrun	9.018s
+ok  	github.com/vanderheijden86/b9s/internal/bdrun/bdruntest	0.012s
+ok  	github.com/vanderheijden86/b9s/internal/blobstore	1.275s
+ok  	github.com/vanderheijden86/b9s/internal/control	0.024s
+ok  	github.com/vanderheijden86/b9s/internal/datasource	7.480s
+ok  	github.com/vanderheijden86/b9s/pkg/clipboard	0.011s
+ok  	github.com/vanderheijden86/b9s/pkg/config	0.105s
+ok  	github.com/vanderheijden86/b9s/pkg/debug	0.007s
+ok  	github.com/vanderheijden86/b9s/pkg/identity	0.007s
+ok  	github.com/vanderheijden86/b9s/pkg/loader	19.035s
+ok  	github.com/vanderheijden86/b9s/pkg/model	0.027s
+ok  	github.com/vanderheijden86/b9s/pkg/testutil	0.013s
+ok  	github.com/vanderheijden86/b9s/pkg/testutil/proptest	0.022s
+ok  	github.com/vanderheijden86/b9s/pkg/ui	59.257s
+ok  	github.com/vanderheijden86/b9s/pkg/updater	0.787s
+ok  	github.com/vanderheijden86/b9s/pkg/util/topk	0.016s
+ok  	github.com/vanderheijden86/b9s/pkg/version	0.010s
+ok  	github.com/vanderheijden86/b9s/pkg/watcher	1.404s
+ok  	github.com/vanderheijden86/b9s/pkg/web	2.104s
+ok  	github.com/vanderheijden86/b9s/scripts/preview	0.108s
+ok  	github.com/vanderheijden86/b9s/scripts/refresh-sample	0.104s
+ok  	github.com/vanderheijden86/b9s/scripts/web	0.054s
+ok  	github.com/vanderheijden86/b9s/scripts/wt-image	1.388s
+ok  	github.com/vanderheijden86/b9s/tests/docs	0.126s
