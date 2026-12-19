@@ -1,0 +1,14 @@
+=== release:v0.9.0
+exit=0
+Scheduled epic alpha: 2
+Alpha child task: 2
+Unscheduled epic beta: 0
+Beta child task: 0
+Release v0.9.0: 0
+=== release:none
+exit=0
+Scheduled epic alpha: 0
+Alpha child task: 0
+Unscheduled epic beta: 3
+Beta child task: 3
+Release v0.9.0: 0
