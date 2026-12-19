@@ -1,0 +1,16 @@
+--- FAIL: TestTreeHidesMilestoneRows (0.00s)
+    --- FAIL: TestTreeHidesMilestoneRows/tree (0.00s)
+        tree_test.go:4994: rows [p-r1 p-e2 p-e1 p-t1] hold the milestone p-r1
+    --- FAIL: TestTreeHidesMilestoneRows/status_filter (0.00s)
+        tree_test.go:4994: rows [p-r1 p-e2 p-e1 p-t1] hold the milestone p-r1
+    --- FAIL: TestTreeHidesMilestoneRows/text_query (0.00s)
+        tree_test.go:4994: rows [p-r1] hold the milestone p-r1
+    --- FAIL: TestTreeHidesMilestoneRows/list_view (0.00s)
+        tree_test.go:4994: rows [p-t1 p-r1 p-e2 p-e1] hold the milestone p-r1
+--- FAIL: TestTreeFindSkipsHiddenMilestones (0.00s)
+    tree_test.go:5007: find v1.4.0 matched 1 rows, want 0: the milestone is hidden
+--- FAIL: TestTreeShowsMilestonesWhenAQueryAsksForThem (0.00s)
+    tree_test.go:5025: rows [p-r1 p-e2 p-e1] hold p-r1 under !type:task
+FAIL
+FAIL	github.com/vanderheijden86/b9s/pkg/ui	0.271s
+FAIL

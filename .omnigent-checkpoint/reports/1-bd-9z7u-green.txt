@@ -1,0 +1,30 @@
+=== RUN   TestTreeEpicRowShowsItsRelease
+--- PASS: TestTreeEpicRowShowsItsRelease (0.00s)
+=== RUN   TestTreeEpicRowNamesAReleaseConflict
+--- PASS: TestTreeEpicRowNamesAReleaseConflict (0.00s)
+=== RUN   TestTreeEpicReleaseBadgeFitsNarrowPanes
+--- PASS: TestTreeEpicReleaseBadgeFitsNarrowPanes (0.00s)
+=== RUN   TestTreeEpicReleasesFollowTheIssueMap
+--- PASS: TestTreeEpicReleasesFollowTheIssueMap (0.00s)
+=== RUN   TestTreeEpicReleaseBadgeColors
+--- PASS: TestTreeEpicReleaseBadgeColors (0.00s)
+=== RUN   TestTreeEpicReleaseConflictBadgeAt80Columns
+--- PASS: TestTreeEpicReleaseConflictBadgeAt80Columns (0.00s)
+=== RUN   TestTreeEpicRowWithOnlyAReleasedMilestoneHasNoBadge
+--- PASS: TestTreeEpicRowWithOnlyAReleasedMilestoneHasNoBadge (0.00s)
+=== RUN   TestTreeHidesMilestoneRows
+=== RUN   TestTreeHidesMilestoneRows/tree
+=== RUN   TestTreeHidesMilestoneRows/status_filter
+=== RUN   TestTreeHidesMilestoneRows/text_query
+=== RUN   TestTreeHidesMilestoneRows/list_view
+--- PASS: TestTreeHidesMilestoneRows (0.00s)
+    --- PASS: TestTreeHidesMilestoneRows/tree (0.00s)
+    --- PASS: TestTreeHidesMilestoneRows/status_filter (0.00s)
+    --- PASS: TestTreeHidesMilestoneRows/text_query (0.00s)
+    --- PASS: TestTreeHidesMilestoneRows/list_view (0.00s)
+=== RUN   TestTreeFindSkipsHiddenMilestones
+--- PASS: TestTreeFindSkipsHiddenMilestones (0.00s)
+=== RUN   TestTreeShowsMilestonesWhenAQueryAsksForThem
+--- PASS: TestTreeShowsMilestonesWhenAQueryAsksForThem (0.00s)
+PASS
+ok  	github.com/vanderheijden86/b9s/pkg/ui	0.108s
