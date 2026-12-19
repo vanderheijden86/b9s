@@ -3,6 +3,8 @@
 `b9s.jsonl` is a sanitized `bd export` of the b9s issue database.
 `b9s.count` records its exact issue count as a decimal integer with a newline.
 Pod load assertions must read this file rather than hard-code a count.
+`scripts/wt-dolt` seeds a worktree namespace's disposable Dolt server from
+this pair and refuses to report ready until the imported count matches.
 
 The snapshot keeps the exported issue IDs, issue types, statuses, priorities,
 dates, estimates, labels and every typed dependency. This includes closed work
