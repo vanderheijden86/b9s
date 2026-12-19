@@ -654,5 +654,153 @@ for boundary in service ingress; do
   verify_case "$boundary-web-commit" web-commit "$service_rc" 0 1 "$boundary" 1 web-board
 done
 
+# preview-status waits a bounded time for readiness. The stubbed sleep advances
+# Bash's SECONDS instead of waiting, so the deadline logic runs at full length
+# in milliseconds, and the outer timeout catches a loop that ignores it.
+status_dir="$(mktemp -d "${TMPDIR:-/tmp}/b9s-status-contract.XXXXXX")"
+run_status() (
+  export TEST_SCENARIO="$1" TEST_STATE_DIR="$2"
+  shift 2
+  export TEST_SHA=1111111111111111111111111111111111111111
+  export B9S_PREVIEW_KUBECONFIG="$ROOT/go.mod" B9S_PREVIEW_CONTEXT=preview
+  export B9S_PREVIEW_EVIDENCE_DIR="$TEST_STATE_DIR/evidence"
+  mkdir -p "$TEST_STATE_DIR"
+  : >"$TEST_STATE_DIR/reads"
+  : >"$TEST_STATE_DIR/sleeps"
+  git() {
+    case "$*" in
+      *'rev-parse HEAD') printf '%s\n' "$TEST_SHA" ;;
+      *'cat-file -e '*|*'status --porcelain'*) return 0 ;;
+      *) command git "$@" ;;
+    esac
+  }
+  sleep() { printf '%s\n' "$1" >>"$TEST_STATE_DIR/sleeps"; SECONDS=$((SECONDS + $1)); }
+  kubectl() {
+    [[ $1 == --kubeconfig && $2 == "$B9S_PREVIEW_KUBECONFIG" &&
+       $3 == --context && $4 == preview ]] || return 90
+    shift 4
+    case "$1" in
+      version) return 0 ;;
+      get) [[ $2 == namespace && $3 == b9s-bd-b6jw-5 ]] || return 91; return 0 ;;
+      --namespace) [[ $2 == b9s-bd-b6jw-5 ]] || return 91; shift 2 ;;
+      *) return 92 ;;
+    esac
+    case "$*" in
+      *readyReplicas*)
+        [[ $* == *--request-timeout=* ]] || return 93
+        printf 'read\n' >>"$TEST_STATE_DIR/reads"
+        local reads
+        reads="$(wc -l <"$TEST_STATE_DIR/reads")"
+        case "$TEST_SCENARIO" in
+          ready-later) [[ $reads -lt 3 ]] || printf '1' ;;
+          ready) printf '1' ;;
+        esac ;;
+      *'containers[0].image'*)
+        printf 'registry.registry.svc.cluster.local:5000/b9s-preview:%s' "$TEST_SHA" ;;
+      'get pods '*)
+        [[ $* == *--request-timeout=* && $* == *'-l app.kubernetes.io/name=b9s'* ]] || return 94
+        case "$TEST_SCENARIO" in
+          capacity)
+            printf '%s\n' 'b9s-old|Running|2026-12-19T10:00:00Z|True/|b9s:ready=true,restarts=0,waiting=,terminated=,last= ' \
+              'b9s-new|Pending||False/Unschedulable|' ;;
+          app)
+            printf '%s\n' 'b9s-crash|Running||True/|b9s:ready=false,restarts=4,waiting=CrashLoopBackOff,terminated=,last=Error ' ;;
+          image)
+            printf '%s\n' 'b9s-pull|Pending||True/|b9s:ready=false,restarts=0,waiting=ImagePullBackOff,terminated=,last= ' ;;
+          starting|stale-capacity)
+            printf '%s\n' 'b9s-slow|Running||True/|b9s:ready=false,restarts=0,waiting=,terminated=,last= ' ;;
+        esac ;;
+      'get events '*)
+        [[ $* == *--request-timeout=* ]] || return 95
+        case "$TEST_SCENARIO" in
+          capacity)
+            printf '%s\n' 'Normal|Preempted|Pod/b9s-old|Preempted by pod 1234 on node node-a' \
+              'Normal|Scheduled|Pod/b9s-old|Successfully assigned' \
+              'Warning|FailedScheduling|Pod/b9s-new|0/1 nodes are available: 1 Insufficient cpu. preemption: 0/1 nodes are available' ;;
+          app)
+            printf '%s\n' 'Warning|Unhealthy|Pod/b9s-crash|Readiness probe failed: wget: can'"'"'t connect' \
+              'Warning|BackOff|Pod/b9s-crash|Back-off restarting failed container b9s' ;;
+          stale-capacity)
+            printf '%s\n' 'Warning|FailedScheduling|Pod/b9s-gone|0/1 nodes are available: 1 Insufficient cpu.' ;;
+        esac ;;
+      'get deployment,pod,service,ingress -o wide') printf 'NAME READY\n' ;;
+      *) return 96 ;;
+    esac
+  }
+  export -f git kubectl sleep
+  env "$@" "$timeout_bin" 5s bash "$PREVIEW/preview-status" bd-b6jw.5 "$TEST_SHA"
+)
+
+status_case() {
+  local name="$1" expected_rc="$2" state="$status_dir/$1" output rc
+  shift 2
+  if output="$(run_status "$name" "$state" "$@" 2>&1)"; then rc=0; else rc=$?; fi
+  printf '%s\n' "$output" >"$state/result.log"
+  STATUS_OUTPUT="$output"
+  if [[ $rc == "$expected_rc" ]]; then ok "status $name exit $expected_rc"; else bad "status $name exit $expected_rc" "exit $rc: $output"; fi
+}
+lacks() {
+  local desc="$1" needle="$2" haystack="$3"
+  if grep -Fq -- "$needle" <<<"$haystack"; then bad "$desc" "found $needle"; else ok "$desc"; fi
+}
+
+status_case ready-later 0 B9S_PREVIEW_READY_TIMEOUT=60 B9S_PREVIEW_READY_INTERVAL=5
+contains "status reports a replacement Pod that becomes ready within the deadline" 'PASS  ready: 1/1' "$STATUS_OUTPUT"
+contains "status keeps its final count line" '=== preview-status DONE pass=4 fail=0 verdict=pass ===' "$STATUS_OUTPUT"
+if [[ $(wc -l <"$status_dir/ready-later/reads") == 3 && $(paste -sd, "$status_dir/ready-later/sleeps") == 5,5 ]]; then
+  ok "status polls readiness at the configured interval until ready"
+else
+  bad "status polls readiness at the configured interval until ready" \
+    "reads=$(wc -l <"$status_dir/ready-later/reads") sleeps=$(paste -sd, "$status_dir/ready-later/sleeps")"
+fi
+lacks "a ready preview reports no unready diagnostics" 'ready-cause=' "$STATUS_OUTPUT"
+
+status_case capacity 1 B9S_PREVIEW_READY_TIMEOUT=12 B9S_PREVIEW_READY_INTERVAL=5
+contains "capacity timeout keeps the ready failure line" 'FAIL  ready: 0/1 after 12s (cause=capacity)' "$STATUS_OUTPUT"
+contains "capacity timeout names the pending Pod" 'unready pod b9s-new phase=Pending scheduled=False/Unschedulable' "$STATUS_OUTPUT"
+contains "capacity timeout reports the scheduler reason" 'event Warning FailedScheduling Pod/b9s-new: 0/1 nodes are available: 1 Insufficient cpu.' "$STATUS_OUTPUT"
+contains "capacity timeout reports the preemption" 'event Normal Preempted Pod/b9s-old: Preempted by pod 1234' "$STATUS_OUTPUT"
+contains "capacity timeout marks the terminating Pod" 'unready pod b9s-old phase=Running scheduled=True/ terminating' "$STATUS_OUTPUT"
+contains "capacity timeout is classified as capacity" 'ready-cause=capacity: the scheduler has not placed a preview Pod' "$STATUS_OUTPUT"
+lacks "capacity timeout is not classified as an app failure" 'ready-cause=app' "$STATUS_OUTPUT"
+lacks "capacity timeout omits Normal events other than preemption" 'Successfully assigned' "$STATUS_OUTPUT"
+contains "capacity timeout keeps the final count line" '=== preview-status DONE pass=3 fail=1 verdict=fail ===' "$STATUS_OUTPUT"
+if [[ $(paste -sd, "$status_dir/capacity/sleeps") == 5,5,2 && $(wc -l <"$status_dir/capacity/reads") == 4 ]]; then
+  ok "the readiness wait ends at its deadline"
+else
+  bad "the readiness wait ends at its deadline" \
+    "reads=$(wc -l <"$status_dir/capacity/reads") sleeps=$(paste -sd, "$status_dir/capacity/sleeps")"
+fi
+
+status_case app 1 B9S_PREVIEW_READY_TIMEOUT=5
+contains "app timeout is classified as an app failure" 'ready-cause=app: a preview container crashed or fails its readiness probe' "$STATUS_OUTPUT"
+contains "app timeout reports the probe failure" 'event Warning Unhealthy Pod/b9s-crash: Readiness probe failed' "$STATUS_OUTPUT"
+contains "app timeout names the crashing container" 'waiting=CrashLoopBackOff' "$STATUS_OUTPUT"
+contains "app timeout keeps the ready failure line" 'FAIL  ready: 0/1 after 5s (cause=app)' "$STATUS_OUTPUT"
+lacks "app timeout is not classified as capacity" 'ready-cause=capacity' "$STATUS_OUTPUT"
+
+status_case image 1 B9S_PREVIEW_READY_TIMEOUT=5
+contains "image pull timeout is classified apart from app and capacity" 'FAIL  ready: 0/1 after 5s (cause=image)' "$STATUS_OUTPUT"
+
+status_case starting 1 B9S_PREVIEW_READY_TIMEOUT=5
+contains "a scheduled Pod without warnings is reported as still starting" 'FAIL  ready: 0/1 after 5s (cause=starting)' "$STATUS_OUTPUT"
+contains "a namespace without warnings says so" 'no warning or preemption events in b9s-bd-b6jw-5' "$STATUS_OUTPUT"
+
+status_case stale-capacity 1 B9S_PREVIEW_READY_TIMEOUT=5
+contains "a scheduling event for a deleted Pod does not classify the live one" 'cause=starting' "$STATUS_OUTPUT"
+
+status_case no-wait 1 B9S_PREVIEW_READY_TIMEOUT=0
+if [[ $(wc -l <"$status_dir/no-wait/reads") == 1 && ! -s $status_dir/no-wait/sleeps ]]; then
+  ok "a zero readiness timeout reads once without waiting"
+else
+  bad "a zero readiness timeout reads once without waiting"
+fi
+contains "a Deployment with no Pod is reported as such" 'cause=no-pods' "$STATUS_OUTPUT"
+
+status_case bad-timeout 2 B9S_PREVIEW_READY_TIMEOUT=soon
+contains "an invalid readiness timeout stops before cluster access" 'B9S_PREVIEW_READY_TIMEOUT is not a whole number' "$STATUS_OUTPUT"
+status_case bad-interval 2 B9S_PREVIEW_READY_INTERVAL=0
+contains "a zero readiness interval is refused" 'B9S_PREVIEW_READY_INTERVAL is not a whole number' "$STATUS_OUTPUT"
+
 printf '=== preview-contract DONE pass=%d fail=%d ===\n' "$pass" "$fail"
 [[ $fail -eq 0 ]]
