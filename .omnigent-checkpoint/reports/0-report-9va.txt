@@ -1,0 +1,7 @@
+bd-9va5.11 implementer checks (2026-12-19 02:22 UTC)
+focused 4 tests: 4 pass 0 fail 0 skip
+go build ./...: exit 0
+go vet ./...: exit 0
+make test-stable: exit 0, 27 packages ok, 129s
+same command with -json: 5158 pass, 0 fail, 20 skip (counts include subtests)
+red run: TestDetailBackspaceSkipsIssueDroppedByReload fails without the model.go fix
