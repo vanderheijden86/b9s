@@ -1,0 +1,20 @@
+{
+  "task": "bd-m5js.15",
+  "base": "origin/feat/fleet-agents@81be2a24bac3951289d0a0131c8aceba964cb767",
+  "environment": {"go": "see go.mod 1.25", "node": "v22.24.0", "playwright": "1.63.0", "native_runtime_sha256": "0db9528e2b8655fa006697cec1cbcea1472c32f178e23da14f604ded9a5b8b8f"},
+  "runs": [
+    {"argv": ["go", "build", "./..."], "exit": 0},
+    {"argv": ["go", "vet", "./..."], "exit": 0},
+    {"argv": ["gofmt", "-l", "internal/gitlog", "pkg/web"], "exit": 0, "output": ""},
+    {"argv": ["npm", "--prefix", "web", "run", "typecheck"], "exit": 0},
+    {"argv": ["make", "test-stable"], "exit": 0, "counts": {"packages_ok": 28, "packages_failed": 0}},
+    {"argv": ["go", "test", "-count=1", "-json", "-timeout", "10m", "-skip", "<STABLE_SKIP>", "<go list ./... minus tests/e2e>"], "exit": 1,
+     "counts": {"passed": 5218, "failed": 1, "skipped": 20, "interrupted": 0, "unrun": 0},
+     "failed": ["pkg/ui TestViewSwitchingPerformance (2.01s > 2s budget; untouched package; known flake bd-l0ph; 1 of 3 isolated reruns failed)"]},
+    {"argv": ["go", "test", "./pkg/web/", "-run", "TestCommit|TestFleetEndpoints"], "exit": 0},
+    {"argv": ["go", "test", "./internal/gitlog/"], "exit": 0},
+    {"argv": ["lane-browser", "smoke"], "exit": 0, "counts": {"passed": 3, "failed": 0, "skipped": 0}},
+    {"argv": ["lane-browser", "run", "--", "npx", "playwright", "test", "tests/fleet.spec.ts", "--project", "tokens", "--project", "pixel", "--project", "iphone", "--project", "desktop", "--project", "ipad", "--workers=1"], "exit": 0,
+     "counts": {"passed": 48, "failed": 0, "skipped": 0, "interrupted": 0, "unrun": 0}}
+  ]
+}
