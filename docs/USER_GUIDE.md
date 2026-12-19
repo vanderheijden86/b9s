@@ -778,7 +778,7 @@ The commit log draws its own lane graph from `git log --topo-order` and caps it 
 
 ### Fleet in the browser
 
-`b9s web` has a Fleet tab with six views of the same sessions:
+`b9s web` has a Fleet tab with six views of the same sessions, and the open project's git log:
 
 | View | Shows |
 |------|-------|
@@ -788,8 +788,12 @@ The commit log draws its own lane graph from `git log --topo-order` and caps it 
 | Constellation | Sessions and the sources they share, drawn as a graph |
 | Timeline | One lane per session over the last hours, with its commits |
 | Project treemap | Projects sized by open work, with live agents per project |
+| Commits | The last 100 commits of the open project, with each commit's issues, refs and the agent that made it. A commit without a `Refs:`, `Closes:` or `Fixes:` trailer shows `⚠ no Refs` |
+| Commit | One commit: hash, author, parents, issues, the agent, the message, the files with their line counts and the diff, cut at 4000 lines |
 
-The API is `/api/agents`, `/api/agent`, `/api/agent/log`, `/api/agent/context`, `/api/fleet`, `/api/context-matrix`, `/api/commits` and `/api/timeline`, all read-only. A server started with `--public` refuses them with 403 and shows no Fleet tab, because transcripts hold local paths and prompt text.
+Each view is a button in the Fleet tab's own bar. A row of the Commits view opens the commit, and a parent hash opens that commit. `Esc` goes back from a session or a commit to the view it came from, then closes the fleet. No function key opens a fleet view, so `F6`-`F8` do nothing there ([ADR 0069](adr/0069-open-the-fleet-from-commands-and-keep-function-keys-for-issues.md)). As in the TUI, the agent of a commit is a guess from project and time: the session that worked in the project from a minute before its start to two minutes after its last activity.
+
+The API is `/api/agents`, `/api/agent`, `/api/agent/log`, `/api/agent/context`, `/api/fleet`, `/api/context-matrix`, `/api/commits`, `/api/commit?hash=` and `/api/timeline`, all read-only. `/api/commit` takes 4 to 40 hex digits and answers 400 for anything else and 404 for a hash the repository does not hold. A server started with `--public` refuses them with 403 and shows no Fleet tab, because transcripts hold local paths and prompt text.
 
 ## Data sources
 
@@ -1075,7 +1079,7 @@ With a keyboard, the web UI takes the TUI's keys, with the same case-sensitive m
 | `b`, `M`, `g`, `Esc` | Board, Memory graph, dependency graph of the cursor, back |
 | `t` | Open the tree pane, or switch its saved tree/list layout. A `type:` predicate keeps the list visible |
 | `1`-`9`, `0`, `L` `A` `P` | Toggle a label or assignee filter, or open a project, all projects; `L` `A` `P` choose what the digits stand for |
-| Fleet tab | The agent board, the context matrix, the constellation, the timeline and the project treemap, each a button in the tab's own bar. A chip opens a session's log. A public server has no fleet |
+| Fleet tab | The agent board, the context matrix, the constellation, the timeline, the project treemap and the commits, each a button in the tab's own bar. A chip opens a session's log and a commit row its diff. A public server has no fleet |
 | `Ctrl-E` `H`, `D`, `Ctrl-R` `F5` | Hide the header chips, source health, reload |
 | Detail: `n` `p`, `c`, `d` | Next or previous sibling, copy as Markdown, close |
 | Detail: `1`-`9`, `Backspace` | Open the child with that number, instead of a project; go back to the issue before |

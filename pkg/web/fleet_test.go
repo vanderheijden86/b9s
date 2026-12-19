@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -462,6 +463,99 @@ func TestCommitsEndpoint(t *testing.T) {
 	}
 }
 
+// A commit names the sessions that worked in its project around its time:
+// transcripts hold no commit hashes, so project and time are the link, with a
+// minute of slack before the start and two after the last activity.
+func TestCommitAgentsMatchProjectAndTime(t *testing.T) {
+	at := time.Date(2026, 11, 15, 10, 5, 0, 0, time.UTC)
+	sess := func(id, project string, start, last time.Time) agents.Session {
+		return agents.Session{ID: id, Project: project, Started: start, LastActivity: last}
+	}
+	sessions := []agents.Session{
+		sess("during", "b9s", at.Add(-time.Hour), at.Add(time.Hour)),
+		sess("just-before", "b9s", at.Add(30*time.Second), at.Add(time.Hour)),
+		sess("just-after", "b9s", at.Add(-time.Hour), at.Add(-90*time.Second)),
+		sess("other-project", "web", at.Add(-time.Hour), at.Add(time.Hour)),
+		sess("started-later", "b9s", at.Add(2*time.Minute), at.Add(time.Hour)),
+		sess("ended-earlier", "b9s", at.Add(-time.Hour), at.Add(-3*time.Minute)),
+		sess("no-start", "b9s", time.Time{}, at),
+	}
+	got := commitAgents(sessions, "b9s", at)
+	want := []string{"during", "just-before", "just-after"}
+	if strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Fatalf("agents = %v, want %v", got, want)
+	}
+	if got := commitAgents(nil, "b9s", at); got == nil || len(got) != 0 {
+		t.Errorf("no sessions: agents = %#v, want an empty list", got)
+	}
+}
+
+func TestCommitsEndpointNamesTheAgents(t *testing.T) {
+	e := newFleetEnv(t, true, nil)
+	var got CommitsResponse
+	if code := e.get(t, "/api/commits", &got); code != http.StatusOK {
+		t.Fatalf("status = %d", code)
+	}
+	if len(got.Commits) != 1 || strings.Join(got.Commits[0].Agents, ",") != "s-claude-1" {
+		t.Fatalf("commits = %+v", got.Commits)
+	}
+}
+
+func TestCommitEndpoint(t *testing.T) {
+	e := newFleetEnv(t, true, nil)
+	var list CommitsResponse
+	if code := e.get(t, "/api/commits", &list); code != http.StatusOK || len(list.Commits) != 1 {
+		t.Fatalf("list: status %d, %+v", code, list)
+	}
+	head := list.Commits[0]
+	for _, name := range []string{head.Hash, head.Short} {
+		var got CommitDetailResponse
+		if code := e.get(t, "/api/commit?hash="+name, &got); code != http.StatusOK {
+			t.Fatalf("%s: status = %d", name, code)
+		}
+		c := got.Commit
+		if c.Hash != head.Hash || c.Subject != "docs: add rules" || c.Time != "2026-11-15T10:05:00Z" || c.Author != "Tester" {
+			t.Errorf("%s: commit = %+v", name, c)
+		}
+		if strings.Join(c.Issues, ",") != "bd-ab12.3" || strings.Join(c.Agents, ",") != "s-claude-1" {
+			t.Errorf("%s: issues %v, agents %v", name, c.Issues, c.Agents)
+		}
+		if got.Body != "Refs: bd-ab12.3" || got.Email != "t@example.test" || got.Parents == nil || len(got.Parents) != 0 {
+			t.Errorf("%s: body %q, email %q, parents %#v", name, got.Body, got.Email, got.Parents)
+		}
+		if len(got.Files) != 1 || got.Files[0] != (CommitFile{Path: "CLAUDE.md", Added: 1}) {
+			t.Errorf("%s: files = %+v", name, got.Files)
+		}
+		if !strings.Contains(got.Diff, "+project rules") || got.Truncated || got.Repo != list.Repo {
+			t.Errorf("%s: repo %q, truncated %v, diff = %q", name, got.Repo, got.Truncated, got.Diff)
+		}
+	}
+}
+
+func TestCommitEndpointRefusesABadOrUnknownHash(t *testing.T) {
+	e := newFleetEnv(t, true, nil)
+	// A name that is not 4 to 40 hex digits never reaches git, so no
+	// option, path or revision expression can ride along.
+	for _, bad := range []string{"", "abc", "xyz123", "-n1", "HEAD", "abcd..HEAD", strings.Repeat("a", 41)} {
+		var errBody map[string]string
+		if code := e.get(t, "/api/commit?hash="+url.QueryEscape(bad), &errBody); code != http.StatusBadRequest || errBody["error"] == "" {
+			t.Errorf("hash=%q: status %d, body %v", bad, code, errBody)
+		}
+	}
+	var errBody map[string]string
+	if code := e.get(t, "/api/commit?hash=deadbeefdeadbeef", &errBody); code != http.StatusNotFound || errBody["error"] == "" {
+		t.Errorf("unknown hash: status %d, body %v", code, errBody)
+	}
+}
+
+func TestCommitEndpointWithoutARepository(t *testing.T) {
+	e := newFleetEnv(t, false, nil)
+	var errBody map[string]string
+	if code := e.get(t, "/api/commit?hash=deadbeef", &errBody); code != http.StatusConflict || errBody["error"] == "" {
+		t.Fatalf("status = %d body = %v", code, errBody)
+	}
+}
+
 func TestCommitsEndpointWithoutARepository(t *testing.T) {
 	e := newFleetEnv(t, false, nil)
 	var errBody map[string]string
@@ -473,7 +567,7 @@ func TestCommitsEndpointWithoutARepository(t *testing.T) {
 
 var fleetPaths = []string{
 	"/api/agents", "/api/agent?id=s-claude-1", "/api/agent/log?id=s-claude-1", "/api/agent/context?id=s-claude-1",
-	"/api/fleet", "/api/context-matrix", "/api/timeline", "/api/commits",
+	"/api/fleet", "/api/context-matrix", "/api/timeline", "/api/commits", "/api/commit?hash=deadbeef",
 }
 
 func TestFleetEndpointsRefuseAPublicServer(t *testing.T) {

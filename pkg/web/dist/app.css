@@ -738,12 +738,37 @@
   .fl-tile.blk { border-color: var(--danger); }
   .fl-tile.cur b::after { content: " ●"; color: var(--accent); font-size: .7em; }
 
+  /* W7 commits and W8 commit detail */
+  .fl-commits { border-collapse: collapse; width: 100%; font-size: .885rem; }
+  .fl-commits th { position: sticky; top: 0; padding: 6px 8px; text-align: left; color: var(--muted); font-weight: 500; background: var(--surface-1); border-bottom: 1px solid var(--line); }
+  .fl-commits td { padding: 4px 8px; vertical-align: top; border-bottom: 1px solid var(--row-rule); }
+  .fl-commits td button { padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
+  .fl-commits td button:hover, .fl-plink:hover { text-decoration: underline; }
+  .fl-hash button, .fl-plink { font-family: var(--mono); color: var(--accent) !important; }
+  .fl-when { white-space: nowrap; color: var(--muted); }
+  .fl-subj { min-width: 240px; }
+  .fl-iss, .fl-who2 { white-space: nowrap; }
+  .fl-who2 .fl-agent { margin: 0 4px 2px 0; }
+  .fl-ref { display: inline-block; margin-left: 6px; padding: 0 5px; border: 1px solid var(--line); border-radius: 4px; color: var(--progress); font-family: var(--mono); font-size: .75rem; }
+  .fl-kv .fl-ref:first-child { margin-left: 0; }
+  .fl-norefs { color: var(--priority); font-size: .8rem; }
+  .fl-plink { padding: 0; border: 0; background: none; cursor: pointer; }
+  .fl-commitgrid { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(260px, 1fr) minmax(0, 2fr); }
+  .fl-msg { margin: 0; padding: 8px; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--surface-2); border-radius: 6px; color: var(--text-soft); font-size: .8rem; }
+  .fl-file { display: flex; gap: 8px; padding: 2px 0; font-size: .8rem; }
+  .fl-file .fl-path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fl-commitgrid .ad { color: var(--open); } .fl-commitgrid .de { color: var(--danger); }
+  .fl-diff { margin: 0; font-family: var(--mono); font-size: .8rem; line-height: 1.45; white-space: pre; color: var(--text-soft); }
+  .fl-diff .fh { color: var(--text); font-weight: 600; } .fl-diff .hk { color: var(--accent); }
+
   @media (max-width: 767px) {
     .fl-nav { padding: 6px 8px; }
     .fl-scroll { padding: 10px; }
     .fl-board { min-width: 0; }
     .fl-gh { display: none; }
     .fl-grid { grid-template-columns: 1fr; gap: 6px; }
+    .fl-commitgrid { grid-template-columns: 1fr; overflow: auto; }
+    .fl-commitgrid .fl-col { overflow: visible; border-right: 0; border-bottom: 1px solid var(--line); }
     .fl-prow { padding: 12px 0; }
     .fl-cell:not(.has) { display: none; }
     .fl-cl { display: block; }

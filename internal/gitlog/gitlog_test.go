@@ -2,6 +2,7 @@ package gitlog
 
 import (
 	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -80,5 +81,26 @@ func TestReadAndShowRealRepo(t *testing.T) {
 	grep, _ := Read(context.Background(), dir, Options{Grep: "bd-aaa"})
 	if len(grep) != 1 {
 		t.Errorf("grep = %d commits", len(grep))
+	}
+}
+
+// Show names a missing commit with ErrUnknownCommit, so a caller can tell
+// "no such commit" from a git failure.
+func TestShowReportsAnUnknownCommit(t *testing.T) {
+	dir := t.TempDir()
+	git(t, dir, "init", "-q", "-b", "main")
+	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("one\n"), 0o644)
+	git(t, dir, "add", ".")
+	git(t, dir, "commit", "-q", "-m", "feat: first")
+	if _, err := Show(context.Background(), dir, "deadbeefdeadbeef"); !errors.Is(err, ErrUnknownCommit) {
+		t.Fatalf("err = %v, want ErrUnknownCommit", err)
+	}
+	cs, err := Read(context.Background(), dir, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := Show(context.Background(), dir, cs[0].Short)
+	if err != nil || d.Commit.Hash != cs[0].Hash {
+		t.Fatalf("short hash: detail = %+v, err = %v", d.Commit, err)
 	}
 }

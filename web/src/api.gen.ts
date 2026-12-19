@@ -359,9 +359,28 @@ export interface CommitInfo {
   subject: string;
   refs: string[];
   issues: string[];
+  agents: string[];
 }
 
 export interface CommitsResponse {
   repo: string;
   commits: CommitInfo[];
+}
+
+export interface CommitFile {
+  path: string;
+  added: number;
+  deleted: number;
+  binary: boolean;
+}
+
+export interface CommitDetailResponse {
+  repo: string;
+  commit: CommitInfo;
+  email: string;
+  parents: string[];
+  body: string;
+  files: CommitFile[];
+  diff: string;
+  truncated: boolean;
 }

@@ -2,7 +2,9 @@ package web
 
 import (
 	"context"
+	"errors"
 	"net/http"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -214,16 +216,10 @@ func (s *Server) handleCommits(w http.ResponseWriter, r *http.Request) {
 		}
 		limit = n
 	}
-	dir := s.opts.Store.CheckoutDir()
-	if dir == "" {
-		writeError(w, http.StatusConflict, "this project has no checkout to read commits from")
-		return
-	}
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
-	root, err := gitlog.Root(ctx, dir)
-	if err != nil {
-		writeError(w, http.StatusConflict, err.Error())
+	root, ok := s.commitRoot(ctx, w)
+	if !ok {
 		return
 	}
 	commits, err := gitlog.Read(ctx, root, gitlog.Options{Max: limit})
@@ -231,10 +227,85 @@ func (s *Server) handleCommits(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadGateway, err.Error())
 		return
 	}
+	snap, _ := s.feed.snapshot(r.Context())
+	project := agents.ProjectFromCwd(root)
 	out := CommitsResponse{Repo: root, Commits: make([]CommitInfo, len(commits))}
 	for i, c := range commits {
-		out.Commits[i] = CommitInfo{Hash: c.Hash, Short: c.Short, Time: formatTime(c.Time), Author: c.Author, Subject: c.Subject,
-			Refs: nonNil(c.Refs), Issues: nonNil(c.Issues)}
+		out.Commits[i] = commitInfo(c, commitAgents(snap.Sessions, project, c.Time))
 	}
 	writeJSON(w, r, out)
+}
+
+// commitHash is what api/commit accepts: an abbreviated or full object name.
+// Anything else (an option, a ref, a revision range) never reaches git.
+var commitHash = regexp.MustCompile(`^[0-9a-fA-F]{4,40}$`)
+
+func (s *Server) handleCommit(w http.ResponseWriter, r *http.Request) {
+	hash := r.URL.Query().Get("hash")
+	if !commitHash.MatchString(hash) {
+		writeError(w, http.StatusBadRequest, "hash must be 4 to 40 hexadecimal digits")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	defer cancel()
+	root, ok := s.commitRoot(ctx, w)
+	if !ok {
+		return
+	}
+	d, err := gitlog.Show(ctx, root, hash)
+	if errors.Is(err, gitlog.ErrUnknownCommit) {
+		writeError(w, http.StatusNotFound, "this repository has no single commit "+hash)
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	snap, _ := s.feed.snapshot(r.Context())
+	c := d.Commit
+	out := CommitDetailResponse{Repo: root, Commit: commitInfo(c, commitAgents(snap.Sessions, agents.ProjectFromCwd(root), c.Time)),
+		Email: c.Email, Parents: nonNil(c.Parents), Body: c.Body, Files: make([]CommitFile, len(d.Files)), Diff: d.Diff, Truncated: d.Truncated}
+	for i, f := range d.Files {
+		out.Files[i] = CommitFile{Path: f.Path, Added: f.Added, Deleted: f.Deleted, Binary: f.Binary}
+	}
+	writeJSON(w, r, out)
+}
+
+// commitRoot finds the work tree of the open project, or writes the error
+// that explains why there is none.
+func (s *Server) commitRoot(ctx context.Context, w http.ResponseWriter) (string, bool) {
+	dir := s.opts.Store.CheckoutDir()
+	if dir == "" {
+		writeError(w, http.StatusConflict, "this project has no checkout to read commits from")
+		return "", false
+	}
+	root, err := gitlog.Root(ctx, dir)
+	if err != nil {
+		writeError(w, http.StatusConflict, err.Error())
+		return "", false
+	}
+	return root, true
+}
+
+func commitInfo(c gitlog.Commit, agentIDs []string) CommitInfo {
+	return CommitInfo{Hash: c.Hash, Short: c.Short, Time: formatTime(c.Time), Author: c.Author, Subject: c.Subject,
+		Refs: nonNil(c.Refs), Issues: nonNil(c.Issues), Agents: agentIDs}
+}
+
+// commitAgents lists the sessions that worked in project when a commit was
+// made. Transcripts record no commit hashes, so project and time are the
+// link: a minute of slack before a session's start covers clock skew, and
+// two after its last activity cover the commit that ends a turn. The TUI's
+// commit view applies the same window.
+func commitAgents(sessions []agents.Session, project string, at time.Time) []string {
+	out := []string{}
+	for _, sess := range sessions {
+		if sess.Project != project || sess.Started.IsZero() {
+			continue
+		}
+		if !at.Before(sess.Started.Add(-time.Minute)) && !at.After(sess.LastActivity.Add(2*time.Minute)) {
+			out = append(out, sess.ID)
+		}
+	}
+	return out
 }
