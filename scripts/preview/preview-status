@@ -4,6 +4,14 @@ PREVIEW_CMD=preview-status
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
 
 preview_parse_args "$@"
+ready_timeout="${B9S_PREVIEW_READY_TIMEOUT:-120}"
+ready_interval="${B9S_PREVIEW_READY_INTERVAL:-5}"
+[[ $ready_timeout =~ ^[0-9]{1,4}$ ]] \
+  || preview_die usage "B9S_PREVIEW_READY_TIMEOUT is not a whole number of seconds below 10000"
+[[ $ready_interval =~ ^[0-9]{1,3}$ ]] && ((10#$ready_interval >= 1)) \
+  || preview_die usage "B9S_PREVIEW_READY_INTERVAL is not a whole number of seconds from 1 to 999"
+ready_timeout=$((10#$ready_timeout))
+ready_interval=$((10#$ready_interval))
 preview_require_boundary
 preview_require_cluster
 
@@ -15,9 +23,13 @@ else
 fi
 
 image="$(kcn get deployment b9s -o jsonpath='{.spec.template.spec.containers[0].image}' 2>/dev/null || true)"
-ready="$(kcn get deployment b9s -o jsonpath='{.status.readyReplicas}' 2>/dev/null || true)"
 if [[ $image == "$PREVIEW_IMAGE" ]]; then check_pass image "$image"; else check_fail image "found ${image:-nothing}"; fi
-if [[ $ready == 1 ]]; then check_pass ready "1/1"; else check_fail ready "${ready:-0}/1"; fi
+if preview_wait_for_ready "$ready_timeout" "$ready_interval"; then
+  check_pass ready "1/1"
+else
+  preview_report_unready
+  check_fail ready "${PREVIEW_READY:-0}/1 after ${ready_timeout}s (cause=${PREVIEW_READY_CAUSE})"
+fi
 
 kcn get deployment,pod,service,ingress -o wide >&2 || true
 preview_finish
