@@ -1502,15 +1502,30 @@ func (t *TreeModel) filterKey() string {
 	return strings.Join([]string{t.currentFilter, t.labelFilter, t.assigneeFilter, t.filterQuery().Raw()}, "\x00")
 }
 
-// refreshFilteredView recomputes the filter matches for freshly built nodes
-// and rebuilds the visible list. The matches belong to the issues they were
-// computed from, so a rebuild without this keeps showing yesterday's matches.
+// refreshFilteredView recomputes the filter and search matches for freshly
+// built nodes and rebuilds the visible list. The matches belong to the issues
+// they were computed from, so a rebuild without this keeps showing
+// yesterday's matches, and n/N would step to nodes the tree no longer holds.
+// The focused search hit keeps its focus when it still matches.
 func (t *TreeModel) refreshFilteredView() {
-	if t.filterMatches == nil {
-		t.rebuildFlatList()
-		return
+	focusedHit := ""
+	if t.searchMatchIndex >= 0 && t.searchMatchIndex < len(t.searchMatches) {
+		if node := t.searchMatches[t.searchMatchIndex]; node != nil && node.Issue != nil {
+			focusedHit = node.Issue.ID
+		}
 	}
-	t.ApplyFilter(t.currentFilter)
+	if t.filterMatches == nil {
+		t.refreshSearchMatches()
+		t.rebuildFlatList()
+	} else {
+		t.ApplyFilter(t.currentFilter)
+	}
+	for i, node := range t.searchMatches {
+		if node.Issue.ID == focusedHit {
+			t.searchMatchIndex = i
+			break
+		}
+	}
 }
 
 // nodeMatchesFilter checks if a single node matches the current filter (bd-e3w).
