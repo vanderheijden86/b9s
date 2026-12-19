@@ -463,6 +463,32 @@ type CommitInfo struct {
 	Refs    []string `json:"refs"`
 	// Issues lists the Beads IDs the commit's Refs: trailer names.
 	Issues []string `json:"issues"`
+	// Agents lists the IDs of the sessions that worked in the project around
+	// the commit's time. Transcripts hold no commit hashes, so it is a guess
+	// from project and time, as in the TUI.
+	Agents []string `json:"agents"`
+}
+
+// CommitFile is one changed file of a commit. A binary file has no counts.
+type CommitFile struct {
+	Path    string `json:"path"`
+	Added   int    `json:"added"`
+	Deleted int    `json:"deleted"`
+	Binary  bool   `json:"binary"`
+}
+
+// CommitDetailResponse is GET api/commit: one commit with its message,
+// files and patch.
+type CommitDetailResponse struct {
+	Repo    string       `json:"repo"`
+	Commit  CommitInfo   `json:"commit"`
+	Email   string       `json:"email"`
+	Parents []string     `json:"parents"`
+	Body    string       `json:"body"`
+	Files   []CommitFile `json:"files"`
+	Diff    string       `json:"diff"`
+	// Truncated says the patch was cut at its line limit.
+	Truncated bool `json:"truncated"`
 }
 
 // CommitsResponse is GET api/commits.
