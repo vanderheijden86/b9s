@@ -124,6 +124,18 @@ func (q IssueQuery) HasTypePredicate() bool {
 	return false
 }
 
+// AsksForType reports whether a positive type predicate in the query matches
+// issueType. A negated predicate excludes types, so it never asks for one.
+func (q IssueQuery) AsksForType(issueType model.IssueType) bool {
+	probe := model.Issue{IssueType: issueType}
+	for _, predicate := range q.predicates {
+		if predicate.field == QueryFieldType && !predicate.negated && predicateMatchesIssue(predicate, probe) {
+			return true
+		}
+	}
+	return false
+}
+
 // Raw returns the normalized source text used to build the query.
 func (q IssueQuery) Raw() string {
 	return q.raw

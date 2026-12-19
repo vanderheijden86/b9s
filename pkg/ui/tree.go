@@ -3286,9 +3286,24 @@ func (t *TreeModel) rebuildFlatModeList() {
 	}
 }
 
+// hidesIssue reports whether the tree leaves an issue out of its rows and its
+// find hits. A release is a milestone issue, which is a plan rather than work,
+// so the tree lists milestones only when the query names their type
+// (ADR 0026). The query is parsed only for milestones, which are few.
+func (t *TreeModel) hidesIssue(issue *model.Issue) bool {
+	if issue == nil || issue.IssueType != model.TypeMilestone {
+		return false
+	}
+	query := t.issueQuery
+	if !t.sharedQuery {
+		query = ParseIssueQuery(t.searchQuery)
+	}
+	return !query.AsksForType(model.TypeMilestone)
+}
+
 // appendVisible adds a node and its visible descendants to flatList.
 func (t *TreeModel) appendVisible(node *IssueTreeNode) {
-	if node == nil {
+	if node == nil || t.hidesIssue(node.Issue) {
 		return
 	}
 	t.flatList = append(t.flatList, node)
@@ -3318,7 +3333,7 @@ func (t *TreeModel) rebuildFilteredFlatList() {
 // filter or is branch context: an ancestor of a match, or a descendant of a
 // query hit (bd-e3w, bd-xkxb).
 func (t *TreeModel) appendFilteredVisible(node *IssueTreeNode) {
-	if node == nil || node.Issue == nil {
+	if node == nil || node.Issue == nil || t.hidesIssue(node.Issue) {
 		return
 	}
 	id := node.Issue.ID
@@ -3455,7 +3470,7 @@ func (t *TreeModel) buildFlatNodes() []*IssueTreeNode {
 	var nodes []*IssueTreeNode
 	// Collect all nodes from the issue map
 	for _, node := range t.issueMap {
-		if node == nil || node.Issue == nil {
+		if node == nil || node.Issue == nil || t.hidesIssue(node.Issue) {
 			continue
 		}
 		// Create a shallow copy with Depth=0 for flat display
@@ -3586,7 +3601,7 @@ func (t *TreeModel) refreshSearchMatches() {
 	// Walk ALL nodes (including collapsed ones)
 	var walk func(node *IssueTreeNode)
 	walk = func(node *IssueTreeNode) {
-		if node == nil || node.Issue == nil {
+		if node == nil || node.Issue == nil || t.hidesIssue(node.Issue) {
 			return
 		}
 

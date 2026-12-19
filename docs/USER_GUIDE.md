@@ -73,6 +73,8 @@ b9s --repo api
 
 The tree is always present. Every issue sits under its parent, and an issue without a parent sits at the top level.
 
+Releases are not rows. A release is a `milestone` issue ([ADR 0026](adr/0026-model-releases-as-milestone-issues.md)), so the tree, its flat list and find (`/`) leave milestones out unless the query asks for them with `type:milestone`. The epics a release holds show it as a badge, and the browser's [Releases](#screens) screen lists the releases.
+
 An epic's row names its release after the title, as `⚑ v1.4.0`, in the colours the [board](#board-view) uses, with `+1` when a second open release also holds it. A release name longer than 13 cells ends in `…`. The badge needs the title to keep 16 cells, so a narrow pane drops it before it cuts the title. An epic with no release has no badge.
 
 ### Moving
