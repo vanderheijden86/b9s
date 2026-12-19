@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -79,7 +80,7 @@ func TestIssueWriter_BuildCreateArgs(t *testing.T) {
 func TestIssueWriter_BuildCloseArgs(t *testing.T) {
 	w := &IssueWriter{bdPath: "/usr/local/bin/bd", available: true}
 
-	args := w.buildCloseArgs("bd-456", "done")
+	args := w.buildCloseArgs([]string{"bd-456"}, "done")
 	if args[0] != "close" {
 		t.Errorf("expected first arg 'close', got %q", args[0])
 	}
@@ -91,9 +92,25 @@ func TestIssueWriter_BuildCloseArgs(t *testing.T) {
 	}
 
 	// Empty reason should omit --reason flag
-	argsNoReason := w.buildCloseArgs("bd-456", "")
+	argsNoReason := w.buildCloseArgs([]string{"bd-456"}, "")
 	if containsArg(argsNoReason, "--reason=") {
 		t.Errorf("expected no --reason flag for empty reason, got: %s", joinArgs(argsNoReason))
+	}
+}
+
+func TestIssueWriter_BuildBatchCloseArgs(t *testing.T) {
+	w := &IssueWriter{}
+	ids := []string{"bd-123", "bd-456"}
+	for _, tc := range []struct {
+		reason string
+		want   []string
+	}{
+		{"", []string{"close", "bd-123", "bd-456"}},
+		{"work complete", []string{"close", "bd-123", "bd-456", "--reason=work complete"}},
+	} {
+		if got := w.buildCloseArgs(ids, tc.reason); !slices.Equal(got, tc.want) {
+			t.Errorf("reason %q: got %q, want %q", tc.reason, got, tc.want)
+		}
 	}
 }
 
