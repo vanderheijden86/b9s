@@ -1,0 +1,117 @@
+$ sh -c gofmt -l .
+internal/datasource/watch.go
+pkg/ui/background_worker.go
+pkg/ui/background_worker_test.go
+pkg/ui/detail_edit_key_test.go
+pkg/ui/integration_test.go
+pkg/ui/model_test.go
+pkg/ui/status_picker_test.go
+pkg/ui/tree_bench_test.go
+pkg/ui/tree_debug_test.go
+pkg/ui/tree_detail_filtered_child_test.go
+pkg/ui/truncate_test.go
+scripts/generate_testdata.go
+vendor/github.com/asaskevich/govalidator/types.go
+vendor/github.com/asaskevich/govalidator/validator.go
+vendor/github.com/atotto/clipboard/clipboard_darwin.go
+vendor/github.com/atotto/clipboard/clipboard_plan9.go
+vendor/github.com/atotto/clipboard/clipboard_unix.go
+vendor/github.com/atotto/clipboard/clipboard_windows.go
+vendor/github.com/aws/smithy-go/document/document.go
+vendor/github.com/aws/smithy-go/encoding/xml/doc.go
+vendor/github.com/aws/smithy-go/middleware/doc.go
+vendor/github.com/aws/smithy-go/middleware/stack.go
+vendor/github.com/blang/semver/range.go
+vendor/github.com/cyberphone/json-canonicalization/go/src/webpki.org/jsoncanonicalizer/es6numfmt.go
+vendor/github.com/cyberphone/json-canonicalization/go/src/webpki.org/jsoncanonicalizer/jsoncanonicalizer.go
+vendor/github.com/digitorus/pkcs7/ber.go
+vendor/github.com/digitorus/pkcs7/encrypt.go
+vendor/github.com/digitorus/pkcs7/verify.go
+vendor/github.com/digitorus/pkcs7/verify_test_dsa.go
+vendor/github.com/google/uuid/dce.go
+vendor/github.com/google/uuid/hash.go
+vendor/github.com/google/uuid/node_js.go
+vendor/github.com/google/uuid/node_net.go
+vendor/github.com/google/uuid/null.go
+vendor/github.com/google/uuid/uuid.go
+vendor/github.com/google/uuid/version4.go
+vendor/github.com/gookit/color/detect_env.go
+vendor/github.com/gookit/color/detect_nonwin.go
+vendor/github.com/mattn/go-isatty/isatty_windows.go
+vendor/github.com/mattn/go-localereader/localereader_unix.go
+vendor/github.com/mattn/go-localereader/localereader_windows.go
+vendor/github.com/mitchellh/hashstructure/v2/hashstructure.go
+vendor/github.com/opencontainers/go-digest/digest.go
+vendor/github.com/opencontainers/go-digest/doc.go
+vendor/github.com/pkg/errors/errors.go
+vendor/github.com/pkg/errors/go113.go
+vendor/github.com/pkg/errors/stack.go
+vendor/github.com/remyoudompheng/bigfft/fft.go
+vendor/github.com/sirupsen/logrus/doc.go
+vendor/github.com/sirupsen/logrus/formatter.go
+vendor/github.com/sirupsen/logrus/terminal_check_appengine.go
+vendor/github.com/sirupsen/logrus/terminal_check_bsd.go
+vendor/github.com/sirupsen/logrus/terminal_check_js.go
+vendor/github.com/sirupsen/logrus/terminal_check_no_terminal.go
+vendor/github.com/sirupsen/logrus/terminal_check_notappengine.go
+vendor/github.com/sirupsen/logrus/terminal_check_windows.go
+vendor/github.com/youmark/pkcs8/kdf_pbkdf2.go
+vendor/github.com/yuin/goldmark/util/html5entities.gen.go
+vendor/github.com/yuin/goldmark/util/unicode_case_folding.gen.go
+vendor/github.com/yuin/goldmark-emoji/definition/github.gen.go
+vendor/go.opentelemetry.io/otel/semconv/v1.41.0/attribute_group.go
+vendor/gopkg.in/yaml.v3/apic.go
+vendor/gopkg.in/yaml.v3/emitterc.go
+vendor/gopkg.in/yaml.v3/parserc.go
+vendor/gopkg.in/yaml.v3/readerc.go
+vendor/gopkg.in/yaml.v3/scannerc.go
+vendor/gopkg.in/yaml.v3/writerc.go
+vendor/gopkg.in/yaml.v3/yaml.go
+vendor/gopkg.in/yaml.v3/yamlh.go
+vendor/gopkg.in/yaml.v3/yamlprivateh.go
+vendor/k8s.io/klog/v2/klog.go
+exit=0
+$ sh -c git stash list >/dev/null; git show origin/main:pkg/ui/background_worker.go | gofmt -l
+<standard input>
+exit=0
+$ go vet ./...
+exit=0
+$ go build ./...
+exit=0
+$ go test ./pkg/web -run Release|TestEmbeddedBundleIsCurrent|TestGenerated -count=1 -v
+=== RUN   TestEmbeddedBundleIsCurrent
+--- PASS: TestEmbeddedBundleIsCurrent (0.00s)
+=== RUN   TestConvertReleasesOrderAndState
+--- PASS: TestConvertReleasesOrderAndState (0.00s)
+=== RUN   TestConvertReleasesProgress
+--- PASS: TestConvertReleasesProgress (0.00s)
+=== RUN   TestConvertReleasesSharedEpicNamesOpenReleasesOnly
+--- PASS: TestConvertReleasesSharedEpicNamesOpenReleasesOnly (0.00s)
+=== RUN   TestConvertReleasesEmptyIsNotNil
+--- PASS: TestConvertReleasesEmptyIsNotNil (0.00s)
+=== RUN   TestSnapshotCarriesReleases
+--- PASS: TestSnapshotCarriesReleases (0.00s)
+=== RUN   TestGeneratedTypesAreCurrent
+--- PASS: TestGeneratedTypesAreCurrent (0.00s)
+PASS
+ok  	github.com/vanderheijden86/b9s/pkg/web	0.079s
+exit=0
+$ npm --prefix web run typecheck
+
+> typecheck
+> tsc --noEmit
+
+exit=0
+$ npm --prefix web run build
+
+> build
+> node build.mjs
+
+exit=0
+$ sh -c git status -s pkg/web/dist; git diff --stat pkg/web/dist | tail -1
+ M pkg/web/dist/app.css
+ M pkg/web/dist/app.js
+ M pkg/web/dist/index.html
+ M pkg/web/dist/source.sha256
+ 4 files changed, 51 insertions(+), 31 deletions(-)
+exit=0
