@@ -2,9 +2,11 @@ package ui
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -343,6 +345,7 @@ func TestModelPartialLabelQueryNarrowsResultsIncrementally(t *testing.T) {
 func TestQueryTabCompletesPlainLabelAndSearchTerms(t *testing.T) {
 	issues := []model.Issue{
 		{ID: "issue-1", Title: "Deploy dispatcher", Labels: []string{"lane-attempt=1"}},
+		{ID: "ship", Title: "Release v0.9.0", IssueType: model.TypeMilestone},
 	}
 
 	for _, test := range []struct {
@@ -353,6 +356,8 @@ func TestQueryTabCompletesPlainLabelAndSearchTerms(t *testing.T) {
 		{name: "label", text: "lan", want: "lane-attempt=1"},
 		{name: "structured label", text: "label:lan", want: "label:lane-attempt=1"},
 		{name: "search term", text: "dep", want: "Deploy"},
+		{name: "release version", text: "release:v0", want: "release:v0.9.0"},
+		{name: "unscheduled", text: "release:n", want: "release:none"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			m := NewModel(issues, "")
@@ -444,6 +449,68 @@ func TestQueryStateHasFiniteEditingLifecycle(t *testing.T) {
 	state.Clear()
 	if !state.Empty() || state.Mode() != QueryIdle {
 		t.Fatalf("cleared state = (%v, %q), want empty idle", state.Mode(), state.Text())
+	}
+}
+
+func TestReleaseQuery(t *testing.T) {
+	issues := []model.Issue{
+		{ID: "ship", Title: "v0.9.0", IssueType: model.TypeMilestone, Status: model.StatusOpen, Dependencies: []*model.Dependency{
+			{IssueID: "ship", DependsOnID: "epic", Type: model.DepBlocks},
+			{IssueID: "ship", DependsOnID: "second", Type: model.DepBlocks},
+			{IssueID: "ship", DependsOnID: "free", Type: model.DepRelated},
+		}},
+		{ID: "old", Title: "v0.9.01", IssueType: model.TypeMilestone, Status: model.StatusClosed, Dependencies: []*model.Dependency{
+			{IssueID: "old", DependsOnID: "past", Type: model.DepBlocks},
+		}},
+		{ID: "epic", IssueType: model.TypeEpic},
+		{ID: "second", IssueType: model.TypeEpic},
+		{ID: "free", IssueType: model.TypeEpic},
+		{ID: "past", IssueType: model.TypeEpic},
+		childOf("feature", "Feature", "epic", model.TypeFeature, model.StatusOpen),
+		childOf("leaf", "Task", "feature", model.TypeTask, model.StatusOpen),
+		childOf("epic.1", "Moved", "free", model.TypeTask, model.StatusOpen),
+	}
+	for _, tc := range []struct {
+		query string
+		want  []string
+	}{
+		{"release:v0.9.0", []string{"epic", "feature", "leaf", "second"}},
+		{"release:none", []string{"free", "past"}},
+		{"release:V0.9.01", []string{"past"}},
+		{"release:none release:v0.9.0 type:task", []string{"leaf"}},
+		{"!release:v0.9.0 type:epic", []string{"free", "past"}},
+	} {
+		t.Run(tc.query, func(t *testing.T) {
+			m := NewModel(issues, "").WithInitialQuery(tc.query)
+			var boardHits []string
+			for _, hit := range m.board.searchMatches {
+				boardHits = append(boardHits, m.board.columns[hit.col][hit.row].ID)
+			}
+			for view, got := range map[string][]string{
+				"list":       issueIDs(m.FilteredIssues()),
+				"board hits": boardHits,
+				"tree hits":  slices.Collect(maps.Keys(m.tree.searchMatchIDs)),
+			} {
+				slices.Sort(got)
+				if !slices.Equal(got, tc.want) {
+					t.Errorf("%s matched %v, want %v", view, got, tc.want)
+				}
+			}
+		})
+	}
+}
+
+func TestReleaseQueryReload(t *testing.T) {
+	issues := []model.Issue{{ID: "epic", IssueType: model.TypeEpic}}
+	m := NewModel(issues, "").WithInitialQuery("release:v1")
+	if got := m.FilteredIssues(); len(got) != 0 {
+		t.Fatalf("unknown release matched %v", issueIDs(got))
+	}
+	issues = append(issues, model.Issue{ID: "ship", Title: "Release v1", IssueType: model.TypeMilestone,
+		Dependencies: []*model.Dependency{{IssueID: "ship", DependsOnID: "epic", Type: model.DepBlocks}}})
+	m, _ = sendMsg(t, m, SnapshotReadyMsg{Snapshot: NewSnapshotBuilder(issues).Build()})
+	if got := issueIDs(m.FilteredIssues()); !slices.Equal(got, []string{"epic"}) || !m.tree.searchMatchIDs["epic"] {
+		t.Fatalf("after reload list = %v, tree hits = %v, want epic", got, m.tree.searchMatchIDs)
 	}
 }
 

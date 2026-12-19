@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/vanderheijden86/b9s/pkg/debug"
 	"github.com/vanderheijden86/b9s/pkg/model"
@@ -32,6 +33,7 @@ const (
 	QueryFieldLabel    QueryField = "label"
 	QueryFieldAssignee QueryField = "assignee"
 	QueryFieldProject  QueryField = "project"
+	QueryFieldRelease  QueryField = "release"
 	// QueryFieldBranch names one issue by its exact ID. The tree shows that
 	// issue's subtree as context, so the predicate limits the tree to one
 	// branch. A fuzzy ID cannot do this: hierarchical IDs contain each other,
@@ -55,6 +57,7 @@ type issueQueryPredicate struct {
 type IssueQuery struct {
 	raw        string
 	predicates []issueQueryPredicate
+	releaseIDs map[string]map[string]bool
 }
 
 // ParseIssueQuery parses plain ID/title text and field:value predicates.
@@ -107,6 +110,56 @@ func ParseIssueQuery(raw string) IssueQuery {
 	return IssueQuery{raw: raw, predicates: predicates}
 }
 
+// WithIssues resolves release terms against the full snapshot before scope
+// filters can hide a milestone or an intermediate parent.
+func (q IssueQuery) WithIssues(issues []model.Issue) IssueQuery {
+	q.releaseIDs = nil
+	for _, p := range q.predicates {
+		if p.field == QueryFieldRelease {
+			if q.releaseIDs == nil {
+				q.releaseIDs = make(map[string]map[string]bool)
+			}
+			q.releaseIDs[p.value] = make(map[string]bool)
+		}
+	}
+	if q.releaseIDs == nil {
+		return q
+	}
+
+	releases := model.BuildReleases(issues, time.Now())
+	scheduled := model.EpicReleases(releases)
+	unscheduled := q.releaseIDs["none"]
+	children := make(map[string][]string)
+	for _, issue := range issues {
+		if _, ok := scheduled[issue.ID]; unscheduled != nil && issue.IssueType == model.TypeEpic && !ok {
+			unscheduled[issue.ID] = true
+		}
+		for _, dep := range issue.Dependencies {
+			if dep != nil && dep.Type == model.DepParentChild {
+				children[dep.DependsOnID] = append(children[dep.DependsOnID], issue.ID)
+			}
+		}
+	}
+	for _, release := range releases {
+		for _, term := range strings.Fields(strings.ToLower(release.Issue.Title)) {
+			ids := q.releaseIDs[term]
+			if term == "none" || ids == nil {
+				continue
+			}
+			pending := issueIDs(release.Epics)
+			for len(pending) > 0 {
+				id := pending[0]
+				pending = pending[1:]
+				if !ids[id] {
+					ids[id] = true
+					pending = append(pending, children[id]...)
+				}
+			}
+		}
+	}
+	return q
+}
+
 // Empty reports whether the query places no constraints on issues.
 func (q IssueQuery) Empty() bool {
 	return len(q.predicates) == 0
@@ -137,9 +190,8 @@ func (q IssueQuery) Matches(issue model.Issue) bool {
 
 	positiveByField := make(map[QueryField][]issueQueryPredicate)
 	for _, predicate := range q.predicates {
-		matched := predicateMatchesIssue(predicate, issue)
 		if predicate.negated {
-			if matched {
+			if q.predicateMatchesIssue(predicate, issue) {
 				return false
 			}
 			continue
@@ -150,7 +202,7 @@ func (q IssueQuery) Matches(issue model.Issue) bool {
 	for _, alternatives := range positiveByField {
 		matched := false
 		for _, predicate := range alternatives {
-			if predicateMatchesIssue(predicate, issue) {
+			if q.predicateMatchesIssue(predicate, issue) {
 				matched = true
 				break
 			}
@@ -162,7 +214,7 @@ func (q IssueQuery) Matches(issue model.Issue) bool {
 	return true
 }
 
-func predicateMatchesIssue(predicate issueQueryPredicate, issue model.Issue) bool {
+func (q IssueQuery) predicateMatchesIssue(predicate issueQueryPredicate, issue model.Issue) bool {
 	value := predicate.value
 	switch predicate.field {
 	case QueryFieldText:
@@ -171,6 +223,8 @@ func predicateMatchesIssue(predicate issueQueryPredicate, issue model.Issue) boo
 		return fuzzyTextMatch(issue.ID, value)
 	case QueryFieldBranch:
 		return strings.EqualFold(issue.ID, value)
+	case QueryFieldRelease:
+		return q.releaseIDs[value][issue.ID]
 	case QueryFieldTitle:
 		return fuzzyTextMatch(issue.Title, value)
 	case QueryFieldStatus:
