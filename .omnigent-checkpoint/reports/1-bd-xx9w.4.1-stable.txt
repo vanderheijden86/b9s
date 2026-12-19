@@ -1,0 +1,30 @@
+go test -timeout 10m -skip 'DoltIntegration|TestAdd_MimeSniff_TxtAndMd|TestEmbeddedBD_ReadsAndWatchesARealStore|TestEnterInTestModeRecordsOpenerWithoutRunningIt|TestEnterOpenerAllowlist|TestBDContract_EveryWriteB9sMakes|TestDebouncer_CoalescesRapidTriggers' $(go list ./... | grep -v /tests/e2e)
+ok  	github.com/vanderheijden86/b9s/cmd/b9s	1.611s
+ok  	github.com/vanderheijden86/b9s/internal/attach	0.387s
+ok  	github.com/vanderheijden86/b9s/internal/attachref	0.036s
+ok  	github.com/vanderheijden86/b9s/internal/bdrun	9.117s
+ok  	github.com/vanderheijden86/b9s/internal/bdrun/bdruntest	0.031s
+ok  	github.com/vanderheijden86/b9s/internal/blobstore	1.298s
+ok  	github.com/vanderheijden86/b9s/internal/control	0.012s
+ok  	github.com/vanderheijden86/b9s/internal/datasource	8.136s
+ok  	github.com/vanderheijden86/b9s/pkg/clipboard	0.008s
+ok  	github.com/vanderheijden86/b9s/pkg/config	0.117s
+ok  	github.com/vanderheijden86/b9s/pkg/debug	0.026s
+ok  	github.com/vanderheijden86/b9s/pkg/identity	0.014s
+ok  	github.com/vanderheijden86/b9s/pkg/loader	19.968s
+ok  	github.com/vanderheijden86/b9s/pkg/model	0.042s
+ok  	github.com/vanderheijden86/b9s/pkg/testutil	0.020s
+ok  	github.com/vanderheijden86/b9s/pkg/testutil/proptest	0.020s
+ok  	github.com/vanderheijden86/b9s/pkg/ui	84.118s
+ok  	github.com/vanderheijden86/b9s/pkg/updater	2.420s
+ok  	github.com/vanderheijden86/b9s/pkg/util/topk	0.082s
+ok  	github.com/vanderheijden86/b9s/pkg/version	0.009s
+ok  	github.com/vanderheijden86/b9s/pkg/watcher	1.448s
+ok  	github.com/vanderheijden86/b9s/pkg/web	2.966s
+ok  	github.com/vanderheijden86/b9s/scripts/preview	0.194s
+ok  	github.com/vanderheijden86/b9s/scripts/refresh-sample	0.157s
+ok  	github.com/vanderheijden86/b9s/scripts/web	0.201s
+ok  	github.com/vanderheijden86/b9s/scripts/wt-image	2.271s
+ok  	github.com/vanderheijden86/b9s/tests/docs	0.298s
+EXIT=0
+json run: exit=1
