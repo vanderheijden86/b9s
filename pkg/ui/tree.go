@@ -481,20 +481,21 @@ func buildIssueTreeNodes(issues []model.Issue) ([]*IssueTreeNode, map[string]*Is
 		return nil, t.issueMap
 	}
 
-	// Step 1: Build parent→children index and track which issues have parents
-	childrenOf := make(map[string][]*model.Issue)
-	hasParent := make(map[string]bool)
-	issueByID := make(map[string]*model.Issue)
+	issueByID := make(map[string]*model.Issue, len(issues))
+	for i := range issues {
+		issueByID[issues[i].ID] = &issues[i]
+	}
 
+	// Step 1: Build parent→children index from the parents each issue is drawn
+	// under (treeParentIDs).
+	childrenOf := make(map[string][]*model.Issue)
+	hasValidParent := make(map[string]bool)
 	for i := range issues {
 		issue := &issues[i]
-		issueByID[issue.ID] = issue
-
-		for _, dep := range issue.Dependencies {
-			if dep != nil && dep.Type == model.DepParentChild {
-				parentID := dep.DependsOnID
-				childrenOf[parentID] = append(childrenOf[parentID], issue)
-				hasParent[issue.ID] = true
+		for _, parentID := range treeParentIDs(issue, issueByID) {
+			childrenOf[parentID] = append(childrenOf[parentID], issue)
+			if _, exists := issueByID[parentID]; exists {
+				hasValidParent[issue.ID] = true
 			}
 		}
 	}
@@ -502,24 +503,8 @@ func buildIssueTreeNodes(issues []model.Issue) ([]*IssueTreeNode, map[string]*Is
 	// Step 2: Identify root nodes (issues with no parent OR whose parent doesn't exist)
 	var rootIssues []*model.Issue
 	for i := range issues {
-		issue := &issues[i]
-		if !hasParent[issue.ID] {
-			rootIssues = append(rootIssues, issue)
-			continue
-		}
-
-		// Issue declares a parent - verify at least one referenced parent exists
-		hasValidParent := false
-		for _, dep := range issue.Dependencies {
-			if dep != nil && dep.Type == model.DepParentChild {
-				if _, exists := issueByID[dep.DependsOnID]; exists {
-					hasValidParent = true
-					break
-				}
-			}
-		}
-		if !hasValidParent {
-			rootIssues = append(rootIssues, issue)
+		if !hasValidParent[issues[i].ID] {
+			rootIssues = append(rootIssues, &issues[i])
 		}
 	}
 
@@ -536,6 +521,41 @@ func buildIssueTreeNodes(issues []model.Issue) ([]*IssueTreeNode, map[string]*Is
 	t.sortNodes(t.roots)
 
 	return t.roots, t.issueMap
+}
+
+// treeParentIDs lists the parents an issue is drawn under. A milestone is a
+// release, which the tree hides unless the query asks for it (ADR 0026), so it
+// holds no rows: a child of a milestone is drawn where the milestone sits,
+// under the milestone's own parent or at the top level. The milestone stays a
+// leaf, so hiding its row never hides work. A parent missing from the issues
+// is kept, and the caller makes such an issue a root.
+func treeParentIDs(issue *model.Issue, issueByID map[string]*model.Issue) []string {
+	var parents []string
+	var seenMilestones map[string]bool
+	var collect func(from *model.Issue)
+	collect = func(from *model.Issue) {
+		for _, dep := range from.Dependencies {
+			if dep == nil || dep.Type != model.DepParentChild {
+				continue
+			}
+			parent, exists := issueByID[dep.DependsOnID]
+			if !exists || parent.IssueType != model.TypeMilestone {
+				if !slices.Contains(parents, dep.DependsOnID) {
+					parents = append(parents, dep.DependsOnID)
+				}
+				continue
+			}
+			if seenMilestones == nil {
+				seenMilestones = make(map[string]bool)
+			}
+			if !seenMilestones[parent.ID] {
+				seenMilestones[parent.ID] = true
+				collect(parent)
+			}
+		}
+	}
+	collect(issue)
+	return parents
 }
 
 // SetSize updates the available dimensions for the tree view
@@ -3286,9 +3306,26 @@ func (t *TreeModel) rebuildFlatModeList() {
 	}
 }
 
+// hidesIssue reports whether the tree leaves an issue out of its rows and its
+// find hits. A release is a milestone issue, which is a plan rather than work,
+// so the tree lists milestones only when the query names their type
+// (ADR 0026). The query is parsed only for milestones, which are few. Callers
+// may skip a hidden node's subtree, because treeParentIDs gives a milestone
+// node no children.
+func (t *TreeModel) hidesIssue(issue *model.Issue) bool {
+	if issue == nil || issue.IssueType != model.TypeMilestone {
+		return false
+	}
+	query := t.issueQuery
+	if !t.sharedQuery {
+		query = ParseIssueQuery(t.searchQuery)
+	}
+	return !query.AsksForType(model.TypeMilestone)
+}
+
 // appendVisible adds a node and its visible descendants to flatList.
 func (t *TreeModel) appendVisible(node *IssueTreeNode) {
-	if node == nil {
+	if node == nil || t.hidesIssue(node.Issue) {
 		return
 	}
 	t.flatList = append(t.flatList, node)
@@ -3318,7 +3355,7 @@ func (t *TreeModel) rebuildFilteredFlatList() {
 // filter or is branch context: an ancestor of a match, or a descendant of a
 // query hit (bd-e3w, bd-xkxb).
 func (t *TreeModel) appendFilteredVisible(node *IssueTreeNode) {
-	if node == nil || node.Issue == nil {
+	if node == nil || node.Issue == nil || t.hidesIssue(node.Issue) {
 		return
 	}
 	id := node.Issue.ID
@@ -3455,7 +3492,7 @@ func (t *TreeModel) buildFlatNodes() []*IssueTreeNode {
 	var nodes []*IssueTreeNode
 	// Collect all nodes from the issue map
 	for _, node := range t.issueMap {
-		if node == nil || node.Issue == nil {
+		if node == nil || node.Issue == nil || t.hidesIssue(node.Issue) {
 			continue
 		}
 		// Create a shallow copy with Depth=0 for flat display
@@ -3586,7 +3623,7 @@ func (t *TreeModel) refreshSearchMatches() {
 	// Walk ALL nodes (including collapsed ones)
 	var walk func(node *IssueTreeNode)
 	walk = func(node *IssueTreeNode) {
-		if node == nil || node.Issue == nil {
+		if node == nil || node.Issue == nil || t.hidesIssue(node.Issue) {
 			return
 		}
 

@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -4833,7 +4834,7 @@ func TestTreeEpicRowShowsItsRelease(t *testing.T) {
 	if row := treeRow(&tree, "Events pipeline"); !strings.Contains(row, "Events pipeline ⚑ v1.4.0 ") {
 		t.Fatalf("epic row = %q, want the release badge right after the title", row)
 	}
-	for _, text := range []string{"Search revamp", "Kafka consumer", "v1.4.0  "} {
+	for _, text := range []string{"Search revamp", "Kafka consumer"} {
 		row := treeRow(&tree, text)
 		if row == "" {
 			t.Fatalf("no row holds %q:\n%s", text, stripANSI(tree.View()))
@@ -4956,5 +4957,138 @@ func TestTreeEpicRowWithOnlyAReleasedMilestoneHasNoBadge(t *testing.T) {
 	tree.SetSize(120, 20)
 	if row := treeRow(&tree, "Events pipeline"); row == "" || strings.Contains(row, "⚑") {
 		t.Fatalf("epic row = %q, want no badge", row)
+	}
+}
+
+// treeRowIDs lists the issue IDs of the tree's visible rows.
+func treeRowIDs(tree *TreeModel) []string {
+	ids := make([]string, 0, len(tree.flatList))
+	for _, node := range tree.flatList {
+		if node != nil && node.Issue != nil {
+			ids = append(ids, node.Issue.ID)
+		}
+	}
+	return ids
+}
+
+// ADR 0026: a release is a milestone issue, and views that list work hide the
+// milestone type unless the user asks for it.
+func TestTreeHidesMilestoneRows(t *testing.T) {
+	cases := []struct {
+		name  string
+		setup func(tree *TreeModel)
+	}{
+		{"tree", func(tree *TreeModel) {}},
+		{"status filter", func(tree *TreeModel) { tree.ApplyFilter("open") }},
+		{"text query", func(tree *TreeModel) { tree.SetIssueQuery(ParseIssueQuery("v1.4.0"), false) }},
+		{"list view", func(tree *TreeModel) { tree.ToggleFlatMode() }},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			tree := NewTreeModel(newTreeTestTheme())
+			tree.Build(releaseTreeIssues())
+			tree.ExpandAll()
+			tc.setup(&tree)
+			for _, id := range treeRowIDs(&tree) {
+				if id == "p-r1" {
+					t.Fatalf("rows %v hold the milestone p-r1", treeRowIDs(&tree))
+				}
+			}
+		})
+	}
+}
+
+// A find over the tree never lands on a row the tree does not draw.
+func TestTreeFindSkipsHiddenMilestones(t *testing.T) {
+	tree := NewTreeModel(newTreeTestTheme())
+	tree.Build(releaseTreeIssues())
+	tree.SetIssueQuery(ParseIssueQuery("v1.4.0"), true)
+	if got := tree.SearchMatchCount(); got != 0 {
+		t.Fatalf("find v1.4.0 matched %d rows, want 0: the milestone is hidden", got)
+	}
+}
+
+func TestTreeShowsMilestonesWhenAQueryAsksForThem(t *testing.T) {
+	for _, find := range []bool{false, true} {
+		tree := NewTreeModel(newTreeTestTheme())
+		tree.Build(releaseTreeIssues())
+		tree.SetIssueQuery(ParseIssueQuery("type:milestone"), find)
+		if !slices.Contains(treeRowIDs(&tree), "p-r1") {
+			t.Fatalf("find=%v: rows %v lack p-r1 under type:milestone", find, treeRowIDs(&tree))
+		}
+	}
+	// A negated type predicate excludes milestones rather than asking for them.
+	tree := NewTreeModel(newTreeTestTheme())
+	tree.Build(releaseTreeIssues())
+	tree.SetIssueQuery(ParseIssueQuery("!type:task"), false)
+	if slices.Contains(treeRowIDs(&tree), "p-r1") {
+		t.Fatalf("rows %v hold p-r1 under !type:task", treeRowIDs(&tree))
+	}
+}
+
+// releaseNotesTask is an open task parented to the milestone p-r1. ADR 0026
+// hides the milestone type, never the work filed under a milestone.
+func releaseNotesTask() model.Issue {
+	return model.Issue{ID: "p-n1", Title: "Write release notes", Status: model.StatusOpen, IssueType: model.TypeTask,
+		CreatedAt:    time.Now(),
+		Dependencies: []*model.Dependency{{IssueID: "p-n1", DependsOnID: "p-r1", Type: model.DepParentChild}}}
+}
+
+func TestTreeKeepsChildrenOfAHiddenMilestone(t *testing.T) {
+	cases := []struct {
+		name  string
+		setup func(tree *TreeModel)
+	}{
+		{"tree", func(tree *TreeModel) {}},
+		{"status filter", func(tree *TreeModel) { tree.ApplyFilter("open") }},
+		{"text query", func(tree *TreeModel) { tree.SetIssueQuery(ParseIssueQuery("notes"), false) }},
+		{"find", func(tree *TreeModel) { tree.SetIssueQuery(ParseIssueQuery("notes"), true) }},
+		{"list view", func(tree *TreeModel) { tree.ToggleFlatMode() }},
+		{"milestones asked for", func(tree *TreeModel) { tree.SetIssueQuery(ParseIssueQuery("type:milestone"), true) }},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			tree := NewTreeModel(newTreeTestTheme())
+			tree.Build(releaseTreeIssues(releaseNotesTask()))
+			tc.setup(&tree)
+			if !slices.Contains(treeRowIDs(&tree), "p-n1") {
+				t.Fatalf("rows %v lack p-n1, the task under the milestone", treeRowIDs(&tree))
+			}
+		})
+	}
+
+	tree := NewTreeModel(newTreeTestTheme())
+	tree.Build(releaseTreeIssues(releaseNotesTask()))
+	tree.SetIssueQuery(ParseIssueQuery("notes"), true)
+	if got := tree.SearchMatchCount(); got != 1 {
+		t.Fatalf("find notes matched %d rows, want 1", got)
+	}
+	if got := tree.GetSelectedID(); got != "p-n1" {
+		t.Fatalf("find notes selected %q, want p-n1", got)
+	}
+}
+
+// A milestone's children attach where the milestone sits: at the top level for
+// a top-level milestone, under the milestone's parent otherwise. The milestone
+// itself is a leaf, so showing or hiding it never moves other rows.
+func TestTreeAttachesMilestoneChildrenAtTheMilestoneLevel(t *testing.T) {
+	nested := model.Issue{ID: "p-r2", Title: "v2.0.0", Status: model.StatusOpen, IssueType: model.TypeMilestone,
+		CreatedAt:    time.Now(),
+		Dependencies: []*model.Dependency{{IssueID: "p-r2", DependsOnID: "p-e2", Type: model.DepParentChild}}}
+	underNested := model.Issue{ID: "p-n2", Title: "Draft changelog", Status: model.StatusOpen, IssueType: model.TypeTask,
+		CreatedAt:    time.Now(),
+		Dependencies: []*model.Dependency{{IssueID: "p-n2", DependsOnID: "p-r2", Type: model.DepParentChild}}}
+	roots, nodes := buildIssueTreeNodes(releaseTreeIssues(releaseNotesTask(), nested, underNested))
+
+	if n := nodes["p-n1"]; n == nil || n.Parent != nil || n.Depth != 0 || !slices.Contains(roots, n) {
+		t.Fatalf("p-n1 = %+v, want a top-level row beside its top-level milestone", n)
+	}
+	if n := nodes["p-n2"]; n == nil || n.Parent == nil || n.Parent.Issue.ID != "p-e2" || n.Depth != 1 {
+		t.Fatalf("p-n2 = %+v, want a child of p-e2, the parent of its milestone", n)
+	}
+	for _, id := range []string{"p-r1", "p-r2"} {
+		if n := nodes[id]; n == nil || len(n.Children) != 0 {
+			t.Fatalf("milestone %s = %+v, want a node with no children", id, n)
+		}
 	}
 }
