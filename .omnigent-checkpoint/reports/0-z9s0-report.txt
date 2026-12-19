@@ -1,0 +1,8 @@
+bd-z9s0 implementer verification (2026-12-19T16:58:50Z)
+Branch omnigent/bd-z9s0, HEAD de18400ee03e7081ce58c4867c94764bd7e2c7ac (uncommitted diff in pkg/ui/tree.go, pkg/ui/tree_test.go), base origin/main de18400.
+RED: go test ./pkg/ui/ -run TestTreeReloadDerivesEpicReleasesOnce -count=1 -> FAIL (Build path 2 derivations, BuildFromSnapshot path 3, want 1)
+GREEN: go test ./pkg/ui/ -run 'TestTreeReloadDerivesEpicReleasesOnce|TestTreeEpicRelease|TestTreeEpicRow|TestTreeSetGlobalIssueMap' -count=1 -v -> 9 passed, 0 failed, 0 skipped
+gofmt -l pkg/ui/tree.go pkg/ui/tree_test.go -> empty; gofmt -l . -> 71 lines, identical to origin/main (pre-existing)
+go vet ./... -> exit 0; go build ./... -> exit 0
+make test-stable -> exit 0
+go test -count=1 -json -timeout 10m -skip 'DoltIntegration|TestAdd_MimeSniff_TxtAndMd|TestEmbeddedBD_ReadsAndWatchesARealStore|TestEnterInTestModeRecordsOpenerWithoutRunningIt|TestEnterOpenerAllowlist|TestBDContract_EveryWriteB9sMakes|TestDebouncer_CoalescesRapidTriggers' $(go list ./... | grep -v /tests/e2e) -> exit 0, 104 s, top-level 2272 passed / 0 failed / 18 skipped, subtests 2904 passed / 2 skipped, 27 packages ok, 0 cached
