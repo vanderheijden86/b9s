@@ -1,0 +1,7 @@
+bd-xx9w.2.2 review round checks (HEAD ea643387 + uncommitted patch)
+go version: go version go1.25.5 linux/amd64
+go build ./...                    -> exit 0
+go vet ./...                      -> exit 0
+GOFLAGS=-count=1 make test-stable -> exit 0, 89s, 27 packages ok, no FAIL lines
+go test -count=1 -json -timeout 10m -skip '<STABLE_SKIP>' $(go list ./... | grep -v /tests/e2e)
+                                  -> exit 0, 80s: 5154 pass, 0 fail, 20 skip (incl. subtests)
