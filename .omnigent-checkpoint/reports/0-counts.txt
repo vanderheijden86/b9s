@@ -1,0 +1,3 @@
+top {'pass': 2268, 'fail': 0, 'skip': 18}
+subtest {'pass': 2909, 'fail': 0, 'skip': 2}
+package {'pass': 27, 'fail': 0, 'skip': 0}
