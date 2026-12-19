@@ -1,0 +1,8 @@
+bd-9va5.15 implementer results (branch omnigent/bd-9va5.15, base origin/main b93a61e1, staged cherry-pick of 1c79f918)
+repro main: keys.spec ipad -g builtinKeys repeat-each 4 workers 4 retries 0 -> 0 pass / 4 fail (timeout) / 0 skip
+fix stress same command -> 0 / 16 fail (timeout) / 0
+fix single ipad builtinKeys workers 1 -> 4 / 0 / 0
+web gate (5 projects, workers 4, retries 0) -> 588 / 40 / 24, exit 1; test:api 12/0/0; test:guards 16/0/0
+keys.spec desktop+ipad workers 1 retries 0 -> 99 / 1 / 0 (ipad reservedKeys timeout 31.2s, 36 keys unbatched)
+go build exit 0; go vet exit 0; git diff --cached --check exit 0
+make test-stable cmd (+ -json) -> 5168 pass / 0 fail / 20 skip incl subtests; 2266/0/18 top-level; 27 packages ok
