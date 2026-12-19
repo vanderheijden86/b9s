@@ -7593,8 +7593,10 @@ func (m Model) applyReload(newIssues []model.Issue, err error, reloadWarnings []
 	// Refresh label/assignee entries so the picker bars reflect any changes (bd-gswl, bd-gs45.1).
 	m.rebuildPickerEntries()
 
-	// Rebuild tree view if focused (bd-byp).
-	if m.focused == focusTree {
+	// Rebuild the tree whenever it is the active view (bd-byp). The detail
+	// opened from the tree walks it by ID, so a stale tree would let digits
+	// and Backspace select issues the reload dropped.
+	if m.focused == focusTree || m.treeViewActive {
 		var treeStart time.Time
 		if profileRefresh {
 			treeStart = time.Now()
