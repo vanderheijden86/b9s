@@ -924,6 +924,7 @@ The database password never reaches the browser. The server reads the store and 
 | Search | The [query language](#search) with completions. Results update as you type, and Apply puts the query on the tree |
 | Detail | A sheet over the list on a phone, half height until you scroll its text or tap its head; a pane beside the list on a tablet and a side panel on a desktop: fields, parent, children, blockers, Markdown text with rendered Mermaid diagrams, comments, and Status, Edit, Comment, Branch and More. Wide diagrams scroll sideways. Copy and Edit retain the source. |
 | Graph | The chains of blockers and blocked issues around one issue, with parent, children and discovered-from |
+| Releases | Under More. Each `milestone` issue as a card ([ADR 0026](adr/0026-model-releases-as-milestone-issues.md)): its state (planned, overdue, ready to ship or released, in the badge colours of the board), due or release date, closed epics and closed issues below them as counts and a bar, and its epics with their own counts. Open releases come first by due date, then released ones. The release title and each epic are links that open the issue's detail, at `#/releases/<id>`. An epic that a second open release also holds says `also in <release>` |
 | More | Projects, health, the write log, identity, pairing, board and tree options |
 
 In Search, enter a query and choose **Pin query** to save its exact text in this browser for this site.

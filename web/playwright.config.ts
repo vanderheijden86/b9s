@@ -71,7 +71,8 @@ export default defineConfig({
     })),
     { name: "ipad", use: { ...devices["iPad Pro 11"] }, testMatch: /(wide|keys|accessibility|shell)\.spec/ },
     // desktop.spec.ts covers the desktop and wide classes; at 1440 px the three desktop browsers run it already.
-    ...sizes.map(size => ({ ...size, testMatch: size.name === "desktop-1920" || size.name === "wide-2560" ? /(shell|desktop|board-detail|accessibility)\.spec/ : /(shell|board-detail|accessibility)\.spec/ })),
+    // releases.spec.ts promises no sideways scroll on a 375 px phone, so it also runs on the narrowest one.
+    ...sizes.map(size => ({ ...size, testMatch: size.name === "desktop-1920" || size.name === "wide-2560" ? /(shell|desktop|board-detail|accessibility)\.spec/ : size.name === "phone-360" ? /(shell|board-detail|accessibility|releases)\.spec/ : /(shell|board-detail|accessibility)\.spec/ })),
     ...perfProjects.map(({ name, use, dependencies, timeout }) => ({
       name,
       use,
