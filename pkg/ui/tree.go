@@ -392,6 +392,10 @@ type TreeModel struct {
 	appliedFilterKey   string                  // filterKey whose context ancestors were last opened
 	contextDescendants map[string]bool         // Descendant IDs of query hits shown for context (dimmed) (bd-xkxb)
 	globalIssueMap     map[string]*model.Issue // Reference to global issue map (for blocker checks in "ready" filter)
+	// epicReleases holds the release of each epic, derived from
+	// globalIssueMap whenever it is replaced, so drawing a row is a lookup
+	// rather than a walk over every issue.
+	epicReleases map[string]model.EpicRelease
 
 	// Sort popup state (bd-t4e)
 	sortPopupOpen   bool // Is the sort popup overlay visible?
@@ -570,10 +574,11 @@ func (t *TreeModel) Build(issues []model.Issue) {
 	t.roots = nil
 	t.flatList = nil
 	t.issueMap = make(map[string]*IssueTreeNode)
-	t.globalIssueMap = make(map[string]*model.Issue, len(issues))
+	globalIssueMap := make(map[string]*model.Issue, len(issues))
 	for i := range issues {
-		t.globalIssueMap[issues[i].ID] = &issues[i]
+		globalIssueMap[issues[i].ID] = &issues[i]
 	}
+	t.SetGlobalIssueMap(globalIssueMap)
 	t.cursor = 0
 
 	if len(issues) == 0 {
@@ -656,7 +661,7 @@ func (t *TreeModel) BuildFromSnapshot(snapshot *DataSnapshot) {
 		return
 	}
 	t.refreshDecisions()
-	t.globalIssueMap = snapshot.IssueMap
+	t.SetGlobalIssueMap(snapshot.IssueMap)
 
 	// Skip work if we're already built for this snapshot.
 	if t.built && snapshot.DataHash != "" && t.lastHash == snapshot.DataHash {
@@ -1331,9 +1336,11 @@ func (t *TreeModel) RenderColumnPopup() string {
 	return boxStyle.Render(titleStyle.Render("Columns")+"\n"+content) + "\n"
 }
 
-// SetGlobalIssueMap provides the global issue map for blocker resolution in filters (bd-e3w).
+// SetGlobalIssueMap provides the global issue map for blocker resolution in
+// filters (bd-e3w) and derives the epic releases the rows show from it.
 func (t *TreeModel) SetGlobalIssueMap(m map[string]*model.Issue) {
 	t.globalIssueMap = m
+	t.epicReleases = epicReleasesOf(m)
 }
 
 func (t *TreeModel) openBlockerIDs(issue *model.Issue) []string {
@@ -2073,6 +2080,17 @@ func (t *TreeModel) renderNodeWithLayout(node *IssueTreeNode, isSelected bool, l
 	if titleWidth < treeMinTitleWidth {
 		titleWidth = treeMinTitleWidth
 	}
+	// The release badge follows the title inside the title cell, so the
+	// columns keep their places. It is the first thing a narrow row drops.
+	titleCellWidth := titleWidth
+	badge, badgeColor := t.epicReleaseBadge(rawIssue)
+	if badge != "" {
+		if bw := lipgloss.Width(badge) + 1; titleWidth-bw >= treeReleaseBadgeMinTitle {
+			titleWidth -= bw
+		} else {
+			badge = ""
+		}
+	}
 
 	var continuation []string
 	title := truncateRunesHelper(issue.Title, titleWidth, "…")
@@ -2080,10 +2098,10 @@ func (t *TreeModel) renderNodeWithLayout(node *IssueTreeNode, isSelected bool, l
 		lines := wrapTitleLines(issue.Title, titleWidth)
 		title, continuation = lines[0], lines[1:]
 	}
-	// Pad title to fill space
-	currentTitleWidth := lipgloss.Width(title)
-	if currentTitleWidth < titleWidth {
-		title = title + strings.Repeat(" ", titleWidth-currentTitleWidth)
+	if badge == "" {
+		if w := lipgloss.Width(title); w < titleWidth {
+			title += strings.Repeat(" ", titleWidth-w)
+		}
 	}
 
 	// A filter hit keeps its normal colours: non-matching branches are hidden
@@ -2107,13 +2125,24 @@ func (t *TreeModel) renderNodeWithLayout(node *IssueTreeNode, isSelected bool, l
 	// ── Build highlighted portion (title + padding + right) separately (bd-hdgh) ──
 	// The highlight background starts at the title, not the full row.
 	leftLen := lipgloss.Width(leftSide.String())
-	padding := width - leftLen - titleWidth - rightLen - 2 // -2 for spaces around right
+	padding := width - leftLen - titleCellWidth - rightLen - 2 // -2 for spaces around right
 	if padding < 0 {
 		padding = 0
 	}
 
+	titleCell := titleStyle.Render(title)
+	if badge != "" {
+		if isSelected {
+			badgeColor = darkFg
+		}
+		titleCell += " " + r.NewStyle().Foreground(badgeColor).Render(badge)
+		if w := lipgloss.Width(titleCell); w < titleCellWidth {
+			titleCell += strings.Repeat(" ", titleCellWidth-w)
+		}
+	}
+
 	// Title portion: title + padding + right side
-	titlePortion := titleStyle.Render(title) + strings.Repeat(" ", padding) + " " + rightSide
+	titlePortion := titleCell + strings.Repeat(" ", padding) + " " + rightSide
 
 	if isSelected {
 		// Calculate remaining width for the highlighted portion
@@ -2314,6 +2343,31 @@ func formatPriorityCell(priority int) string {
 const treePersonColumnWidth = 12
 
 const treeMinTitleWidth = 5
+
+// treeReleaseBadgeMinTitle is the title width a row keeps before it shows an
+// epic's release badge, and treeReleaseTitleMax caps the release name in it.
+const (
+	treeReleaseBadgeMinTitle = 16
+	treeReleaseTitleMax      = 13
+)
+
+// epicReleaseBadge is "⚑ v1.4.0" for an epic with a release, with "+n" when
+// n more open releases hold it (docs/adr/0026), and its state color. Other
+// issues get "".
+func (t *TreeModel) epicReleaseBadge(issue *model.Issue) (string, lipgloss.TerminalColor) {
+	if issue.IssueType != model.TypeEpic {
+		return "", nil
+	}
+	er, ok := t.epicReleases[issue.ID]
+	if !ok {
+		return "", nil
+	}
+	text := "⚑ " + truncateRunesHelper(detailReleaseTitle(er.Release.Issue), treeReleaseTitleMax, "…")
+	if n := len(er.Conflicts); n > 0 {
+		text += fmt.Sprintf(" +%d", n)
+	}
+	return text, releaseStateColor(t.theme, er.Release.State)
+}
 
 func formatPersonCell(label string, width int) string {
 	if label == "" {

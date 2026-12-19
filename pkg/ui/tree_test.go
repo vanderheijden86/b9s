@@ -13,6 +13,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/charmbracelet/lipgloss"
+	"github.com/muesli/termenv"
 	"github.com/vanderheijden86/b9s/pkg/config"
 	"github.com/vanderheijden86/b9s/pkg/model"
 )
@@ -4794,5 +4795,152 @@ func TestTreeViewOutputFitsHeight(t *testing.T) {
 	if len(lines) > viewHeight {
 		t.Errorf("tree View() output %d lines exceeds height %d (sticky lines: %d)",
 			len(lines), viewHeight, len(stickyLines))
+	}
+}
+
+// releaseTreeIssues is the epic p-e1 with one task, the epic p-e2 with no
+// release, and the open milestone p-r1 ("v1.4.0") holding p-e1 through a
+// blocks edge (docs/adr/0026). Extra issues follow them.
+func releaseTreeIssues(extra ...model.Issue) []model.Issue {
+	now := time.Now()
+	issues := []model.Issue{
+		{ID: "p-e1", Title: "Events pipeline", Status: model.StatusOpen, IssueType: model.TypeEpic, CreatedAt: now},
+		{ID: "p-t1", Title: "Kafka consumer", Status: model.StatusOpen, IssueType: model.TypeTask, CreatedAt: now,
+			Dependencies: []*model.Dependency{{IssueID: "p-t1", DependsOnID: "p-e1", Type: model.DepParentChild}}},
+		{ID: "p-e2", Title: "Search revamp", Status: model.StatusOpen, IssueType: model.TypeEpic, CreatedAt: now},
+		{ID: "p-r1", Title: "[r1] v1.4.0", Status: model.StatusOpen, IssueType: model.TypeMilestone, CreatedAt: now,
+			Dependencies: []*model.Dependency{{IssueID: "p-r1", DependsOnID: "p-e1", Type: model.DepBlocks}}},
+	}
+	return append(issues, extra...)
+}
+
+// treeRow returns the plain row that holds text, or "" when none does.
+func treeRow(tree *TreeModel, text string) string {
+	for _, line := range strings.Split(stripANSI(tree.View()), "\n") {
+		if strings.Contains(line, text) {
+			return line
+		}
+	}
+	return ""
+}
+
+func TestTreeEpicRowShowsItsRelease(t *testing.T) {
+	tree := NewTreeModel(newTreeTestTheme())
+	tree.Build(releaseTreeIssues())
+	tree.ExpandAll()
+	tree.SetSize(120, 20)
+
+	if row := treeRow(&tree, "Events pipeline"); !strings.Contains(row, "Events pipeline ⚑ v1.4.0 ") {
+		t.Fatalf("epic row = %q, want the release badge right after the title", row)
+	}
+	for _, text := range []string{"Search revamp", "Kafka consumer", "v1.4.0  "} {
+		row := treeRow(&tree, text)
+		if row == "" {
+			t.Fatalf("no row holds %q:\n%s", text, stripANSI(tree.View()))
+		}
+		if strings.Contains(row, "⚑") {
+			t.Errorf("only an epic with a release has a badge, got %q", row)
+		}
+	}
+}
+
+func TestTreeEpicRowNamesAReleaseConflict(t *testing.T) {
+	second := model.Issue{ID: "p-r2", Title: "v2.0.0", Status: model.StatusOpen, IssueType: model.TypeMilestone, CreatedAt: time.Now(),
+		Dependencies: []*model.Dependency{{IssueID: "p-r2", DependsOnID: "p-e1", Type: model.DepBlocks}}}
+	tree := NewTreeModel(newTreeTestTheme())
+	tree.Build(releaseTreeIssues(second))
+	tree.SetSize(120, 20)
+
+	if row := treeRow(&tree, "Events pipeline"); !strings.Contains(row, "⚑ v1.4.0 +1") {
+		t.Fatalf("epic row = %q, want the release and +1 for the second open release", row)
+	}
+}
+
+// The badge never pushes a row past the pane, and it gives way before the
+// title does: a narrow pane keeps the title and drops the badge.
+func TestTreeEpicReleaseBadgeFitsNarrowPanes(t *testing.T) {
+	long := model.Issue{ID: "p-r1", Title: "Release " + strings.Repeat("long name ", 5), Status: model.StatusOpen,
+		IssueType: model.TypeMilestone, CreatedAt: time.Now(),
+		Dependencies: []*model.Dependency{{IssueID: "p-r1", DependsOnID: "p-e1", Type: model.DepBlocks}}}
+	issues := releaseTreeIssues()
+	issues[3] = long
+	for _, width := range []int{40, 63, 90, 160} {
+		tree := NewTreeModel(newTreeTestTheme())
+		tree.Build(issues)
+		tree.SetSize(width, 20)
+		for _, line := range strings.Split(stripANSI(tree.View()), "\n") {
+			if w := lipgloss.Width(line); w > width {
+				t.Fatalf("width %d: line is %d cells: %q", width, w, line)
+			}
+		}
+		// At 40 cells the title itself is cut to "Even…".
+		row := treeRow(&tree, "Even")
+		if row == "" {
+			t.Fatalf("width %d: the epic title is gone:\n%s", width, stripANSI(tree.View()))
+		}
+		if badge := strings.Contains(row, "⚑"); width >= 90 && !strings.Contains(row, "Events pipeline ⚑ Release long…") {
+			t.Errorf("width %d: want the full title and a capped badge, got %q", width, row)
+		} else if width < 63 && badge {
+			t.Errorf("width %d: a narrow pane drops the badge, got %q", width, row)
+		}
+	}
+}
+
+// Rows read releases from a map the build fills, so drawing a row never
+// walks the issues.
+func TestTreeEpicReleasesFollowTheIssueMap(t *testing.T) {
+	tree := NewTreeModel(newTreeTestTheme())
+	tree.Build(releaseTreeIssues())
+	if got := tree.epicReleases["p-e1"].Release.Issue.ID; got != "p-r1" {
+		t.Fatalf("after Build, release of p-e1 = %q, want p-r1", got)
+	}
+	issues := releaseTreeIssues()
+	m := make(map[string]*model.Issue, len(issues)-1)
+	for i := range issues[:3] {
+		m[issues[i].ID] = &issues[i]
+	}
+	tree.SetGlobalIssueMap(m)
+	if _, ok := tree.epicReleases["p-e1"]; ok {
+		t.Fatal("a new issue map without the milestone must drop the release")
+	}
+}
+
+// An overdue release is red, and on the selected row the badge takes the
+// dark text every other cell uses on the highlight.
+func TestTreeEpicReleaseBadgeColors(t *testing.T) {
+	renderer := lipgloss.NewRenderer(nil)
+	renderer.SetColorProfile(termenv.TrueColor)
+	issues := releaseTreeIssues()
+	past := time.Now().Add(-24 * time.Hour)
+	issues[3].DueDate = &past
+	tree := NewTreeModel(DefaultTheme(renderer))
+	tree.Build(issues)
+	tree.SetSize(120, 20)
+	node := tree.issueMap["p-e1"]
+	layout := tree.resolveColumnLayout()
+
+	prefix := func(c lipgloss.TerminalColor) string {
+		s := renderer.NewStyle().Foreground(c).Render("⚑")
+		return s[:strings.Index(s, "⚑")] + "⚑"
+	}
+	if row := tree.renderNodeWithLayout(node, false, layout); !strings.Contains(row, prefix(overdueColor)) {
+		t.Fatalf("an overdue release must be red: %q", row)
+	}
+	dark := lipgloss.AdaptiveColor{Light: "#000000", Dark: "#1A1A1A"}
+	if row := tree.renderNodeWithLayout(node, true, layout); !strings.Contains(row, prefix(dark)) {
+		t.Fatalf("the selected row's badge must use the dark text: %q", row)
+	}
+}
+
+// A pane that fits a plain badge also fits one with a conflict count, so a
+// conflict is not the first badge a narrowing pane hides.
+func TestTreeEpicReleaseConflictBadgeAt80Columns(t *testing.T) {
+	second := model.Issue{ID: "p-r2", Title: "v2.0.0", Status: model.StatusOpen, IssueType: model.TypeMilestone, CreatedAt: time.Now(),
+		Dependencies: []*model.Dependency{{IssueID: "p-r2", DependsOnID: "p-e1", Type: model.DepBlocks}}}
+	tree := NewTreeModel(newTreeTestTheme())
+	tree.Build(releaseTreeIssues(second))
+	tree.SetSize(80, 20)
+	if row := treeRow(&tree, "Events pipeline"); !strings.Contains(row, "⚑ v1.4.0 +1") {
+		t.Fatalf("epic row at 80 = %q, want the badge with its conflict count", row)
 	}
 }
