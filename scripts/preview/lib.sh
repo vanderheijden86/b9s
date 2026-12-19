@@ -505,6 +505,150 @@ preview_wait_for_rollout() {
   kcn rollout status deployment/b9s --timeout="${timeout}s"
 }
 
+# Reads the Deployment's ready replicas until one is ready or the deadline
+# passes. A preempted Pod's replacement is Pending for a while, so a single
+# read reports a transient 0/1 as a failed preview. Each read carries its own
+# request timeout, so the whole wait ends within the deadline plus one read.
+preview_wait_for_ready() {
+  local timeout="$1" interval="$2" deadline remaining
+  deadline=$((SECONDS + timeout))
+  while :; do
+    PREVIEW_READY="$(kcn get deployment b9s --request-timeout=10s \
+      -o jsonpath='{.status.readyReplicas}' 2>/dev/null || true)"
+    [[ $PREVIEW_READY == 1 ]] && return 0
+    remaining=$((deadline - SECONDS))
+    ((remaining > 0)) || return 1
+    sleep "$((remaining < interval ? remaining : interval))"
+  done
+}
+
+# Per-object jsonpath for preview_report_unready, one line per Pod or Event.
+# kubectl prints a field the API sends as an explicit null (an Event's
+# lastTimestamp or eventTime, depending on which API wrote it) as the text
+# "null", so every field read through these goes through preview_drop_null.
+# The Pod template has no nested range: kubectl fails a range over a field the
+# object lacks, and a Pending Pod has no containerStatuses, so one such Pod
+# would end the listing. A list path ([*]) yields the values of every
+# container, separated by spaces.
+PREVIEW_POD_FIELDS='{.metadata.name}|{.status.phase}|{.metadata.deletionTimestamp}|{.status.conditions[?(@.type=="PodScheduled")].status}|{.status.conditions[?(@.type=="PodScheduled")].reason}|{.status.containerStatuses[*].ready}|{.status.containerStatuses[*].restartCount}|{.status.containerStatuses[*].state.waiting.reason}|{.status.containerStatuses[*].state.terminated.reason}|{.status.containerStatuses[*].lastState.terminated.reason}{"\n"}'
+PREVIEW_EVENT_FIELDS='{.lastTimestamp}|{.eventTime}|{.metadata.creationTimestamp}|{.type}|{.reason}|{.involvedObject.kind}/{.involvedObject.name}|{.message}{"\n"}'
+
+# Empties each named variable whose value is kubectl's rendering of null.
+preview_drop_null() {
+  local name
+  for name in "$@"; do
+    [[ ${!name} != null ]] || printf -v "$name" '%s' ''
+  done
+}
+
+# Succeeds when the space-separated list in $1 holds any of the other words.
+preview_has_word() {
+  local words=" $1 " word
+  shift
+  for word in "$@"; do
+    [[ $words != *" $word "* ]] || return 0
+  done
+  return 1
+}
+
+# Logs the preview Pods and their recent warning events, and sets
+# PREVIEW_READY_CAUSE so a caller can tell a cluster that cannot place the Pod
+# (capacity) from a Pod that runs and fails (app) or cannot get its image.
+# Preemption is a Normal event, so it is reported beside the warnings.
+# Capacity is judged from each live Pod's current PodScheduled condition: a
+# Pod the scheduler placed after a FailedScheduling event is no longer waiting
+# for room, so that event is logged but does not set the cause.
+preview_report_unready() {
+  local pods raw_events events name phase deleting scheduled containers
+  local sched_status sched_reason ready restarts waiting terminated last
+  local stamp last_seen event_time created rest
+  local type reason object message live=" " unscheduled=" " live_count=0
+  local capacity=0 image=0 app=0 shown=()
+  pods="$(kcn get pods --request-timeout=10s -l app.kubernetes.io/name=b9s \
+    -o jsonpath="{range .items[*]}${PREVIEW_POD_FIELDS}{end}" 2>/dev/null || true)"
+  raw_events="$(kcn get events --request-timeout=10s \
+    -o jsonpath="{range .items[*]}${PREVIEW_EVENT_FIELDS}{end}" 2>/dev/null || true)"
+  # Events written through events.k8s.io carry eventTime and no lastTimestamp,
+  # and kubectl's --sort-by cannot fall back between fields, so the newest-last
+  # order is built here. Stamps are cut to whole seconds so the two formats
+  # compare as text.
+  events="$(while IFS='|' read -r last_seen event_time created rest; do
+    [[ -n $rest ]] || continue
+    preview_drop_null last_seen event_time created
+    stamp="${last_seen:-${event_time:-$created}}"
+    printf '%s|%s\n' "${stamp:0:19}" "$rest"
+  done <<<"$raw_events" | sort -s -t'|' -k1,1)"
+
+  while IFS='|' read -r name phase deleting sched_status sched_reason ready restarts waiting terminated last; do
+    [[ -n $name ]] || continue
+    preview_drop_null phase deleting sched_status sched_reason ready restarts waiting terminated last
+    scheduled="${sched_status:+$sched_status/$sched_reason}"
+    containers=none
+    [[ -z $ready ]] || containers="ready=$ready,restarts=$restarts,waiting=$waiting,terminated=$terminated,last=$last"
+    preview_log "unready pod $name phase=${phase:-unknown} scheduled=${scheduled:-unknown}${deleting:+ terminating} containers=$containers"
+    # A terminating Pod is the one being replaced; its state explains nothing
+    # about why the replacement is not ready.
+    [[ -z $deleting ]] || continue
+    live+="$name "
+    live_count=$((live_count + 1))
+    # A Pod without the condition has not been seen by the scheduler yet.
+    case "$scheduled" in
+      True/*) ;;
+      False/Unschedulable) capacity=1; unscheduled+="$name " ;;
+      *) unscheduled+="$name " ;;
+    esac
+    if preview_has_word "$waiting" ErrImagePull ImagePullBackOff InvalidImageName ErrImageNeverPull; then
+      image=1
+    fi
+    if preview_has_word "$waiting" CrashLoopBackOff CreateContainerConfigError CreateContainerError RunContainerError ||
+      preview_has_word "$terminated $last" Error OOMKilled ContainerCannotRun; then
+      app=1
+    fi
+  done <<<"$pods"
+
+  while IFS='|' read -r stamp type reason object message; do
+    preview_drop_null type reason message
+    [[ -n $reason ]] || continue
+    [[ $type == Warning || $reason == Preempted ]] || continue
+    shown+=("event $type $reason $object: $message${stamp:+ [$stamp]}")
+    case "$reason" in
+      FailedScheduling) [[ $unscheduled != *" ${object#Pod/} "* ]] || capacity=1 ;;
+      Unhealthy|BackOff) [[ $live != *" ${object#Pod/} "* ]] || app=1 ;;
+      # A quota refusal leaves the ReplicaSet with no Pod to inspect.
+      FailedCreate) [[ $live_count -gt 0 || $message != *"exceeded quota"* ]] || capacity=1 ;;
+    esac
+  done <<<"$events"
+  local i
+  for ((i = ${#shown[@]} > 20 ? ${#shown[@]} - 20 : 0; i < ${#shown[@]}; i++)); do
+    preview_log "${shown[i]}"
+  done
+  [[ ${#shown[@]} -gt 0 ]] || preview_log "no warning or preemption events in $PREVIEW_NAMESPACE"
+
+  PREVIEW_READY_CAUSE=""
+  if [[ $capacity == 1 ]]; then
+    PREVIEW_READY_CAUSE+=",capacity"
+    preview_log "ready-cause=capacity: the scheduler has not placed a preview Pod (cluster capacity, quota or preemption); this is not an application failure"
+  fi
+  if [[ $image == 1 ]]; then
+    PREVIEW_READY_CAUSE+=",image"
+    preview_log "ready-cause=image: the node cannot pull $PREVIEW_IMAGE"
+  fi
+  if [[ $app == 1 ]]; then
+    PREVIEW_READY_CAUSE+=",app"
+    preview_log "ready-cause=app: a preview container crashed or fails its readiness probe"
+  fi
+  if [[ -z $PREVIEW_READY_CAUSE ]]; then
+    if [[ $live_count -eq 0 ]]; then
+      PREVIEW_READY_CAUSE=",no-pods"
+      preview_log "ready-cause=no-pods: deployment/b9s has no Pod"
+    else
+      PREVIEW_READY_CAUSE=",starting"
+      preview_log "ready-cause=starting: the Pod is scheduled and has not passed readiness, with no warning event"
+    fi
+  fi
+  PREVIEW_READY_CAUSE="${PREVIEW_READY_CAUSE#,}"
+}
+
 preview_identity_url() {
   printf 'http://b9s.%s.svc.cluster.local:7682/__preview' "$PREVIEW_NAMESPACE"
 }
