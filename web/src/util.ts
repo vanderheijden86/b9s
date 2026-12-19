@@ -38,10 +38,22 @@ export function md(src: string): string {
   let para: string[] = [];
   let code: string[] | null = null;
   let codeLanguage = "";
-  const inline = (s: string) => esc(s)
-    .replace(/`([^`]+)`/g, "<code>$1</code>")
-    .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
-    .replace(/\[([^\]]+)\]\([^)]+\)/g, "<u>$1</u>");
+  // Code spans are lifted out before the bold and link passes, which would
+  // otherwise rewrite the literal ** and [a](b) a span shows. The placeholder
+  // marker is a private-use character absent from the text, so issue text
+  // cannot forge a placeholder or have its own characters taken for one.
+  const inline = (s: string) => {
+    const text = esc(s);
+    let mark = 0xe000;
+    while (text.includes(String.fromCharCode(mark))) mark++;
+    const m = String.fromCharCode(mark);
+    const spans: string[] = [];
+    return text
+      .replace(/`([^`]+)`/g, (_, c: string) => m + (spans.push(c) - 1) + m)
+      .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, "<u>$1</u>")
+      .replace(new RegExp(m + "(\\d+)" + m, "g"), (_, i: string) => `<code>${spans[+i]}</code>`);
+  };
   const flush = () => {
     if (para.length) { out.push(`<p>${inline(para.join(" "))}</p>`); para = []; }
     if (list) { out.push(`<${list.t}>${list.items.map(x => `<li>${inline(x)}</li>`).join("")}</${list.t}>`); list = null; }
