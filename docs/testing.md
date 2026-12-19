@@ -324,6 +324,7 @@ Bug fixes and pure logic follow test-driven development: write the failing test 
 - **Table-driven tests** for several inputs of one function, with `t.Run` per case.
 - **Golden files** through `testutil.NewGoldenFile`. Set `GENERATE_GOLDEN=1` to rewrite them, and review the diff before committing.
 - **Bound every wait.** A poll loop has a deadline, and a test that waits on a channel uses a timeout.
+- **No wall-clock budgets in unit tests.** Agents run the suite many lanes to a core, so elapsed time measures the host, not the code. Assert the outcome and put the cost in a benchmark, as `TestViewSwitchingCycle` and `BenchmarkViewSwitching` do.
 - **Never open a browser or an editor.** Code that would do so checks `B9S_TEST_MODE` first.
 - **Assert the decided behaviour.** When the code and an [ADR](adr/) disagree, the ADR wins, and the difference is a bug to report, not an expectation to loosen.
 
