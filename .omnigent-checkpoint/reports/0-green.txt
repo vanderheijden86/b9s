@@ -1,0 +1,18 @@
+--- PASS: TestQueryTabCompletesPlainLabelAndSearchTerms (0.01s)
+    --- PASS: TestQueryTabCompletesPlainLabelAndSearchTerms/label (0.00s)
+    --- PASS: TestQueryTabCompletesPlainLabelAndSearchTerms/structured_label (0.00s)
+    --- PASS: TestQueryTabCompletesPlainLabelAndSearchTerms/search_term (0.00s)
+    --- PASS: TestQueryTabCompletesPlainLabelAndSearchTerms/release_version (0.00s)
+    --- PASS: TestQueryTabCompletesPlainLabelAndSearchTerms/unscheduled (0.00s)
+--- PASS: TestReleaseQuery (0.02s)
+    --- PASS: TestReleaseQuery/release:v0.9.0 (0.00s)
+    --- PASS: TestReleaseQuery/release:none (0.00s)
+    --- PASS: TestReleaseQuery/release:V0.9.01 (0.01s)
+    --- PASS: TestReleaseQuery/release:none_release:v0.9.0_type:task (0.00s)
+    --- PASS: TestReleaseQuery/!release:v0.9.0_type:epic (0.00s)
+--- PASS: TestReleaseQueryReload (0.02s)
+PASS
+ok  	github.com/vanderheijden86/b9s/pkg/ui	0.163s
+--- PASS: TestQueryUsesTheTUIQueryLanguage (0.01s)
+PASS
+ok  	github.com/vanderheijden86/b9s/pkg/web	0.062s
