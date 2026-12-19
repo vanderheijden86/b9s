@@ -263,7 +263,7 @@ the process IDs and requests. Run it with:
 npm --prefix web run test:e2e -- tests/pairing.spec.ts -g 'an open page writes' --project pixel --project iphone --workers 1
 ```
 
-`web/tests/keys.spec.ts` reads `reservedKeys` and `builtinKeys` from `pkg/ui/hotkeys.go` and sends each key to the browser. The two inventory tests check whether the active view handles the key. Each terminal exception names its reason next to the test. The shortcut behavior tests also check what changed on screen.
+`web/tests/keys.spec.ts` reads `reservedKeys` and `builtinKeys` from `pkg/ui/hotkeys.go` and sends each key to the browser. Each key loads a fresh page. The suite groups both inventories into tests of at most 12 keys, so the page loads of one test stay within the test deadline on a loaded WebKit runner. A test name gives the positions it covers, such as `builtinKeys (13-24)`. The inventory tests check whether the active view handles the key. Each terminal exception names its reason next to the test. The shortcut behavior tests also check what changed on screen.
 
 ```bash
 npm --prefix web run test:e2e -- tests/keys.spec.ts --project=desktop -g 'browser handles the TUI'
